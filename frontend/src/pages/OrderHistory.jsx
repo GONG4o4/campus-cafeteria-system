@@ -6,8 +6,9 @@ import { Alert, Loading } from '../components/ui/Feedback'
 import './OrderHistory.css'
 import { useEffect, useState } from 'react'
 import { cancelOrder } from '../ordersApi'
-import { getMyRatings, removeFoodRating, saveFoodRating } from '../requestApi'
+import { getIssueDeadlines, getMyIssues, getMyRatings, removeFoodRating, saveFoodRating } from '../requestApi'
 import { indexMyRatings, ratingKey } from '../utils/ratings'
+import { groupIssuesByOrder } from '../utils/orderIssues'
 
 export default function OrderHistory() {
   const {
@@ -53,6 +54,39 @@ const [cancelError, setCancelError] = useState('')
       active = false
     }
   }, [lastUpdated])
+
+  // Missing / incorrect item reports and the report window per order (issue #101).
+  const [issuesByOrder, setIssuesByOrder] = useState({})
+  const [issueDeadlines, setIssueDeadlines] = useState({ minutes: 30, byOrder: {} })
+  const [issuesError, setIssuesError] = useState('')
+  const [issuesKey, setIssuesKey] = useState(0)
+
+  useEffect(() => {
+    if (!lastUpdated) return
+
+    let active = true
+
+    async function loadIssues() {
+      try {
+        const [mine, deadlines] = await Promise.all([getMyIssues(), getIssueDeadlines()])
+        if (!active) return
+
+        const byOrder = {}
+        for (const row of deadlines.orders || []) byOrder[row.order_id] = row
+
+        setIssuesByOrder(groupIssuesByOrder(mine.issues || []))
+        setIssueDeadlines({ minutes: deadlines.report_window_minutes, byOrder })
+        setIssuesError('')
+      } catch (requestError) {
+        if (active) setIssuesError(requestError.message || 'Unable to load your reports.')
+      }
+    }
+
+    loadIssues()
+    return () => {
+      active = false
+    }
+  }, [lastUpdated, issuesKey])
 
   async function handleSaveRating(orderId, menuItemId, stars) {
     const data = await saveFoodRating(orderId, menuItemId, stars)
@@ -121,6 +155,11 @@ async function handleCancel(order) {
           {error} Use Refresh orders to retry.
         </Alert>
       )}
+      {!error && issuesError && (
+        <Alert error>
+          {issuesError} Use Refresh orders to retry.
+        </Alert>
+      )}
 
       {loading && <Loading>Loading your orders...</Loading>}
       {lastUpdated && (
@@ -158,6 +197,10 @@ async function handleCancel(order) {
                   ratingsError={ratingsError}
                   onSaveRating={handleSaveRating}
                   onRemoveRating={handleRemoveRating}
+                  issueDeadline={issueDeadlines.byOrder[order.id]}
+                  issues={issuesByOrder[order.id] || []}
+                  issueWindowMinutes={issueDeadlines.minutes}
+                  onIssuesChanged={() => setIssuesKey((key) => key + 1)}
                 />
               ))}
             </div>

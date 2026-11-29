@@ -366,17 +366,20 @@ router.get("/reports", async (req, res) => {
                 COUNT(*) FILTER (WHERE status = 'ready')::int AS ready,
                 COUNT(*) FILTER (WHERE status = 'picked_up')::int AS picked_up,
                 COUNT(*) FILTER (WHERE status = 'cancelled')::int AS cancelled,
-                COALESCE(SUM(total_amount) FILTER (WHERE status <> 'cancelled'), 0) AS total_sales,
-                COALESCE(SUM(total_amount) FILTER (WHERE status = 'picked_up'), 0) AS completed_sales
-             FROM orders`
+                -- Items confirmed as missing or incorrect (issue #101) are taken off sales.
+                COALESCE(SUM(total_amount - COALESCE(adj.issue_value, 0)) FILTER (WHERE status <> 'cancelled'), 0) AS total_sales,
+                COALESCE(SUM(total_amount - COALESCE(adj.issue_value, 0)) FILTER (WHERE status = 'picked_up'), 0) AS completed_sales
+             FROM orders
+             LEFT JOIN order_issue_adjustments adj USING (order_id)`
         );
 
         const daily = await pool.query(
             `SELECT
                 TO_CHAR(order_date, 'YYYY-MM-DD') AS date,
                 COUNT(*)::int AS orders,
-                COALESCE(SUM(total_amount) FILTER (WHERE status <> 'cancelled'), 0) AS sales
+                COALESCE(SUM(total_amount - COALESCE(adj.issue_value, 0)) FILTER (WHERE status <> 'cancelled'), 0) AS sales
              FROM orders
+             LEFT JOIN order_issue_adjustments adj USING (order_id)
              WHERE order_date > (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Manila')::date - 7
              GROUP BY order_date
              ORDER BY order_date DESC`
@@ -387,10 +390,11 @@ router.get("/reports", async (req, res) => {
                 mi.name,
                 SUM(oi.quantity)::int AS quantity,
                 SUM(oi.subtotal) AS sales
-             FROM order_items oi
+             FROM order_item_sales oi
              JOIN orders o ON o.order_id = oi.order_id
              JOIN menu_items mi ON mi.menu_item_id = oi.menu_item_id
              WHERE o.status <> 'cancelled'
+               AND oi.quantity > 0
              GROUP BY mi.menu_item_id, mi.name
              ORDER BY quantity DESC, mi.name ASC
              LIMIT 5`

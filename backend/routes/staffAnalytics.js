@@ -86,18 +86,20 @@ router.get(
 
     try {
       // Order totals come from the orders table only, so order items
-      // cannot double count an order's total_amount.
+      // cannot double count an order's total_amount. Items that staff
+      // confirmed as missing or incorrect (issue #101) are taken off.
       const summaryResult = await pool.query(
         `SELECT
            COUNT(*)::int AS total_orders,
-           COUNT(*) FILTER (WHERE status = 'cancelled')::int AS cancelled_orders,
-           COALESCE(SUM(total_amount) FILTER (WHERE status <> 'cancelled'), 0)::numeric(12,2)::text AS order_value,
+           COUNT(*) FILTER (WHERE o.status = 'cancelled')::int AS cancelled_orders,
+           COALESCE(SUM(o.total_amount - COALESCE(adj.issue_value, 0)) FILTER (WHERE o.status <> 'cancelled'), 0)::numeric(12,2)::text AS order_value,
            COALESCE(
-             SUM(total_amount) FILTER (WHERE status <> 'cancelled')
-               / NULLIF(COUNT(*) FILTER (WHERE status <> 'cancelled'), 0),
+             SUM(o.total_amount - COALESCE(adj.issue_value, 0)) FILTER (WHERE o.status <> 'cancelled')
+               / NULLIF(COUNT(*) FILTER (WHERE o.status <> 'cancelled'), 0),
              0
            )::numeric(12,2)::text AS average_order_value
          FROM orders o
+         LEFT JOIN order_issue_adjustments adj ON adj.order_id = o.order_id
          WHERE o.order_date BETWEEN $1::date AND $2::date
            AND ${paidOrder}`,
         dates
@@ -113,6 +115,7 @@ router.get(
       )
 
       // Popularity is ranked by quantity, not by number of orders.
+      // order_item_sales leaves out quantities confirmed as missing or incorrect.
       const dishesResult = await pool.query(
         `SELECT
            mi.menu_item_id,
@@ -120,11 +123,12 @@ router.get(
            SUM(oi.quantity)::int AS total_quantity,
            COUNT(DISTINCT oi.order_id)::int AS order_count,
            SUM(oi.subtotal)::numeric(12,2)::text AS order_value
-         FROM order_items oi
+         FROM order_item_sales oi
          JOIN orders o ON o.order_id = oi.order_id
          JOIN menu_items mi ON mi.menu_item_id = oi.menu_item_id
          WHERE o.order_date BETWEEN $1::date AND $2::date
            AND o.status <> 'cancelled'
+           AND oi.quantity > 0
            AND ${paidOrder}
          GROUP BY mi.menu_item_id, mi.name
          ORDER BY total_quantity DESC, mi.name ASC

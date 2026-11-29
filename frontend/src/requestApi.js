@@ -121,3 +121,75 @@ export function getFoodDisposals(status) {
 export function confirmFoodDiscarded(orderId) {
   return apiRequest(`/staff/food-disposals/${orderId}/discard`, 'POST', { confirm_discarded: true })
 }
+
+// ---- Missing / incorrect item reports (issue #101) ----
+export function getIssueDeadlines() {
+  return apiRequest('/order-issues/deadlines')
+}
+
+export function getMyIssues() {
+  return apiRequest('/order-issues/mine')
+}
+
+// report: { order_item_id, issue_type: 'missing' | 'incorrect', quantity, description? }
+export function reportOrderIssue(orderId, report) {
+  return apiRequest(`/order-issues/orders/${orderId}`, 'POST', report)
+}
+
+// answer: 'accept' or 'decline'
+export function answerIssueOffer(issueId, answer) {
+  return apiRequest(`/order-issues/${issueId}/response`, 'POST', { answer })
+}
+
+export function getStaffIssues(view) {
+  return apiRequest(`/staff/order-issues?view=${view}`)
+}
+
+// action: { action: 'start_review' | 'offer_replacement' | 'offer_alternative' | 'start_refund' | 'confirm_refund' | 'reject', ... }
+export function applyIssueAction(issueId, action) {
+  return apiRequest(`/staff/order-issues/${issueId}/actions`, 'POST', action)
+}
+
+// The photo file is sent as the request body, like the meal photo upload.
+export async function uploadIssuePhoto(issueId, file) {
+  const token = localStorage.getItem('token')
+  let response
+
+  try {
+    response = await fetch(`${API_URL}/order-issues/${issueId}/photos`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': file.type },
+      body: file,
+    })
+  } catch {
+    throw new Error('Unable to connect to the backend. Make sure it is running.')
+  }
+
+  let data
+  try {
+    data = await response.json()
+  } catch {
+    data = null
+  }
+
+  if (!response.ok) {
+    throw new Error(data?.message || 'Unable to upload the photo.')
+  }
+
+  return data
+}
+
+// Photos are private, so they are loaded with the login token and shown from memory.
+// Returns a temporary object URL; call URL.revokeObjectURL when done.
+export async function loadIssuePhoto(issueId, photoId) {
+  const token = localStorage.getItem('token')
+  const response = await fetch(`${API_URL}/order-issues/${issueId}/photos/${photoId}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  })
+
+  if (!response.ok) {
+    throw new Error('Unable to load the photo.')
+  }
+
+  return URL.createObjectURL(await response.blob())
+}

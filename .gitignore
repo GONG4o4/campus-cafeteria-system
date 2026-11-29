@@ -27,3 +27,6 @@ Thumbs.db
 
 # Meal photos uploaded by staff
 backend/uploads/
+
+# Private photos for order issue reports (never committed or served publicly)
+backend/private_uploads/

@@ -38,7 +38,8 @@ function fakeDb(menu, sellers = [], { fail = false } = {}) {
                 };
             }
 
-            if (sql.includes("FROM order_items")) {
+            // The best-sellers query (it reads order_item_sales since issue #101).
+            if (sql.includes("FROM order_items") || sql.includes("FROM order_item_sales")) {
                 return {
                     rows: sellers.map((seller) => {
                         const item = menu.find((row) => row.menu_item_id === seller.menu_item_id);
