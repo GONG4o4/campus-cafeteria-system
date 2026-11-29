@@ -4,8 +4,10 @@ import { useOrderHistory } from '../hooks/useOrderHistory'
 import Button from '../components/ui/Button'
 import { Alert, Loading } from '../components/ui/Feedback'
 import './OrderHistory.css'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { cancelOrder } from '../ordersApi'
+import { getMyRatings, removeFoodRating, saveFoodRating } from '../requestApi'
+import { indexMyRatings, ratingKey } from '../utils/ratings'
 
 export default function OrderHistory() {
   const {
@@ -22,6 +24,55 @@ export default function OrderHistory() {
   } = useOrderHistory()
 const [cancellingId, setCancellingId] = useState(null)
 const [cancelError, setCancelError] = useState('')
+  // The customer's own food ratings, keyed by order and menu item (issue #95).
+  const [ratings, setRatings] = useState({})
+  const [ratingsError, setRatingsError] = useState('')
+
+  useEffect(() => {
+    // Ratings load with the page and again whenever the orders are refreshed.
+    if (!lastUpdated) return
+
+    let active = true
+
+    async function loadRatings() {
+      try {
+        const data = await getMyRatings()
+        if (active) {
+          setRatings(indexMyRatings(data))
+          setRatingsError('')
+        }
+      } catch (requestError) {
+        if (active) {
+          setRatingsError(requestError.message || 'Unable to load your ratings.')
+        }
+      }
+    }
+
+    loadRatings()
+    return () => {
+      active = false
+    }
+  }, [lastUpdated])
+
+  async function handleSaveRating(orderId, menuItemId, stars) {
+    const data = await saveFoodRating(orderId, menuItemId, stars)
+    setRatings((current) => ({
+      ...current,
+      [ratingKey(orderId, menuItemId)]: {
+        rating: data.rating.rating,
+        edited: data.rating.edited === true,
+      },
+    }))
+  }
+
+  async function handleRemoveRating(orderId, menuItemId) {
+    await removeFoodRating(orderId, menuItemId)
+    setRatings((current) => {
+      const next = { ...current }
+      delete next[ratingKey(orderId, menuItemId)]
+      return next
+    })
+  }
 
 async function handleCancel(order) {
   if (!window.confirm(`Are you sure you want to cancel ${order.reference}?`)) {
@@ -103,6 +154,10 @@ async function handleCancel(order) {
                   onCancel={() => handleCancel(order)}
                   onResolved={refreshOrders}
                   cancelling={cancellingId === order.id}
+                  ratings={ratings}
+                  ratingsError={ratingsError}
+                  onSaveRating={handleSaveRating}
+                  onRemoveRating={handleRemoveRating}
                 />
               ))}
             </div>

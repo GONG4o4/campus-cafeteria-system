@@ -98,3 +98,16 @@ export function setFeedbackStatus(id, status) {
 export function setMealFeatured(id, isFeatured) {
   return apiRequest(`/menu/${id}/featured`, 'PATCH', { is_featured: isFeatured })
 }
+
+// ---- Food ratings (issue #95) ----
+export function getMyRatings() {
+  return apiRequest('/ratings/mine')
+}
+
+export function saveFoodRating(orderId, menuItemId, rating) {
+  return apiRequest(`/ratings/orders/${orderId}/items/${menuItemId}`, 'PUT', { rating })
+}
+
+export function removeFoodRating(orderId, menuItemId) {
+  return apiRequest(`/ratings/orders/${orderId}/items/${menuItemId}`, 'DELETE')
+}
