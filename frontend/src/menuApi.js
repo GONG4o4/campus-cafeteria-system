@@ -1,4 +1,5 @@
 import { getMealErrors } from './utils/menu.js'
+import { parseTopPicks } from './utils/topPicks.js'
 
 function isValidMeal(meal) {
   return (
@@ -96,6 +97,36 @@ export async function getBestSellerIds(signal) {
   }
 
   return ids
+}
+
+// Top Picks shared by the customer menu, the landing page and the staff
+// dashboard. The backend decides which meals and in what order.
+export async function getTopPicks(signal) {
+  let response
+
+  try {
+    response = await fetch('http://localhost:3000/api/menu/top-picks', { signal })
+  } catch (error) {
+    if (error.name === 'AbortError') throw error
+
+    throw new Error('Unable to connect to the backend. Make sure it is running.', {
+      cause: error,
+    })
+  }
+
+  let data
+
+  try {
+    data = await response.json()
+  } catch {
+    data = null
+  }
+
+  if (!response.ok) {
+    throw new Error(data?.message || 'Unable to load top picks.')
+  }
+
+  return parseTopPicks(data)
 }
 
 export async function saveMeal(meal, id) {

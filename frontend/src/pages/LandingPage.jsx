@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import MealImage from '../components/menu/MealImage'
 import PenaltyNotice from '../components/PenaltyNotice'
 import { formatMoney } from '../utils/orders'
+import { getTopPicks } from '../menuApi'
 import './LandingPage.css'
 
 const heroPoints = [
@@ -56,8 +57,8 @@ const footerLinks = [
   { label: 'Sign up', page: 'register', path: '/register' },
 ]
 
-// Loads featured meals and best sellers for the "Top picks" section.
-// The menu and best seller lists are public, so no login is needed.
+// Loads the first Top Picks from GET /api/menu/top-picks, the same list the
+// customer menu and the staff dashboard use. Public, so no login is needed.
 function useTopPicks() {
   const [picks, setPicks] = useState([])
 
@@ -66,52 +67,18 @@ function useTopPicks() {
 
     async function load() {
       try {
-        const menuResponse = await fetch('http://localhost:3000/api/menu', { signal: controller.signal })
-        const menu = await menuResponse.json()
-
-        let bestIds = []
-
-        try {
-          const bestResponse = await fetch('http://localhost:3000/api/menu/best-sellers', { signal: controller.signal })
-          const best = await bestResponse.json()
-          bestIds = best.items.map((item) => item.menu_item_id)
-        } catch {
-          bestIds = []
-        }
-
-        if (!Array.isArray(menu)) return
-
-        const result = []
-
-        for (const item of menu) {
-          if (item.is_featured === true && item.is_available) {
-            result.push({ ...item, tag: 'Featured' })
-          }
-        }
-
-        for (const id of bestIds) {
-          const item = menu.find((meal) => meal.menu_item_id === id)
-          const alreadyAdded = result.some((meal) => meal.menu_item_id === id)
-
-          if (item && item.is_available && !alreadyAdded) {
-            result.push({ ...item, tag: 'Best Seller' })
-          }
-        }
-
-        // Nothing featured or sold yet: show the first available meals.
-        if (result.length === 0) {
-          for (const item of menu) {
-            if (item.is_available && result.length < 4) {
-              result.push({ ...item, tag: 'On the menu' })
-            }
-          }
-        }
+        const topPicks = await getTopPicks(controller.signal)
 
         if (!controller.signal.aborted) {
-          setPicks(result.slice(0, 4))
+          setPicks(
+            topPicks.slice(0, 4).map((pick) => ({
+              ...pick,
+              tag: pick.reason === 'featured' ? 'Featured' : 'Best Seller',
+            })),
+          )
         }
       } catch {
-        // The backend is not running: the section just stays hidden.
+        // The backend is not running or there are no picks: the section stays hidden.
       }
     }
 

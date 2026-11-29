@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import Button from '../components/ui/Button'
 import { Alert } from '../components/ui/Feedback'
 import StaffAnalytics from '../components/StaffAnalytics'
+import StaffTopPicks from '../components/StaffTopPicks'
 
 const statuses = [
   { key: 'pending', label: 'Pending' },
@@ -177,6 +178,8 @@ export default function StaffDashboard({ onNavigate, showTasks = true }) {
       </section>
 
       <StaffAnalytics today={today} refreshKey={refreshKey} />
+
+      <StaffTopPicks refreshKey={refreshKey} onNavigate={onNavigate} />
 
       {showTasks && (
       <section aria-labelledby="staff-tasks-heading">

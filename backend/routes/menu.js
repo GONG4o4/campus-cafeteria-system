@@ -6,6 +6,7 @@ const crypto = require("crypto");
 const pool = require("../db");
 const { authenticateToken, requireRole } = require("../middleware/authMiddleware");
 const { getBestSellers, BEST_SELLER_DAYS } = require("../services/bestSellers");
+const { getTopPicks, TOP_PICKS_LIMIT } = require("../services/topPicks");
 
 const router = express.Router();
 
@@ -89,6 +90,27 @@ router.get("/best-sellers", async (req, res) => {
 
         return res.status(500).json({
             message: "Failed to load best sellers"
+        });
+    }
+});
+
+// Top Picks for the customer menu, the landing page and the staff dashboard.
+// All three read this one list, so they always show the same meals in the
+// same order. Public and read-only, like GET /. Rules: services/topPicks.js.
+// Must stay above "/:id" so "top-picks" is not read as a menu item ID.
+router.get("/top-picks", async (req, res) => {
+    try {
+        const items = await getTopPicks(pool);
+
+        return res.status(200).json({
+            items,
+            limit: TOP_PICKS_LIMIT
+        });
+    } catch (error) {
+        console.error("Failed to load top picks:", error.message);
+
+        return res.status(500).json({
+            message: "Failed to load top picks"
         });
     }
 });
