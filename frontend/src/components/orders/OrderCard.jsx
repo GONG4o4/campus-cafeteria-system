@@ -8,6 +8,7 @@ import { getPickupLabel } from '../../utils/pickup'
 import { needsDecision } from '../../utils/resolution'
 import PickupResolution from './PickupResolution'
 import OrderRatings from './OrderRatings'
+import OrderIssues from './OrderIssues'
 
 const steps = ['Pending', 'Preparing', 'Ready', 'Picked up']
 
@@ -22,6 +23,10 @@ export default function OrderCard({
   ratingsError = '',
   onSaveRating,
   onRemoveRating,
+  issueDeadline,
+  issues = [],
+  issueWindowMinutes = 30,
+  onIssuesChanged,
 }) {
   // A paid order waiting for a pickup decision is not in the kitchen queue.
   const waiting = needsDecision(order)
@@ -152,6 +157,15 @@ export default function OrderCard({
           ratingsError={ratingsError}
           onSave={onSaveRating}
           onRemove={onRemoveRating}
+        />
+      )}
+      {order.status === 'picked_up' && onIssuesChanged && (
+        <OrderIssues
+          order={order}
+          deadline={issueDeadline}
+          issues={issues}
+          windowMinutes={issueWindowMinutes}
+          onChanged={onIssuesChanged}
         />
       )}
       {order.status === 'pending' && !waiting && (

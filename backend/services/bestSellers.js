@@ -18,6 +18,10 @@ const BEST_SELLER_LIMIT = 10;
 // Unavailable items are still ranked, so turning an item off does not
 // erase its sales history. Items that were ever ordered cannot be
 // deleted (the menu API blocks it), so deleted items never show up here.
+//
+// order_item_sales (migration 013) is order_items minus the quantities that
+// staff confirmed as missing or incorrect (issue #101), so those do not count
+// as items sold.
 async function getBestSellers(db) {
     const result = await db.query(
         `SELECT mi.menu_item_id,
@@ -25,12 +29,13 @@ async function getBestSellers(db) {
                 mi.image_url,
                 SUM(oi.quantity)::int AS quantity_sold,
                 SUM(oi.subtotal) AS revenue
-         FROM order_items oi
+         FROM order_item_sales oi
          JOIN orders o ON o.order_id = oi.order_id
          JOIN menu_items mi ON mi.menu_item_id = oi.menu_item_id
          WHERE o.status = 'picked_up'
            AND o.order_date > (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Manila')::date - $1::int
          GROUP BY mi.menu_item_id, mi.name, mi.image_url
+         HAVING SUM(oi.quantity) > 0
          ORDER BY quantity_sold DESC, revenue DESC, mi.menu_item_id ASC
          LIMIT $2`,
         [BEST_SELLER_DAYS, BEST_SELLER_LIMIT]

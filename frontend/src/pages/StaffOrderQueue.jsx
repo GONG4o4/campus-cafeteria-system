@@ -3,6 +3,7 @@ import Button from '../components/ui/Button'
 import { Alert, Loading } from '../components/ui/Feedback'
 import StaffResolutionPanel from '../components/orders/StaffResolutionPanel'
 import FoodDisposalPanel from '../components/orders/FoodDisposalPanel'
+import StaffIssuesPanel from '../components/orders/StaffIssuesPanel'
 import { getStaffResolutions } from '../requestApi'
 import './StaffOrderQueue.css'
 
@@ -290,6 +291,8 @@ export default function StaffOrderQueue() {
         canAct={isStaff}
         onChanged={() => loadOrders()}
       />
+
+      <StaffIssuesPanel canAct={isStaff} refreshKey={disposalRefreshKey} />
 
       <FoodDisposalPanel canAct={isStaff} refreshKey={disposalRefreshKey} />
 

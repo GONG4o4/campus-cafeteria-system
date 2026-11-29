@@ -177,7 +177,9 @@ router.patch('/orders/:id/status', requireRole('cafeteria_staff'), async (req, r
       `UPDATE orders
        SET status = $1,
            updated_at = CURRENT_TIMESTAMP,
-           ready_at = CASE WHEN $1::varchar = 'ready' THEN CURRENT_TIMESTAMP ELSE ready_at END
+           ready_at = CASE WHEN $1::varchar = 'ready' THEN CURRENT_TIMESTAMP ELSE ready_at END,
+           -- Start of the missing/incorrect item report window (issue #101, migration 013).
+           picked_up_at = CASE WHEN $1::varchar = 'picked_up' THEN CURRENT_TIMESTAMP ELSE picked_up_at END
        WHERE order_id = $2
          AND status = $3
          AND (resolution_status IS NULL OR resolution_status = 'resolved')

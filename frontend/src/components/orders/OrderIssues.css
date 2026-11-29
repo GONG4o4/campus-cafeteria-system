@@ -1,0 +1,189 @@
+/* ===== Missing / incorrect item reports (issue #101) ===== */
+.order-issues,
+.staff-issues {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid #e9dcc3;
+}
+
+.order-issues h3 {
+  margin: 0 0 6px;
+  font-size: 16px;
+}
+
+.order-issues-note,
+.order-issue-meta,
+.report-issue-hint {
+  margin: 4px 0 10px;
+  color: #6f5f5a;
+  font-size: 13px;
+}
+
+.order-issues-message {
+  margin: 4px 0 10px;
+  color: #2f6b3a;
+  font-size: 14px;
+}
+
+.order-issues-error,
+.report-issue-error {
+  margin: 8px 0 0;
+  color: #a51c30;
+  font-size: 13px;
+}
+
+.report-issue-form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px;
+  border: 1px solid #e9dcc3;
+  border-radius: 14px;
+  background: #fffcf5;
+}
+
+.report-issue-form h3 {
+  margin: 0 0 6px;
+  font-size: 15px;
+}
+
+.report-issue-form label,
+.report-issue-form legend {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.report-issue-form select,
+.report-issue-form input[type='number'],
+.report-issue-form textarea,
+.staff-issue-form select,
+.staff-issue-form textarea {
+  width: 100%;
+  max-width: 420px;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border: 1px solid #e9dcc3;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #2e1a1c;
+  font: inherit;
+  font-size: 14px;
+}
+
+.report-issue-form fieldset {
+  margin: 4px 0;
+  padding: 0;
+  border: 0;
+}
+
+.report-issue-choice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  font-weight: 400 !important;
+}
+
+.report-issue-actions,
+.order-issue-actions,
+.staff-issue-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.order-issue-list,
+.staff-issue-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.order-issue,
+.staff-issue {
+  padding: 12px;
+  border: 1px solid #e9dcc3;
+  border-left: 4px solid #b07d00;
+  border-radius: 12px;
+  background: #ffffff;
+}
+
+.order-issue--resolved,
+.staff-issue--resolved {
+  border-left-color: #2f6b3a;
+}
+
+.order-issue--rejected,
+.staff-issue--rejected {
+  border-left-color: #6f5f5a;
+}
+
+.order-issue-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+
+.order-issue-status {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: #f3ead8;
+  color: #4a3f3c;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.order-issue-text,
+.order-issue-outcome {
+  margin: 6px 0 0;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.order-issue-outcome {
+  font-weight: 600;
+}
+
+.order-issue-offer {
+  margin-top: 8px;
+  padding: 10px;
+  border-radius: 10px;
+  background: #fff2d6;
+}
+
+.order-issue-offer p {
+  margin: 0 0 4px;
+  font-size: 14px;
+}
+
+.issue-photos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.issue-photos img,
+.issue-photo-placeholder {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 72px;
+  height: 72px;
+  border-radius: 10px;
+  object-fit: cover;
+  background: #f3ead8;
+  color: #6f5f5a;
+  font-size: 11px;
+}
+
+.issue-photo-error {
+  color: #a51c30;
+  font-size: 12px;
+}

@@ -22,6 +22,7 @@ const payments = require("./routes/payments");
 const admin = require("./routes/admin");
 const feedback = require("./routes/feedback");
 const ratings = require("./routes/ratings");
+const orderIssues = require("./routes/orderIssues");
 
 const {
     authenticateToken,
@@ -53,6 +54,9 @@ app.use("/api/staff", foodDisposals);
 app.use("/api/admin", admin); // Added from main branch
 app.use("/api/feedback", feedback);
 app.use("/api/ratings", ratings);
+// Missing / incorrect item reports: /api/order-issues/... and /api/staff/order-issues/...
+// Photos are served only through these routes, never from /uploads.
+app.use("/api", orderIssues);
 
 app.get("/api/health", (req, res) => {
     res.json({ message: "Backend is working" });
