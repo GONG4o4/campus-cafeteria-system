@@ -222,6 +222,49 @@
   font-weight: bold;
 }
 
+/* Read-only Top Picks list (same list as the customer menu slideshow) */
+.staff-top-picks-intro {
+  margin: -8px 0 16px;
+  color: #6f5f5a;
+  font-size: 14px;
+}
+
+.staff-top-picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.staff-top-pick {
+  display: flex;
+  flex: 1 1 240px;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid #e9dcc3;
+  border-radius: 14px;
+  background: #fffcf5;
+}
+
+.staff-top-pick .meal-image {
+  flex-shrink: 0;
+}
+
+.staff-top-pick-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.staff-top-pick-name {
+  font-weight: bold;
+  overflow-wrap: anywhere;
+}
+
 @media (max-width: 1000px) {
   .staff-tasks {
     flex-direction: column;

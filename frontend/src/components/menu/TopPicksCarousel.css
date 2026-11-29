@@ -1,0 +1,189 @@
+/* ===== Top picks slideshow on the customer menu ===== */
+.top-picks {
+  margin-bottom: 28px;
+}
+
+.top-picks-heading h2 {
+  margin: 0;
+  font-size: 22px;
+}
+
+.top-picks-heading p {
+  margin: 4px 0 0;
+  color: #6f5f5a;
+  font-size: 14px;
+}
+
+/* Swipe on touch screens, scroll with a trackpad, or use the buttons. */
+.top-picks-track {
+  position: relative;
+  display: flex;
+  gap: 16px;
+  margin: 16px 0 0;
+  padding: 4px 2px 10px;
+  overflow-x: auto;
+  list-style: none;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: thin;
+}
+
+.top-picks-track:focus-visible {
+  outline: 2px solid #a51c30;
+  outline-offset: 4px;
+  border-radius: 18px;
+}
+
+.top-pick-slide {
+  display: flex;
+  flex: 0 0 240px;
+  flex-direction: column;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid #e9dcc3;
+  border-radius: 18px;
+  background: #fffcf5;
+  scroll-snap-align: start;
+}
+
+.top-pick-slide .meal-image {
+  margin-bottom: 10px;
+}
+
+.top-pick-slide--skeleton {
+  min-height: 300px;
+}
+
+.top-pick-labels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.top-pick-rank,
+.top-pick-reason {
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.top-pick-rank {
+  background: #a51c30;
+  color: #ffffff;
+}
+
+.top-pick-reason {
+  background: #fff2d6;
+  color: #8a5900;
+}
+
+.top-pick-slide h3 {
+  margin: 8px 0 4px;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+
+.top-pick-status {
+  margin: 0 0 12px;
+  color: #2f6b3a;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.top-pick-status--off {
+  color: #6f5f5a;
+}
+
+.top-pick-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: auto;
+}
+
+.top-picks-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.top-picks-arrow {
+  width: 40px;
+  height: 40px;
+  border: 1px solid #e9dcc3;
+  border-radius: 50%;
+  background: #fffcf5;
+  color: #a51c30;
+  font-size: 24px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.top-picks-arrow:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.top-picks-arrow:focus-visible,
+.top-picks-dot:focus-visible {
+  outline: 2px solid #a51c30;
+  outline-offset: 2px;
+}
+
+.top-picks-dots {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+}
+
+/* The dot is drawn small, but the button itself stays easy to tap. */
+.top-picks-dot {
+  position: relative;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+.top-picks-dot::after {
+  content: '';
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  width: 8px;
+  height: 8px;
+  border: 1px solid #a51c30;
+  border-radius: 50%;
+  background: transparent;
+}
+
+.top-picks-dot[aria-current='true']::after {
+  background: #a51c30;
+}
+
+.top-picks-empty {
+  margin: 12px 0 0;
+  padding: 14px 16px;
+  border: 1px dashed #e9dcc3;
+  border-radius: 14px;
+  color: #6f5f5a;
+  font-size: 14px;
+}
+
+@media (max-width: 600px) {
+  .top-pick-slide {
+    flex-basis: 78%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .top-picks-track {
+    scroll-behavior: auto;
+  }
+}

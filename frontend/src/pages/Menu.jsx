@@ -2,9 +2,8 @@ import { useEffect, useState } from 'react'
 import MenuCard, { MenuCardSkeleton } from '../components/menu/MenuCard'
 import Button from '../components/ui/Button'
 import { Alert, Loading } from '../components/ui/Feedback'
-import { getBestSellerIds } from '../menuApi'
-import MealImage from '../components/menu/MealImage'
-import { formatMoney } from '../utils/orders'
+import { getBestSellerIds, getTopPicks } from '../menuApi'
+import TopPicksCarousel from '../components/menu/TopPicksCarousel'
 import { categories } from '../utils/menu'
 import PenaltyNotice from '../components/PenaltyNotice'
 
@@ -19,6 +18,10 @@ export default function Menu({ onAdd }) {
   const [categoryFilter, setCategoryFilter] = useState('all')
   // Empty until the backend answers, so no badge shows while loading.
   const [bestSellerIds, setBestSellerIds] = useState([])
+  // Top Picks come ready-ranked from GET /api/menu/top-picks (same list as the staff dashboard).
+  const [topPicks, setTopPicks] = useState([])
+  const [picksLoading, setPicksLoading] = useState(true)
+  const [picksError, setPicksError] = useState('')
 
   const search = searchTerm.trim().toLowerCase()
   const filteredItems = items
@@ -26,25 +29,23 @@ export default function Menu({ onAdd }) {
     .filter((item) => availabilityFilter === 'all' || item.is_available === true)
     .filter((item) => categoryFilter === 'all' || (item.category || 'rice_meals') === categoryFilter)
 
-  // Top picks = featured meals first, then best sellers. Only meals that
-  // can be ordered right now, and each meal only once.
-  const topPicks = []
-
-  for (const item of items) {
-    if (item.is_featured === true && item.is_available === true) {
-      topPicks.push(item)
-    }
+  // A Top Pick is added to the cart as the same menu item the menu grid uses,
+  // so the cart, checkout and order checks stay exactly the same.
+  function findMenuItem(pick) {
+    return items.find((item) => item.menu_item_id === pick.menu_item_id)
   }
 
-  for (const id of bestSellerIds) {
-    const item = items.find((meal) => meal.menu_item_id === id)
-
-    if (item && item.is_available === true && !topPicks.includes(item)) {
-      topPicks.push(item)
-    }
+  // Uses the live menu row, so a meal turned off since the picks loaded
+  // shows as unavailable and cannot be added.
+  function isPickAvailable(pick) {
+    const item = findMenuItem(pick)
+    return item ? item.is_available === true : false
   }
 
-  const shownPicks = topPicks.slice(0, 8)
+  function handleAddPick(pick) {
+    const item = findMenuItem(pick)
+    if (item) handleAddItem(item)
+  }
 
   // First load = nothing to show yet. Later refreshes keep the current cards on screen.
   const firstLoad = loading && items.length === 0
@@ -153,6 +154,37 @@ export default function Menu({ onAdd }) {
     return () => controller.abort()
   }, [reload])
 
+  // Top Picks reload together with the menu (Refresh menu, focus, menu updates).
+  // On failure the old list is cleared, so outdated picks are never shown as current.
+  useEffect(() => {
+    const controller = new AbortController()
+
+    async function loadTopPicks() {
+      setPicksLoading(true)
+      setPicksError('')
+
+      try {
+        const picks = await getTopPicks(controller.signal)
+
+        if (!controller.signal.aborted) {
+          setTopPicks(picks)
+        }
+      } catch (requestError) {
+        if (!controller.signal.aborted) {
+          setTopPicks([])
+          setPicksError(requestError.message || 'Unable to load top picks.')
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setPicksLoading(false)
+        }
+      }
+    }
+
+    loadTopPicks()
+    return () => controller.abort()
+  }, [reload])
+
   return (
     <main className="student-page">
       <div className="page-intro">
@@ -169,31 +201,15 @@ export default function Menu({ onAdd }) {
 
       {message && <Alert>{message}</Alert>}
 
-      {!error && !search && shownPicks.length > 0 && (
-        <section className="top-picks" aria-labelledby="top-picks-heading">
-          <div className="top-picks-heading">
-            <h2 id="top-picks-heading">Top picks for you</h2>
-            <p>Featured meals and this month's best sellers.</p>
-          </div>
-
-          <ul className="top-picks-list">
-            {shownPicks.map((item) => (
-              <li key={item.menu_item_id} className="top-pick">
-                <MealImage src={item.image_url || ''} alt={`Photo of ${item.name}`} />
-                <span className="top-pick-tag">
-                  {item.is_featured === true ? '♥ Featured' : '★ Best Seller'}
-                </span>
-                <h3>{item.name}</h3>
-                <div className="top-pick-footer">
-                  <strong>{formatMoney(item.price)}</strong>
-                  <Button onClick={() => handleAddItem(item)} aria-label={`Add ${item.name} to cart`}>
-                    Add
-                  </Button>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </section>
+      {!error && !search && (
+        <TopPicksCarousel
+          picks={firstLoad ? [] : topPicks}
+          loading={picksLoading || firstLoad}
+          error={picksError}
+          onRetry={handleRetry}
+          onAdd={handleAddPick}
+          isAvailable={isPickAvailable}
+        />
       )}
 
       {!error && items.length > 0 && (
