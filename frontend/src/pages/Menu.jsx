@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import MenuCard, { MenuCardSkeleton } from '../components/menu/MenuCard'
 import Button from '../components/ui/Button'
 import { Alert, Loading } from '../components/ui/Feedback'
-import { getBestSellerIds, getTopPicks } from '../menuApi'
+import { getBestSellerIds, getRatingSummary, getTopPicks } from '../menuApi'
 import TopPicksCarousel from '../components/menu/TopPicksCarousel'
 import { categories } from '../utils/menu'
 import PenaltyNotice from '../components/PenaltyNotice'
@@ -22,6 +22,9 @@ export default function Menu({ onAdd }) {
   const [topPicks, setTopPicks] = useState([])
   const [picksLoading, setPicksLoading] = useState(true)
   const [picksError, setPicksError] = useState('')
+  // Average rating per menu item (issue #95). null = not loaded or failed,
+  // so no rating text is shown instead of a wrong "No ratings yet".
+  const [ratingSummary, setRatingSummary] = useState(null)
 
   const search = searchTerm.trim().toLowerCase()
   const filteredItems = items
@@ -148,6 +151,26 @@ export default function Menu({ onAdd }) {
         if (!controller.signal.aborted) {
           console.error('Best sellers failed to load:', requestError.message)
           setBestSellerIds([])
+        }
+      })
+
+    return () => controller.abort()
+  }, [reload])
+
+  // Ratings load separately too. If they fail, the menu still works without them.
+  useEffect(() => {
+    const controller = new AbortController()
+
+    getRatingSummary(controller.signal)
+      .then((summary) => {
+        if (!controller.signal.aborted) {
+          setRatingSummary(summary)
+        }
+      })
+      .catch((requestError) => {
+        if (!controller.signal.aborted) {
+          console.error('Ratings failed to load:', requestError.message)
+          setRatingSummary(null)
         }
       })
 
@@ -325,16 +348,25 @@ export default function Menu({ onAdd }) {
       )}
 
       {!firstLoad && !error && filteredItems.length > 0 && (
-        <div className="menu-grid">
-          {filteredItems.map((item) => (
-            <MenuCard
-              key={item.menu_item_id}
-              item={item}
-              onAdd={handleAddItem}
-              isBestSeller={bestSellerIds.includes(item.menu_item_id)}
-            />
-          ))}
-        </div>
+        <>
+          {ratingSummary && (
+            <p className="menu-ratings-note">
+              Star ratings come from customers who picked up their orders. They are customer
+              feedback, not a guarantee of quality.
+            </p>
+          )}
+          <div className="menu-grid">
+            {filteredItems.map((item) => (
+              <MenuCard
+                key={item.menu_item_id}
+                item={item}
+                onAdd={handleAddItem}
+                isBestSeller={bestSellerIds.includes(item.menu_item_id)}
+                rating={ratingSummary ? (ratingSummary[item.menu_item_id] ?? null) : undefined}
+              />
+            ))}
+          </div>
+        </>
       )}
     </main>
   )

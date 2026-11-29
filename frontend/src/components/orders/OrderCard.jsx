@@ -7,6 +7,7 @@ import {
 import { getPickupLabel } from '../../utils/pickup'
 import { needsDecision } from '../../utils/resolution'
 import PickupResolution from './PickupResolution'
+import OrderRatings from './OrderRatings'
 
 const steps = ['Pending', 'Preparing', 'Ready', 'Picked up']
 
@@ -16,7 +17,11 @@ export default function OrderCard({
   detailState = {},
   onCancel,
   onResolved,
-  cancelling = false
+  cancelling = false,
+  ratings = {},
+  ratingsError = '',
+  onSaveRating,
+  onRemoveRating,
 }) {
   // A paid order waiting for a pickup decision is not in the kitchen queue.
   const waiting = needsDecision(order)
@@ -140,6 +145,15 @@ export default function OrderCard({
         </div>
       </details>
       {waiting && <PickupResolution order={order} onResolved={onResolved} />}
+      {order.status === 'picked_up' && onSaveRating && (
+        <OrderRatings
+          order={order}
+          ratings={ratings}
+          ratingsError={ratingsError}
+          onSave={onSaveRating}
+          onRemove={onRemoveRating}
+        />
+      )}
       {order.status === 'pending' && !waiting && (
   <div className="order-cancel-actions">
     <Button

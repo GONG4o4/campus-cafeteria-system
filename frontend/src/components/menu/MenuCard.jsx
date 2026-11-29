@@ -2,8 +2,28 @@ import Button from '../ui/Button'
 import MealImage from './MealImage'
 import { formatMoney } from '../../utils/orders'
 import { getCategoryLabel } from '../../utils/menu'
+import { formatAverage, formatRatingCount } from '../../utils/ratings'
 
-export default function MenuCard({ item, onAdd, isBestSeller = false }) {
+// rating: undefined while ratings are unknown (nothing shown),
+// null for "No ratings yet", or { average, count } from GET /api/ratings/summary.
+function MenuCardRating({ rating }) {
+  if (rating === undefined) return null
+
+  if (rating === null) {
+    return <p className="menu-card-rating menu-card-rating--none">No ratings yet</p>
+  }
+
+  return (
+    <p className="menu-card-rating">
+      <span aria-hidden="true">★ </span>
+      <strong>{formatAverage(rating.average)}</strong>
+      <span className="sr-only"> out of 5 stars</span>
+      {' '}({formatRatingCount(rating.count)})
+    </p>
+  )
+}
+
+export default function MenuCard({ item, onAdd, isBestSeller = false, rating }) {
   const isFeatured = item.is_featured === true
 
   let cardClass = 'menu-card'
@@ -34,6 +54,7 @@ export default function MenuCard({ item, onAdd, isBestSeller = false }) {
       </div>
       <span className="menu-card-category">{getCategoryLabel(item.category)}</span>
       <h2>{item.name}</h2>
+      <MenuCardRating rating={rating} />
       <p>{item.description || 'No description available.'}</p>
 
       <div className="menu-card-footer">

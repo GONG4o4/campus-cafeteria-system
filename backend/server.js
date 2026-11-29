@@ -20,6 +20,7 @@ const staffAnalytics = require("./routes/staffAnalytics");
 const payments = require("./routes/payments");
 const admin = require("./routes/admin");
 const feedback = require("./routes/feedback");
+const ratings = require("./routes/ratings");
 
 const {
     authenticateToken,
@@ -49,6 +50,7 @@ app.use("/api/staff", staffOrders);
 app.use("/api/staff", staffAnalytics);
 app.use("/api/admin", admin); // Added from main branch
 app.use("/api/feedback", feedback);
+app.use("/api/ratings", ratings);
 
 app.get("/api/health", (req, res) => {
     res.json({ message: "Backend is working" });

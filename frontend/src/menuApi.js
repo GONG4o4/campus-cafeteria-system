@@ -1,5 +1,36 @@
 import { getMealErrors } from './utils/menu.js'
 import { parseTopPicks } from './utils/topPicks.js'
+import { indexRatingSummary } from './utils/ratings.js'
+
+// Public average rating and rating count per menu item (issue #95).
+// Returns { [menu_item_id]: { average, count } }; unrated items are missing.
+export async function getRatingSummary(signal) {
+  let response
+
+  try {
+    response = await fetch('http://localhost:3000/api/ratings/summary', { signal })
+  } catch (error) {
+    if (error.name === 'AbortError') throw error
+
+    throw new Error('Unable to connect to the backend. Make sure it is running.', {
+      cause: error,
+    })
+  }
+
+  let data
+
+  try {
+    data = await response.json()
+  } catch {
+    data = null
+  }
+
+  if (!response.ok) {
+    throw new Error(data?.message || 'Unable to load ratings.')
+  }
+
+  return indexRatingSummary(data)
+}
 
 function isValidMeal(meal) {
   return (

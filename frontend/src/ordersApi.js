@@ -23,6 +23,7 @@ function formatOrder(order) {
     createdAt,
     items: order.items.map((item) => ({
       id: item.order_item_id,
+      menuItemId: item.menu_item_id,
       name: item.name,
       quantity: item.quantity,
       price: Number(item.unit_price),

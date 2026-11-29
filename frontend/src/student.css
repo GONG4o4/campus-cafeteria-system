@@ -767,6 +767,23 @@
   box-shadow: 0 10px 24px rgba(110, 15, 31, 0.1);
 }
 
+/* ===== Food ratings on menu cards (issue #95) ===== */
+.menu-card-rating {
+  margin: -4px 0 8px;
+  color: #6f4a00;
+  font-size: 14px;
+}
+
+.menu-card-rating--none {
+  color: #6f5f5a;
+}
+
+.menu-ratings-note {
+  margin: 0 0 12px;
+  color: #6f5f5a;
+  font-size: 13px;
+}
+
 /* ===== Customer: phone layout ===== */
 @media (max-width: 760px) {
   .customer-layout .cafeteria-sidebar {
