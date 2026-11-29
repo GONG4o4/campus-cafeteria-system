@@ -5,6 +5,8 @@ import { getOrders, verifyPayment } from '../ordersApi'
 import { formatMoney } from '../utils/orders'
 import PickupReminder from '../components/checkout/PickupReminder'
 import { getPickupLabel } from '../utils/pickup'
+import { needsDecision } from '../utils/resolution'
+import PickupResolution from '../components/orders/PickupResolution'
 
 export default function PaymentSuccess({ onNavigate }) {
   const queryParams = new URLSearchParams(window.location.search)
@@ -48,6 +50,14 @@ export default function PaymentSuccess({ onNavigate }) {
           return
         }
 
+        // The amount HitPay received did not match the order. The payment is
+        // recorded and the cafeteria staff review it by hand.
+        if (data.paymentStatus === 'manual_review') {
+          setOrder(data)
+          setStatus('review')
+          return
+        }
+
         attempts += 1
         if (attempts >= maxAttempts) {
           setOrder(data)
@@ -72,6 +82,16 @@ export default function PaymentSuccess({ onNavigate }) {
     }
   }, [orderId])
 
+  // After the customer chose what to do, load the order again.
+  async function reloadOrder() {
+    try {
+      setOrder(await getOrders(orderId))
+    } catch (error) {
+      setErrorMsg(error.message || 'Unable to reload your order.')
+      setStatus('error')
+    }
+  }
+
   return (
     <main className="student-page" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '60vh' }}>
       {status === 'checking' && (
@@ -85,6 +105,21 @@ export default function PaymentSuccess({ onNavigate }) {
         <div style={{ textAlign: 'center', maxWidth: '500px' }}>
           <Alert error>{errorMsg}</Alert>
           <div style={{ display: 'flex', gap: '10px', justifyContent: 'center', marginTop: '20px' }}>
+            <Button onClick={() => onNavigate('orders')}>Check Order History</Button>
+            <Button variant="secondary" onClick={() => onNavigate('menu')}>Back to Menu</Button>
+          </div>
+        </div>
+      )}
+
+      {status === 'review' && (
+        <div style={{ textAlign: 'center', maxWidth: '500px' }}>
+          <h1>Payment Received</h1>
+          <p style={{ color: '#686868', marginBottom: '20px' }}>
+            We received a payment for this order, but the amount did not match the order total,
+            so your order has not been confirmed yet. The cafeteria staff will check it and
+            handle the payment. Please keep your payment receipt.
+          </p>
+          <div style={{ display: 'flex', gap: '10px', justifyContent: 'center' }}>
             <Button onClick={() => onNavigate('orders')}>Check Order History</Button>
             <Button variant="secondary" onClick={() => onNavigate('menu')}>Back to Menu</Button>
           </div>
@@ -105,7 +140,21 @@ export default function PaymentSuccess({ onNavigate }) {
         </div>
       )}
 
-      {status === 'paid' && order && (
+      {status === 'paid' && order && needsDecision(order) && (
+        <div style={{ textAlign: 'center', maxWidth: '500px' }}>
+          <h1 style={{ color: '#547409', marginBottom: '16px' }}>Payment Received</h1>
+          <p>Total Paid: <strong>{formatMoney(order.total)}</strong></p>
+
+          <PickupResolution order={order} onResolved={reloadOrder} />
+
+          <div style={{ display: 'flex', gap: '10px', justifyContent: 'center', marginTop: '24px' }}>
+            <Button onClick={() => onNavigate('orders')}>View Order</Button>
+            <Button variant="secondary" onClick={() => onNavigate('menu')}>Back to Menu</Button>
+          </div>
+        </div>
+      )}
+
+      {status === 'paid' && order && !needsDecision(order) && (
         <div style={{ textAlign: 'center', maxWidth: '500px' }}>
           <h1 style={{ color: '#547409', marginBottom: '16px' }}>Payment Successful!</h1>
           <p style={{ fontSize: '18px', marginBottom: '24px' }}>

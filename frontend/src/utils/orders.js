@@ -1,3 +1,5 @@
+import { needsDecision } from './resolution'
+
 export const orderFilters = [
   { id: 'all', label: 'All orders' },
   { id: 'active', label: 'Active' },
@@ -27,6 +29,11 @@ export const orderStatuses = {
     message: 'Your order has been picked up.',
   },
   cancelled: { label: 'Cancelled', message: 'This order was cancelled.' },
+  // Paid, but the pickup needs a decision first (utils/resolution.js).
+  needs_decision: {
+    label: 'Action needed',
+    message: 'Your payment was received. Please choose how you would like to collect your order.',
+  },
   no_show: {
     label: 'Not collected',
     message: 'This order was not collected and was recorded as a no-show.',
@@ -35,6 +42,9 @@ export const orderStatuses = {
 
 export function filterOrders(orders, filter) {
   return orders.filter((order) => {
+    // An order waiting for a pickup decision is still active, even when it was
+    // cancelled before the payment arrived.
+    if (needsDecision(order)) return filter === 'all' || filter === 'active'
     if (filter === 'active')
       return ['pending', 'preparing', 'ready'].includes(order.status)
     if (filter === 'completed') return order.status === 'picked_up'

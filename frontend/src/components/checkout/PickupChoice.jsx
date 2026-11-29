@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { getPickupSlots } from '../../requestApi'
+import { formatPickupClock, isPickupTimeAvailable } from '../../utils/pickup'
 
 // Lets the customer choose ASAP or a pickup time later today.
 // pickup = { type: 'asap' } or { type: 'scheduled', time: '10:30' }
@@ -9,6 +10,15 @@ export default function PickupChoice({ pickup, onChange, disabled }) {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [reload, setReload] = useState(0)
+  const [notice, setNotice] = useState('')
+
+  // The loader below runs after an await, so it must see the customer's
+  // CURRENT choice, not the one from when the request started.
+  const latest = useRef({ pickup, onChange })
+
+  useEffect(() => {
+    latest.current = { pickup, onChange }
+  })
 
   useEffect(() => {
     let cancelled = false
@@ -19,7 +29,23 @@ export default function PickupChoice({ pickup, onChange, disabled }) {
 
       try {
         const result = await getPickupSlots()
-        if (!cancelled) setData(result)
+
+        if (!cancelled) {
+          setData(result)
+
+          // The list changed. If the chosen time is no longer on it (it
+          // passed, or someone took the last place), do not keep sending it.
+          const current = latest.current.pickup
+
+          if (
+            current.type === 'scheduled' &&
+            current.time &&
+            !isPickupTimeAvailable(result.slots, current.time)
+          ) {
+            latest.current.onChange({ type: 'scheduled', time: '' })
+            setNotice(`${formatPickupClock(current.time)} is no longer available. Please choose another time.`)
+          }
+        }
       } catch (requestError) {
         if (!cancelled) setError(requestError.message)
       } finally {
@@ -36,24 +62,19 @@ export default function PickupChoice({ pickup, onChange, disabled }) {
 
   const openSlots = data ? data.slots.filter((slot) => !slot.full) : []
   const selectedSlot = data && pickup.type === 'scheduled'
-    ? data.slots.find((slot) => slot.time === pickup.time)
+    ? data.slots.find((slot) => slot.time === pickup.time && !slot.full)
     : null
 
   function chooseScheduled() {
     // Pick the first open time so the order can be placed right away.
+    setNotice('')
     onChange({ type: 'scheduled', time: openSlots.length > 0 ? openSlots[0].time : '' })
   }
 
   function formatHours() {
     if (!data) return ''
 
-    const toLabel = (value) => {
-      const [hour, minute] = value.split(':').map(Number)
-      const suffix = hour >= 12 ? 'PM' : 'AM'
-      return `${hour % 12 === 0 ? 12 : hour % 12}:${String(minute).padStart(2, '0')} ${suffix}`
-    }
-
-    return `${toLabel(data.open_time)} to ${toLabel(data.close_time)}`
+    return `${formatPickupClock(data.open_time)} to ${formatPickupClock(data.close_time)}`
   }
 
   return (
@@ -67,7 +88,10 @@ export default function PickupChoice({ pickup, onChange, disabled }) {
             name="pickup-type"
             checked={pickup.type === 'asap'}
             disabled={disabled}
-            onChange={() => onChange({ type: 'asap' })}
+            onChange={() => {
+              setNotice('')
+              onChange({ type: 'asap' })
+            }}
           />
           <span>
             <strong>ASAP</strong>
@@ -95,7 +119,14 @@ export default function PickupChoice({ pickup, onChange, disabled }) {
       {error && (
         <p className="pickup-choice-note pickup-choice-note--error">
           {error}{' '}
-          <button type="button" className="pickup-choice-link" onClick={() => setReload(reload + 1)}>
+          <button
+            type="button"
+            className="pickup-choice-link"
+            onClick={() => {
+              setNotice('')
+              setReload(reload + 1)
+            }}
+          >
             Try again
           </button>
         </p>
@@ -115,8 +146,14 @@ export default function PickupChoice({ pickup, onChange, disabled }) {
             id="pickup-time"
             value={pickup.time}
             disabled={disabled}
-            onChange={(event) => onChange({ type: 'scheduled', time: event.target.value })}
+            onChange={(event) => {
+              setNotice('')
+              onChange({ type: 'scheduled', time: event.target.value })
+            }}
           >
+            {/* Shown while no valid time is chosen, so the box never displays
+                a time that is not the one that would be sent. */}
+            <option value="" disabled>Choose a time</option>
             {data.slots.map((slot) => (
               <option key={slot.time} value={slot.time} disabled={slot.full}>
                 {slot.label}{slot.full ? ' (full)' : ` (${slot.remaining} left)`}
@@ -127,11 +164,20 @@ export default function PickupChoice({ pickup, onChange, disabled }) {
             type="button"
             className="pickup-choice-link"
             disabled={disabled}
-            onClick={() => setReload(reload + 1)}
+            onClick={() => {
+              setNotice('')
+              setReload(reload + 1)
+            }}
           >
             Refresh times
           </button>
         </div>
+      )}
+
+      {notice && (
+        <p className="pickup-choice-note pickup-choice-note--error" role="alert">
+          {notice}
+        </p>
       )}
 
       <p className="pickup-choice-summary" aria-live="polite">

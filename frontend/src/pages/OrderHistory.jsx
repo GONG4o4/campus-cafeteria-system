@@ -100,7 +100,9 @@ async function handleCancel(order) {
                   order={order}
                   onLoadDetails={() => loadDetails(order.id)}
                   detailState={detailStates[order.id]}
-                  onCancel={() => handleCancel(order)}cancelling={cancellingId === order.id}
+                  onCancel={() => handleCancel(order)}
+                  onResolved={refreshOrders}
+                  cancelling={cancellingId === order.id}
                 />
               ))}
             </div>

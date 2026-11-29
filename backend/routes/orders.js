@@ -2,7 +2,9 @@ const express = require("express");
 const pool = require("../db");
 const { authenticateToken, requireRole } = require("../middleware/authMiddleware");
 const { createPaymentRequest, getPaymentRequest } = require("../services/hitpay");
-const { confirmPayment } = require("../services/paymentConfirm");
+const { confirmPayment, COMMITTED_RESULTS } = require("../services/paymentConfirm");
+const { resolveOrder } = require("../services/orderResolution");
+const { runInTransaction } = require("../utils/transaction");
 const { findActiveRestriction, getPenaltySummary, getPolicy } = require("../services/noShow");
 const { UNPAID_WINDOW_MINUTES, getTodaySlots, checkScheduledPickup } = require("../services/pickupSchedule");
 
@@ -19,6 +21,13 @@ const orderSelect = `
            TO_CHAR(o.ordered_at, 'YYYY-MM-DD"T"HH24:MI:SS.MS') AS ordered_at,
            o.pickup_type,
            TO_CHAR(o.scheduled_pickup_at AT TIME ZONE 'Asia/Manila', 'YYYY-MM-DD"T"HH24:MI:SS') AS scheduled_pickup_at,
+           -- Payment resolution (migration 010). resolution_status is NULL for
+           -- an ordinary order, 'open' / 'refund_requested' while the customer
+           -- or staff still has to decide, and 'resolved' afterwards.
+           o.resolution_reason,
+           o.resolution_status,
+           o.resolution_outcome,
+           TO_CHAR(o.requested_pickup_at AT TIME ZONE 'Asia/Manila', 'YYYY-MM-DD"T"HH24:MI:SS') AS requested_pickup_at,
            COALESCE((
                SELECT p.status 
                FROM payments p 
@@ -138,7 +147,6 @@ router.post("/:id/verify-payment", authenticateToken, requireRole("student"), as
         return res.status(400).json({ message: "Invalid order ID" });
     }
 
-    let client;
     try {
         // Only look at the student's own order.
         const paymentResult = await pool.query(
@@ -157,7 +165,8 @@ router.post("/:id/verify-payment", authenticateToken, requireRole("student"), as
 
         const payment = paymentResult.rows[0];
 
-        // Already paid or cancelled, nothing to check with HitPay.
+        // Already paid, cancelled, in manual review or refunded: nothing to
+        // check with HitPay.
         if (payment.status !== "pending") {
             return res.json({ payment_status: payment.status });
         }
@@ -168,38 +177,77 @@ router.post("/:id/verify-payment", authenticateToken, requireRole("student"), as
             return res.json({ payment_status: "pending" });
         }
 
-        client = await pool.connect();
-        await client.query("BEGIN");
+        const result = await runInTransaction(pool, async (client) => {
+            const outcome = await confirmPayment(
+                client,
+                payment.checkout_session_id,
+                hitpayPayment.amount,
+                `verify_${payment.checkout_session_id}_${Date.now()}`
+            );
 
-        const result = await confirmPayment(
-            client,
-            payment.checkout_session_id,
-            hitpayPayment.amount,
-            `verify_${payment.checkout_session_id}_${Date.now()}`
-        );
+            return { commit: COMMITTED_RESULTS.includes(outcome), value: outcome };
+        });
 
-        if (result === "paid") {
-            await client.query("COMMIT");
+        if (result === "paid" || result === "already_paid") {
             return res.json({ payment_status: "paid" });
         }
 
-        await client.query("ROLLBACK");
+        // Paid, but the pickup needs a decision (see services/orderResolution.js).
+        if (result === "paid_needs_resolution") {
+            return res.json({ payment_status: "paid", resolution_status: "open" });
+        }
 
-        if (result === "already_paid") {
-            return res.json({ payment_status: "paid" });
+        // The amount did not match. It is recorded and staff will review it.
+        if (result === "manual_review" || result === "already_handled") {
+            return res.json({ payment_status: "manual_review" });
         }
 
         return res.status(400).json({ message: "Payment could not be confirmed" });
     } catch (error) {
-        if (client) {
-            await client.query("ROLLBACK");
-        }
         console.error("Payment verify failed:", error.message);
         return res.status(500).json({ message: "Unable to check payment status. Please try again." });
-    } finally {
-        if (client) {
-            client.release();
+    }
+});
+
+// The customer's decision for a paid order whose pickup could not be honoured.
+//   { "choice": "slot", "time": "10:30" }  another pickup time today
+//   { "choice": "asap" }                   normal queue
+//   { "choice": "refund" }                 refund request (staff refund it by hand in HitPay)
+router.post("/:id/resolution", authenticateToken, requireRole("student"), async (req, res) => {
+    const id = Number(req.params.id);
+
+    if (!/^[1-9]\d*$/.test(req.params.id) || !Number.isSafeInteger(id) || id > 2147483647) {
+        return res.status(400).json({ message: "Invalid order ID" });
+    }
+
+    const body = req.body;
+
+    if (!body || typeof body !== "object" || Array.isArray(body) ||
+        typeof body.choice !== "string" ||
+        Object.keys(body).some((key) => key !== "choice" && key !== "time")) {
+        return res.status(400).json({ message: "Invalid request." });
+    }
+
+    try {
+        const outcome = await runInTransaction(pool, async (client) => {
+            const result = await resolveOrder(
+                client,
+                id,
+                { userId: req.user.user_id, role: "student" },
+                { choice: body.choice, time: body.time }
+            );
+
+            return { commit: !result.error, value: result };
+        });
+
+        if (outcome.error) {
+            return res.status(outcome.error.status).json({ message: outcome.error.message });
         }
+
+        return res.json(outcome);
+    } catch (error) {
+        console.error("Order resolution failed:", error.message);
+        return res.status(500).json({ message: "Unable to save your choice. Please try again." });
     }
 });
 
@@ -465,6 +513,7 @@ router.patch("/:id/cancel", authenticateToken, requireRole("student"), async (re
        WHERE order_id = $1
          AND user_id = $2
          AND status = 'pending'
+         AND (resolution_status IS NULL OR resolution_status = 'resolved')
        RETURNING order_id, status`,
       [id, req.user.user_id]
     );
@@ -490,10 +539,25 @@ router.patch("/:id/cancel", authenticateToken, requireRole("student"), async (re
       [id, req.user.user_id]
     );
 
+    const waiting = await client.query(
+      `SELECT 1 FROM orders
+       WHERE order_id = $1 AND user_id = $2
+         AND resolution_status IN ('open', 'refund_requested')`,
+      [id, req.user.user_id]
+    );
+
     await client.query("ROLLBACK");
 
     if (existing.rows.length === 0) {
       return res.status(404).json({ message: "Order not found" });
+    }
+
+    // A paid order that is waiting for a pickup decision is not cancelled here:
+    // the customer chooses a slot, ASAP or a refund instead.
+    if (waiting.rows.length > 0) {
+      return res.status(409).json({
+        message: "This order needs a pickup decision. Choose another time, ASAP or a refund."
+      });
     }
 
     return res.status(409).json({
