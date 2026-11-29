@@ -5,6 +5,8 @@ import {
   orderStatuses,
 } from '../../utils/orders'
 import { getPickupLabel } from '../../utils/pickup'
+import { needsDecision } from '../../utils/resolution'
+import PickupResolution from './PickupResolution'
 
 const steps = ['Pending', 'Preparing', 'Ready', 'Picked up']
 
@@ -13,9 +15,12 @@ export default function OrderCard({
   onLoadDetails,
   detailState = {},
   onCancel,
+  onResolved,
   cancelling = false
 }) {
-  const status = orderStatuses[order.status]
+  // A paid order waiting for a pickup decision is not in the kitchen queue.
+  const waiting = needsDecision(order)
+  const status = waiting ? orderStatuses.needs_decision : orderStatuses[order.status]
   const itemCount = order.items.reduce(
     (count, item) => count + item.quantity,
     0,
@@ -29,7 +34,7 @@ export default function OrderCard({
 
   return (
     <article
-      className={`order-card order-card--${order.status}`}
+      className={`order-card order-card--${waiting ? 'pending' : order.status}`}
       aria-labelledby={`title-${order.id}`}
     >
       <div className="order-card-heading">
@@ -39,19 +44,19 @@ export default function OrderCard({
             {formatOrderDate(order.createdAt)}
           </time>
         </div>
-        <span className={`order-status order-status--${order.status}`}>
+        <span className={`order-status order-status--${waiting ? 'pending' : order.status}`}>
           {status.label}
         </span>
       </div>
       <div className="order-card-overview">
         <div className="queue-number">
           <span>Queue no.</span>
-          <strong>{order.queueNumber}</strong>
+          <strong>{order.queueNumber ?? '—'}</strong>
         </div>
         <div className="order-summary">
           <p>{order.items.map((item) => item.name).join(', ')}</p>
           <span className={order.pickupType === 'scheduled' ? 'pickup-tag pickup-tag--scheduled' : 'pickup-tag'}>
-            Pickup: {getPickupLabel(order.pickupType, order.scheduledPickupAt)}
+            Pickup: {waiting ? 'waiting for your decision' : getPickupLabel(order.pickupType, order.scheduledPickupAt)}
           </span>
           <span>
             {itemCount} {itemCount === 1 ? 'item' : 'items'}
@@ -86,7 +91,7 @@ export default function OrderCard({
           {!detailState.loading && !detailState.error && (
             <>
               <p className="tracking-message">{status.message}</p>
-              {order.status !== 'cancelled' && (
+              {order.status !== 'cancelled' && !waiting && (
                 <ol className="order-progress" aria-label="Order progress">
                   {steps.map((step, index) => {
                     let stepDescription = ', upcoming'
@@ -134,7 +139,8 @@ export default function OrderCard({
           )}
         </div>
       </details>
-      {order.status === 'pending' && (
+      {waiting && <PickupResolution order={order} onResolved={onResolved} />}
+      {order.status === 'pending' && !waiting && (
   <div className="order-cancel-actions">
     <Button
       variant="secondary"

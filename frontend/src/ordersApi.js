@@ -14,6 +14,11 @@ function formatOrder(order) {
     total: Number(order.total_amount),
     pickupType: order.pickup_type || 'asap',
     scheduledPickupAt: order.scheduled_pickup_at || null,
+    // Paid orders whose pickup could not be honoured (see utils/resolution.js).
+    resolutionReason: order.resolution_reason || null,
+    resolutionStatus: order.resolution_status || null,
+    resolutionOutcome: order.resolution_outcome || null,
+    requestedPickupAt: order.requested_pickup_at || null,
 
     createdAt,
     items: order.items.map((item) => ({

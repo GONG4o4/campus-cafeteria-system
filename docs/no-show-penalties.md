@@ -5,9 +5,13 @@ staff can mark it as a **no-show**. The backend records it, counts the
 customer's recent no-shows, and gives either a **warning** or a **temporary
 ordering restriction**. All rules run on the backend. Nobody is charged money.
 
-> **Policy values need owner approval.** The numbers in the migration
-> (30 / 15 / 3 / 30 / 7) are placeholders. Confirm the real values with the
-> project owner and change them with the SQL below. No code change needed.
+> **Policy values.** The pickup window and grace period are **15 / 5 minutes**
+> (issue #96, approved by the project owner). Migration 010 sets them, but only
+> when they still hold the original 30 / 15 placeholders from migration 003, so
+> values changed later in the admin settings are never overwritten. The other
+> numbers (3 / 30 / 7: threshold, window days, restriction days) are still the
+> placeholders from migration 003. Change any of them with the SQL below. No code
+> change needed.
 
 ## Setup
 
@@ -27,10 +31,10 @@ It:
 
 All values live in the single row of `no_show_policy`.
 
-| Column | Placeholder | Meaning |
+| Column | Value / placeholder | Meaning |
 |---|---|---|
-| `pickup_window_minutes` | 30 | Time to collect after the order becomes ready |
-| `grace_period_minutes` | 15 | Extra time after the pickup window before a no-show is allowed |
+| `pickup_window_minutes` | 15 | Time to collect after the order becomes ready (migration 010) |
+| `grace_period_minutes` | 5 | Extra time after the pickup window before a no-show is allowed (migration 010) |
 | `offense_threshold` | 3 | No-shows (inside the window below) that trigger a restriction |
 | `offense_window_days` | 30 | Only no-shows from the last N days are counted |
 | `restriction_days` | 7 | How long a restriction blocks new orders |
@@ -77,12 +81,24 @@ status check, and `UNIQUE (order_id)` on `no_show_records`.
 
 ### `POST /api/staff/orders/:id/no-show`, `cafeteria_staff` only
 
-No request body. Anything sent in the body is rejected with `400`.
+Staff must confirm before the order is recorded, because the uncollected food is
+then treated as disposable. The body must be exactly:
+
+```json
+{ "confirm_disposal": true }
+```
+
+Without it (no body, `false`, or any other key) the request is rejected with `400`
+and nothing is recorded. The staff screen shows a checkbox, "I confirm the
+uncollected food for this order can be disposed of", and the backend checks it
+again. The confirmation is saved in the `order_marked_no_show` audit log
+(`disposal_confirmed`). Nothing else about disposal is tracked: there is no
+disposal record or inventory step.
 
 | Status | When |
 |---|---|
 | 200 | Recorded. Returns `order`, `no_show` and `restriction` (`null` for a warning) |
-| 400 | Invalid order ID or a body was sent |
+| 400 | Invalid order ID, or `confirm_disposal: true` is missing / the body has other keys |
 | 401 / 403 | Not logged in / not cafeteria staff (students and super admins get 403) |
 | 404 | Order not found |
 | 409 | Not `ready`, already a no-show, or deadline/grace period not over (`no_show_after` included) |
@@ -169,7 +185,7 @@ WHERE policy_id = 1;
 
 ```json
 {
-  "pickup_window_minutes": 30, "grace_period_minutes": 15, "offense_threshold": 3,
+  "pickup_window_minutes": 15, "grace_period_minutes": 5, "offense_threshold": 3,
   "offense_window_days": 30, "restriction_days": 7, "policy_version": 1
 }
 ```

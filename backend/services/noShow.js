@@ -4,6 +4,28 @@
 
 const TIME_FORMAT = `'YYYY-MM-DD"T"HH24:MI:SS'`;
 
+// The moment the pickup timer starts, as an exact instant (timestamptz).
+//
+// RULE (unchanged from PR #99): the later of "marked ready" and the customer's
+// chosen pickup time. For an ASAP order scheduled_pickup_at is NULL, and
+// GREATEST ignores NULL, so it is just the ready time.
+//
+// ready_at / updated_at are "timestamp without time zone" values written by
+// CURRENT_TIMESTAMP, so they are in the database session time zone; casting to
+// timestamptz reads them back in that same zone. Everything after this is an
+// exact instant, so the comparisons below never depend on a server time zone.
+// `alias` is the orders table alias ("" when the query has none).
+function timerStartSql(alias = "") {
+    const p = alias ? `${alias}.` : "";
+    return `GREATEST(COALESCE(${p}ready_at, ${p}updated_at)::timestamptz, ${p}scheduled_pickup_at)`;
+}
+
+// Formats an instant for the staff screens: Asia/Manila wall-clock time with
+// no zone suffix, the same as scheduled_pickup_at and prepare_from.
+function manilaTimeSql(instantSql, format = TIME_FORMAT) {
+    return `TO_CHAR((${instantSql}) AT TIME ZONE 'Asia/Manila', ${format})`;
+}
+
 async function getPolicy(db) {
     const result = await db.query(
         `SELECT pickup_window_minutes, grace_period_minutes, offense_threshold,
@@ -55,7 +77,7 @@ function decidePolicyResult(offenseCount, policy) {
 // Marks a ready order as not collected. Must be called inside a transaction.
 // Returns { error: { status, message } } when the order cannot be marked,
 // or { order, no_show, restriction } when it worked.
-async function markOrderNoShow(client, orderId, staffUserId) {
+async function markOrderNoShow(client, orderId, staffUserId, options = {}) {
     const policy = await getPolicy(client);
     const deadlineMinutes = policy.pickup_window_minutes;
     const graceEndMinutes = policy.pickup_window_minutes + policy.grace_period_minutes;
@@ -65,12 +87,13 @@ async function markOrderNoShow(client, orderId, staffUserId) {
     // chosen pickup time instead, so they are not penalised while in class.
     // FOR UPDATE locks the order so two staff clicking at the same time
     // cannot both record a no-show.
+    const timerStart = timerStartSql();
     const orderResult = await client.query(
         `SELECT order_id, user_id, queue_number, status,
-                TO_CHAR(GREATEST(COALESCE(ready_at, updated_at), scheduled_pickup_at AT TIME ZONE current_setting('TimeZone')) + make_interval(mins => $2), ${TIME_FORMAT}) AS pickup_deadline,
-                TO_CHAR(GREATEST(COALESCE(ready_at, updated_at), scheduled_pickup_at AT TIME ZONE current_setting('TimeZone')) + make_interval(mins => $3), ${TIME_FORMAT}) AS no_show_after,
-                CURRENT_TIMESTAMP >= GREATEST(COALESCE(ready_at, updated_at), scheduled_pickup_at AT TIME ZONE current_setting('TimeZone')) + make_interval(mins => $2) AS deadline_passed,
-                CURRENT_TIMESTAMP >= GREATEST(COALESCE(ready_at, updated_at), scheduled_pickup_at AT TIME ZONE current_setting('TimeZone')) + make_interval(mins => $3) AS grace_passed
+                ${manilaTimeSql(`${timerStart} + make_interval(mins => $2)`)} AS pickup_deadline,
+                ${manilaTimeSql(`${timerStart} + make_interval(mins => $3)`)} AS no_show_after,
+                CURRENT_TIMESTAMP >= ${timerStart} + make_interval(mins => $2) AS deadline_passed,
+                CURRENT_TIMESTAMP >= ${timerStart} + make_interval(mins => $3) AS grace_passed
          FROM orders
          WHERE order_id = $1
          FOR UPDATE`,
@@ -203,7 +226,9 @@ async function markOrderNoShow(client, orderId, staffUserId) {
                 offense_count: offenseCount,
                 policy_result: policyResult,
                 restriction_id: restriction ? restriction.restriction_id : null,
-                restriction_ends_at: restriction ? restriction.ends_at : null
+                restriction_ends_at: restriction ? restriction.ends_at : null,
+                // Staff confirmed the uncollected food can be disposed of.
+                disposal_confirmed: options.disposalConfirmed === true
             })
         ]
     );
@@ -258,5 +283,7 @@ module.exports = {
     findActiveRestriction,
     decidePolicyResult,
     markOrderNoShow,
-    getPenaltySummary
+    getPenaltySummary,
+    timerStartSql,
+    manilaTimeSql
 };

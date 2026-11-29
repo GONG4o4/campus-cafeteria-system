@@ -1,7 +1,8 @@
 const express = require('express');
 const pool = require('../db');
 const { verifyWebhookSignature } = require('../services/hitpay');
-const { confirmPayment } = require('../services/paymentConfirm');
+const { confirmPayment, COMMITTED_RESULTS } = require('../services/paymentConfirm');
+const { runInTransaction } = require('../utils/transaction');
 
 const router = express.Router();
 
@@ -40,38 +41,34 @@ router.post('/webhook', async (req, res) => {
         return res.status(200).send('Event ignored: not a completed payment request');
     }
 
-    let client;
     try {
-        client = await pool.connect();
-        await client.query('BEGIN');
+        // The same payment can arrive twice (HitPay retries, or the customer's
+        // verify-payment check runs at the same moment). confirmPayment is
+        // idempotent: the second one finds the payment already recorded.
+        const result = await runInTransaction(pool, async (client) => {
+            const outcome = await confirmPayment(client, paymentRequestId, event.amount, eventId);
 
-        const result = await confirmPayment(client, paymentRequestId, event.amount, eventId);
+            return { commit: COMMITTED_RESULTS.includes(outcome), value: outcome };
+        });
 
-        if (result === 'paid') {
-            await client.query('COMMIT');
+        if (result === 'paid' || result === 'paid_needs_resolution') {
             return res.status(200).send('Payment processed successfully');
         }
 
-        await client.query('ROLLBACK');
-
-        if (result === 'amount_mismatch') {
-            return res.status(400).send('Amount mismatch');
+        // A wrong amount is recorded for manual review. 200 tells HitPay the
+        // webhook was received, so it stops retrying a payment we cannot accept.
+        if (result === 'manual_review') {
+            return res.status(200).send('Payment recorded for manual review');
         }
-        if (result === 'already_paid') {
+
+        if (result === 'already_paid' || result === 'already_handled') {
             return res.status(200).send('Already processed');
         }
-        return res.status(200).send('Event ignored: payment record not found');
 
+        return res.status(200).send('Event ignored: payment record not found');
     } catch (error) {
-        if (client) {
-            await client.query('ROLLBACK');
-        }
         console.error('Webhook processing failed:', error.message);
         return res.status(500).send('Internal server error');
-    } finally {
-        if (client) {
-            client.release();
-        }
     }
 });
 

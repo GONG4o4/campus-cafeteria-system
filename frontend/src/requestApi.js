@@ -56,6 +56,27 @@ export function getPickupSlots() {
   return apiRequest('/orders/pickup-slots')
 }
 
+// ---- Payment resolution (paid orders whose pickup could not be honoured) ----
+// Customer: { choice: 'slot', time: '10:30' } | { choice: 'asap' } | { choice: 'refund' }
+export function chooseOrderResolution(orderId, body) {
+  return apiRequest(`/orders/${orderId}/resolution`, 'POST', body)
+}
+
+// Staff: orders waiting for a decision + payments waiting for a manual review.
+export function getStaffResolutions() {
+  return apiRequest('/staff/resolutions')
+}
+
+// Staff: { choice: 'slot', time } | { choice: 'asap' } | { choice: 'refunded', confirm_refund_done: true }
+export function resolveStaffOrder(orderId, body) {
+  return apiRequest(`/staff/orders/${orderId}/resolution`, 'POST', body)
+}
+
+// Staff: the wrong-amount payment was refunded by hand in HitPay.
+export function closePaymentReview(paymentId) {
+  return apiRequest(`/staff/payments/${paymentId}/review-resolution`, 'POST', { confirm_refund_done: true })
+}
+
 // ---- Feedback and reports ----
 export function sendFeedback(feedback) {
   return apiRequest('/feedback', 'POST', feedback)
