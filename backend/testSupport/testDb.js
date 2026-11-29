@@ -44,11 +44,12 @@ async function openTestPool() {
         const tables = await pool.query(
             `SELECT to_regclass('public.pickup_settings') AS settings,
                     to_regclass('public.payments') AS payments,
-                    to_regclass('public.no_show_policy') AS policy`
+                    to_regclass('public.no_show_policy') AS policy,
+                    to_regclass('public.food_disposals') AS disposals`
         );
         assert.ok(
-            tables.rows[0].settings && tables.rows[0].payments && tables.rows[0].policy,
-            "Test database is missing tables. Apply migrations 001-010 first (see docs/scheduled-pickup.md)."
+            tables.rows[0].settings && tables.rows[0].payments && tables.rows[0].policy && tables.rows[0].disposals,
+            "Test database is missing tables. Apply migrations 001-012 first (see docs/scheduled-pickup.md)."
         );
     } catch (error) {
         await pool.end();
