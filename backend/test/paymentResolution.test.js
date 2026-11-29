@@ -706,22 +706,25 @@ describe("payment resolution workflow", { skip: SKIP }, () => {
         test("without the confirmation nothing is recorded", async () => {
             const o = await readyOverdueOrder();
 
-            for (const body of [undefined, {}, { confirm_disposal: false }, { confirm_disposal: "yes" }]) {
+            // The old checkbox field (confirm_disposal) is no longer accepted (issue #98).
+            for (const body of [undefined, {}, { confirm_no_show: false }, { confirm_no_show: "yes" }, { confirm_disposal: true }]) {
                 const result = await api("POST", `/api/staff/orders/${o.orderId}/no-show`, staff, body);
                 assert.equal(result.status, 400, JSON.stringify(body));
             }
-            const extra = await api("POST", `/api/staff/orders/${o.orderId}/no-show`, staff, { confirm_disposal: true, x: 1 });
+            const extra = await api("POST", `/api/staff/orders/${o.orderId}/no-show`, staff, { confirm_no_show: true, x: 1 });
             assert.equal(extra.status, 400);
 
             assert.equal((await orderRow(o.orderId)).status, "ready");
             const records = await pool.query("SELECT 1 FROM no_show_records WHERE order_id = $1", [o.orderId]);
             assert.equal(records.rows.length, 0);
+            const disposals = await pool.query("SELECT 1 FROM food_disposals WHERE order_id = $1", [o.orderId]);
+            assert.equal(disposals.rows.length, 0);
         });
 
-        test("with the confirmation it is recorded, and the confirmation is logged", async () => {
+        test("with the confirmation it is recorded, and the food starts as pending (not discarded)", async () => {
             const o = await readyOverdueOrder();
 
-            const result = await api("POST", `/api/staff/orders/${o.orderId}/no-show`, staff, { confirm_disposal: true });
+            const result = await api("POST", `/api/staff/orders/${o.orderId}/no-show`, staff, { confirm_no_show: true });
             assert.equal(result.status, 200, JSON.stringify(result.data));
             assert.equal((await orderRow(o.orderId)).status, "no_show");
 
@@ -729,7 +732,14 @@ describe("payment resolution workflow", { skip: SKIP }, () => {
                 `SELECT details FROM audit_logs WHERE action = 'order_marked_no_show' AND target_id = $1`,
                 [o.orderId]
             );
-            assert.equal(log.rows[0].details.disposal_confirmed, true);
+            assert.equal(log.rows[0].details.no_show_confirmed, true);
+            assert.equal(log.rows[0].details.food_disposition, "pending");
+
+            const disposal = await pool.query(
+                "SELECT status, discarded_at, discarded_by FROM food_disposals WHERE order_id = $1",
+                [o.orderId]
+            );
+            assert.deepEqual(disposal.rows, [{ status: "pending", discarded_at: null, discarded_by: null }]);
         });
 
         test("the existing timing rule still applies (15 + 5 comes from the policy row)", async () => {
@@ -737,7 +747,7 @@ describe("payment resolution workflow", { skip: SKIP }, () => {
             assert.equal(await confirm(o.sessionId), "paid");
             await pool.query("UPDATE orders SET status = 'ready', ready_at = CURRENT_TIMESTAMP WHERE order_id = $1", [o.orderId]);
 
-            const result = await api("POST", `/api/staff/orders/${o.orderId}/no-show`, staff, { confirm_disposal: true });
+            const result = await api("POST", `/api/staff/orders/${o.orderId}/no-show`, staff, { confirm_no_show: true });
             assert.equal(result.status, 409, "just marked ready: the deadline has not passed");
         });
     });

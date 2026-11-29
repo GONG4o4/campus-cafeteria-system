@@ -224,25 +224,26 @@ router.post('/orders/:id/no-show', requireRole('cafeteria_staff'), async (req, r
     })
   }
 
-  // Staff must confirm before the order is recorded as a no-show, and with it
-  // the uncollected food is treated as disposable. The confirmation is checked
-  // here, not only in the browser. Anything else in the body is rejected.
+  // Staff must confirm that the customer did not collect the order. The
+  // confirmation is checked here, not only in the browser. Anything else in
+  // the body is rejected. The food is NOT marked as discarded here: it is
+  // recorded as 'pending' and staff confirm the disposal later (issue #98).
   const body = req.body
 
   if (
     !body ||
     typeof body !== 'object' ||
     Array.isArray(body) ||
-    Object.keys(body).some((key) => key !== 'confirm_disposal')
+    Object.keys(body).some((key) => key !== 'confirm_no_show')
   ) {
     return res.status(400).json({
-      message: 'This request only accepts confirm_disposal.',
+      message: 'This request only accepts confirm_no_show.',
     })
   }
 
-  if (body.confirm_disposal !== true) {
+  if (body.confirm_no_show !== true) {
     return res.status(400).json({
-      message: 'Staff confirmation is required before recording a no-show. Confirm that the uncollected food can be disposed of.',
+      message: 'Staff confirmation is required before recording a no-show.',
     })
   }
 
@@ -253,7 +254,7 @@ router.post('/orders/:id/no-show', requireRole('cafeteria_staff'), async (req, r
     client = await pool.connect()
     await client.query('BEGIN')
 
-    const result = await markOrderNoShow(client, orderId, req.user.user_id, { disposalConfirmed: true })
+    const result = await markOrderNoShow(client, orderId, req.user.user_id, { noShowConfirmed: true })
 
     if (result.error) {
       await client.query('ROLLBACK')

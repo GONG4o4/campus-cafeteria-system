@@ -1,0 +1,135 @@
+/* ===== Food to discard (no-show orders, issue #98) ===== */
+.food-disposal {
+  margin-bottom: 28px;
+  padding: 20px;
+  border: 1px solid #e9dcc3;
+  border-radius: 18px;
+  background: #fffcf5;
+}
+
+.food-disposal-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.food-disposal-top h2 {
+  margin: 0;
+  font-size: 20px;
+}
+
+.food-disposal-top p {
+  margin: 4px 0 0;
+  color: #6f5f5a;
+  font-size: 14px;
+}
+
+.food-disposal-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.food-disposal-tabs button {
+  min-height: 40px;
+  padding: 8px 14px;
+  border: 1px solid #e9dcc3;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #2e1a1c;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.food-disposal-tabs button[aria-pressed='true'] {
+  border-color: #a51c30;
+  background: #a51c30;
+  color: #ffffff;
+}
+
+.food-disposal-tabs button:focus-visible {
+  outline: 2px solid #a51c30;
+  outline-offset: 2px;
+}
+
+.food-disposal-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.food-disposal-card {
+  padding: 14px;
+  border: 1px solid #e9dcc3;
+  border-left: 4px solid #b07d00;
+  border-radius: 14px;
+  background: #ffffff;
+}
+
+.food-disposal-card--discarded {
+  border-left-color: #6f5f5a;
+}
+
+.food-disposal-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.food-disposal-status {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: #f3ead8;
+  color: #6f4a00;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.food-disposal-card--discarded .food-disposal-status {
+  color: #4a3f3c;
+}
+
+.food-disposal-items {
+  margin: 8px 0 4px;
+  overflow-wrap: anywhere;
+}
+
+.food-disposal-meta {
+  margin: 0 0 4px;
+  color: #6f5f5a;
+  font-size: 13px;
+}
+
+.food-disposal-confirm {
+  margin-top: 10px;
+  padding: 12px;
+  border-radius: 12px;
+  background: #fff2d6;
+}
+
+.food-disposal-confirm p {
+  margin: 0 0 10px;
+  font-size: 14px;
+}
+
+.food-disposal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.food-disposal-empty,
+.food-disposal-summary {
+  margin: 8px 0 0;
+  color: #6f5f5a;
+  font-size: 14px;
+}

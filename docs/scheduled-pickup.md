@@ -166,7 +166,7 @@ ends with `_test`**, never the development database:
 
 ```powershell
 createdb -U postgres campus_cafeteria_test
-# apply database/schema.sql and migrations 001-010 to it, then from /backend:
+# apply database/schema.sql and migrations 001-012 to it, then from /backend:
 $env:TEST_DB_NAME = "campus_cafeteria_test"
 npm test
 ```

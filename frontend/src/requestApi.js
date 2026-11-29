@@ -111,3 +111,13 @@ export function saveFoodRating(orderId, menuItemId, rating) {
 export function removeFoodRating(orderId, menuItemId) {
   return apiRequest(`/ratings/orders/${orderId}/items/${menuItemId}`, 'DELETE')
 }
+
+// ---- Food disposal for no-show orders (issue #98) ----
+// status: 'pending' or 'discarded'
+export function getFoodDisposals(status) {
+  return apiRequest(`/staff/food-disposals?status=${status}`)
+}
+
+export function confirmFoodDiscarded(orderId) {
+  return apiRequest(`/staff/food-disposals/${orderId}/discard`, 'POST', { confirm_discarded: true })
+}

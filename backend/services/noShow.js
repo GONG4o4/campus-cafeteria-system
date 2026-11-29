@@ -2,6 +2,8 @@
 // All time checks use the database clock (CURRENT_TIMESTAMP), never the
 // browser's clock, so the frontend cannot fake a deadline.
 
+const { createPendingDisposal } = require("./foodDisposal");
+
 const TIME_FORMAT = `'YYYY-MM-DD"T"HH24:MI:SS'`;
 
 // The moment the pickup timer starts, as an exact instant (timestamptz).
@@ -214,6 +216,11 @@ async function markOrderNoShow(client, orderId, staffUserId, options = {}) {
         restriction = restrictionResult.rows[0];
     }
 
+    // Step 1 of the food disposal workflow (issue #98): the uncollected food
+    // is now waiting to be thrown away. It is NOT marked discarded here;
+    // staff confirm that separately after doing it (services/foodDisposal.js).
+    await createPendingDisposal(client, orderId);
+
     await client.query(
         `INSERT INTO audit_logs (actor_user_id, action, target_type, target_id, details)
          VALUES ($1, 'order_marked_no_show', 'order', $2, $3)`,
@@ -227,8 +234,9 @@ async function markOrderNoShow(client, orderId, staffUserId, options = {}) {
                 policy_result: policyResult,
                 restriction_id: restriction ? restriction.restriction_id : null,
                 restriction_ends_at: restriction ? restriction.ends_at : null,
-                // Staff confirmed the uncollected food can be disposed of.
-                disposal_confirmed: options.disposalConfirmed === true
+                // Staff confirmed the customer did not collect the order.
+                no_show_confirmed: options.noShowConfirmed === true,
+                food_disposition: "pending"
             })
         ]
     );

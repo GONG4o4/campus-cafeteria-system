@@ -81,24 +81,25 @@ status check, and `UNIQUE (order_id)` on `no_show_records`.
 
 ### `POST /api/staff/orders/:id/no-show`, `cafeteria_staff` only
 
-Staff must confirm before the order is recorded, because the uncollected food is
-then treated as disposable. The body must be exactly:
+Staff must confirm that the customer did not collect the order. The body must be exactly:
 
 ```json
-{ "confirm_disposal": true }
+{ "confirm_no_show": true }
 ```
 
-Without it (no body, `false`, or any other key) the request is rejected with `400`
-and nothing is recorded. The staff screen shows a checkbox, "I confirm the
-uncollected food for this order can be disposed of", and the backend checks it
-again. The confirmation is saved in the `order_marked_no_show` audit log
-(`disposal_confirmed`). Nothing else about disposal is tracked: there is no
-disposal record or inventory step.
+Without it (no body, `false`, the old `confirm_disposal` field, or any other key) the
+request is rejected with `400` and nothing is recorded. The staff screen asks for the
+confirmation, and the backend checks it again. It is saved in the
+`order_marked_no_show` audit log (`no_show_confirmed`, `food_disposition: "pending"`).
+
+In the same transaction the order's food gets a **pending** disposal record. It is
+not marked as thrown away here; staff confirm that separately after doing it
+(see [food-disposal.md](food-disposal.md), issue #98). Migration 012 is required.
 
 | Status | When |
 |---|---|
 | 200 | Recorded. Returns `order`, `no_show` and `restriction` (`null` for a warning) |
-| 400 | Invalid order ID, or `confirm_disposal: true` is missing / the body has other keys |
+| 400 | Invalid order ID, or `confirm_no_show: true` is missing / the body has other keys |
 | 401 / 403 | Not logged in / not cafeteria staff (students and super admins get 403) |
 | 404 | Order not found |
 | 409 | Not `ready`, already a no-show, or deadline/grace period not over (`no_show_after` included) |

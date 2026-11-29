@@ -155,8 +155,10 @@ order and `{ "payment_status": "manual_review" }` for a mismatch.
 
 ## Staff confirmation before a no-show (food disposal)
 
-See [no-show-penalties.md](no-show-penalties.md): recording a no-show now needs
-`{ "confirm_disposal": true }`.
+See [no-show-penalties.md](no-show-penalties.md): recording a no-show needs
+`{ "confirm_no_show": true }`. The food is then pending until staff confirm it was
+thrown away (two separate steps, see [food-disposal.md](food-disposal.md), issue #98).
+The earlier one-checkbox `confirm_disposal` step was replaced.
 
 ## Limitations
 

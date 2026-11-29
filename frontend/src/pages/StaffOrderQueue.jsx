@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import Button from '../components/ui/Button'
 import { Alert, Loading } from '../components/ui/Feedback'
 import StaffResolutionPanel from '../components/orders/StaffResolutionPanel'
+import FoodDisposalPanel from '../components/orders/FoodDisposalPanel'
 import { getStaffResolutions } from '../requestApi'
 import './StaffOrderQueue.css'
 
@@ -82,9 +83,8 @@ export default function StaffOrderQueue() {
   const [updatingId, setUpdatingId] = useState(null)
   // The order whose "Mark as No-Show" confirmation box is open.
   const [confirmNoShowId, setConfirmNoShowId] = useState(null)
-  // Staff must tick this before a no-show can be recorded (the food for the
-  // order is then treated as disposable). The backend checks it again.
-  const [disposalConfirmed, setDisposalConfirmed] = useState(false)
+  // Bumped after every queue reload, so the "Food to discard" panel reloads too.
+  const [disposalRefreshKey, setDisposalRefreshKey] = useState(0)
   // Paid orders waiting for a pickup decision + payments under manual review.
   // They are NOT part of the order queue below.
   const [resolutions, setResolutions] = useState(null)
@@ -122,6 +122,7 @@ export default function StaffOrderQueue() {
 
       if (!signal?.aborted) {
         setOrders(data)
+        setDisposalRefreshKey((key) => key + 1)
       }
 
       // Orders that need a decision are loaded separately. A failure here does
@@ -170,7 +171,6 @@ export default function StaffOrderQueue() {
     updating.current = true
     setUpdatingId(order.order_id)
     setConfirmNoShowId(null)
-    setDisposalConfirmed(false)
     setError('')
     setMessage('')
 
@@ -225,7 +225,7 @@ export default function StaffOrderQueue() {
             'Content-Type': 'application/json',
             Authorization: `Bearer ${token}`,
           },
-          body: JSON.stringify({ confirm_disposal: disposalConfirmed }),
+          body: JSON.stringify({ confirm_no_show: true }),
         }
       )
 
@@ -242,8 +242,7 @@ export default function StaffOrderQueue() {
       }
 
       setConfirmNoShowId(null)
-      setDisposalConfirmed(false)
-      setMessage(`Queue #${order.queue_number}: ${data.message}`)
+      setMessage(`Queue #${order.queue_number}: ${data.message} The food is now listed under Food to discard.`)
       await loadOrders()
     } catch (requestError) {
       setError(requestError.message || 'Unable to mark this order as a no-show.')
@@ -291,6 +290,8 @@ export default function StaffOrderQueue() {
         canAct={isStaff}
         onChanged={() => loadOrders()}
       />
+
+      <FoodDisposalPanel canAct={isStaff} refreshKey={disposalRefreshKey} />
 
       <div className="staff-queue-filters">
         {filters.map((item) => (
@@ -446,25 +447,20 @@ export default function StaffOrderQueue() {
                       This records a missed pickup for the customer and may restrict their
                       ordering. It cannot be undone from this page.
                     </p>
-                    <label className="staff-no-show-disposal">
-                      <input
-                        type="checkbox"
-                        checked={disposalConfirmed}
-                        onChange={(event) => setDisposalConfirmed(event.target.checked)}
-                        disabled={updatingId !== null}
-                      />{' '}
-                      I confirm the uncollected food for this order can be disposed of.
-                    </label>
+                    <p className="staff-no-show-disposal">
+                      The food will be listed under <strong>Food to discard</strong>. Confirm it
+                      there after you throw it away. Do not resell or give away no-show meals.
+                    </p>
                     <div className="staff-no-show-actions">
                       <Button
                         onClick={() => handleMarkNoShow(order)}
-                        disabled={updatingId !== null || !disposalConfirmed}
+                        disabled={updatingId !== null}
                       >
                         {updatingId === order.order_id ? 'Recording...' : 'Yes, mark as no-show'}
                       </Button>
                       <Button
                         variant="secondary"
-                        onClick={() => { setConfirmNoShowId(null); setDisposalConfirmed(false) }}
+                        onClick={() => setConfirmNoShowId(null)}
                         disabled={updatingId !== null}
                       >
                         Cancel
@@ -482,7 +478,7 @@ export default function StaffOrderQueue() {
                       {isStaff && overdue && (
                         <Button
                           variant="secondary"
-                          onClick={() => { setDisposalConfirmed(false); setConfirmNoShowId(order.order_id) }}
+                          onClick={() => setConfirmNoShowId(order.order_id)}
                           disabled={updatingId !== null}
                         >
                           Mark as No-Show
