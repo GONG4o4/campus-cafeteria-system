@@ -4,10 +4,15 @@ const {
   authenticateToken,
   requireRole,
 } = require('../middleware/authMiddleware')
-const { markOrderNoShow, getPenaltySummary } = require('../services/noShow')
+const { markOrderNoShow, getPenaltySummary, timerStartSql, manilaTimeSql } = require('../services/noShow')
 const { isValidPeriod, getSalesStats } = require('../services/salesStats')
+const { resolveOrder, resolvePaymentReview, listPendingResolutions } = require('../services/orderResolution')
+const { runInTransaction } = require('../utils/transaction')
 
 const router = express.Router()
+
+// When the pickup timer starts for the orders alias `o` (see services/noShow.js).
+const timerStart = timerStartSql('o')
 
 const transitions = {
   pending: 'preparing',
@@ -45,13 +50,13 @@ router.get('/orders', requireRole('cafeteria_staff', 'super_admin'), async (req,
           ELSE 'upcoming'
         END AS prep_status,
         CASE WHEN o.status = 'ready' THEN
-          TO_CHAR(GREATEST(COALESCE(o.ready_at, o.updated_at), o.scheduled_pickup_at AT TIME ZONE current_setting('TimeZone')) + make_interval(mins => policy.pickup_window_minutes), 'YYYY-MM-DD"T"HH24:MI:SS')
+          ${manilaTimeSql(`${timerStart} + make_interval(mins => policy.pickup_window_minutes)`)}
         END AS pickup_deadline,
         CASE WHEN o.status = 'ready' THEN
-          TO_CHAR(GREATEST(COALESCE(o.ready_at, o.updated_at), o.scheduled_pickup_at AT TIME ZONE current_setting('TimeZone')) + make_interval(mins => policy.pickup_window_minutes + policy.grace_period_minutes), 'YYYY-MM-DD"T"HH24:MI:SS')
+          ${manilaTimeSql(`${timerStart} + make_interval(mins => policy.pickup_window_minutes + policy.grace_period_minutes)`)}
         END AS no_show_after,
         COALESCE(
-          o.status = 'ready' AND CURRENT_TIMESTAMP >= GREATEST(COALESCE(o.ready_at, o.updated_at), o.scheduled_pickup_at AT TIME ZONE current_setting('TimeZone')) + make_interval(mins => policy.pickup_window_minutes + policy.grace_period_minutes),
+          o.status = 'ready' AND CURRENT_TIMESTAMP >= ${timerStart} + make_interval(mins => policy.pickup_window_minutes + policy.grace_period_minutes),
           false
         ) AS can_mark_no_show,
         -- No-show outcome, only for orders marked no-show. No customer
@@ -86,6 +91,9 @@ router.get('/orders', requireRole('cafeteria_staff', 'super_admin'), async (req,
         SELECT 1 FROM payments p 
         WHERE p.order_id = o.order_id AND p.status = 'paid'
       )
+      -- A paid order that is waiting for a pickup decision is NOT in the
+      -- preparation queue. It is listed by GET /api/staff/resolutions instead.
+      AND (o.resolution_status IS NULL OR o.resolution_status = 'resolved')
       ORDER BY o.order_date DESC, o.queue_number ASC
     `)
 
@@ -129,7 +137,7 @@ router.patch('/orders/:id/status', requireRole('cafeteria_staff'), async (req, r
 
   try {
     const existing = await pool.query(
-      `SELECT o.status, p.status AS payment_status
+      `SELECT o.status, o.resolution_status, p.status AS payment_status
        FROM orders o
        LEFT JOIN payments p ON p.order_id = o.order_id AND p.status = 'paid'
        WHERE o.order_id = $1
@@ -152,6 +160,13 @@ router.patch('/orders/:id/status', requireRole('cafeteria_staff'), async (req, r
       })
     }
 
+    // Not in the preparation queue until the customer or staff has decided.
+    if (['open', 'refund_requested'].includes(existing.rows[0].resolution_status)) {
+      return res.status(409).json({
+        message: 'This order is waiting for a pickup decision and is not in the preparation queue.',
+      })
+    }
+
     if (transitions[currentStatus] !== body.status) {
       return res.status(409).json({
         message: 'Invalid order status transition.',
@@ -165,6 +180,7 @@ router.patch('/orders/:id/status', requireRole('cafeteria_staff'), async (req, r
            ready_at = CASE WHEN $1::varchar = 'ready' THEN CURRENT_TIMESTAMP ELSE ready_at END
        WHERE order_id = $2
          AND status = $3
+         AND (resolution_status IS NULL OR resolution_status = 'resolved')
        RETURNING
          order_id,
          queue_number,
@@ -208,15 +224,25 @@ router.post('/orders/:id/no-show', requireRole('cafeteria_staff'), async (req, r
     })
   }
 
-  // This action takes no input. Reject anything extra that was sent.
+  // Staff must confirm before the order is recorded as a no-show, and with it
+  // the uncollected food is treated as disposable. The confirmation is checked
+  // here, not only in the browser. Anything else in the body is rejected.
   const body = req.body
 
   if (
-    body !== undefined &&
-    (body === null || typeof body !== 'object' || Array.isArray(body) || Object.keys(body).length > 0)
+    !body ||
+    typeof body !== 'object' ||
+    Array.isArray(body) ||
+    Object.keys(body).some((key) => key !== 'confirm_disposal')
   ) {
     return res.status(400).json({
-      message: 'This request does not accept a body.',
+      message: 'This request only accepts confirm_disposal.',
+    })
+  }
+
+  if (body.confirm_disposal !== true) {
+    return res.status(400).json({
+      message: 'Staff confirmation is required before recording a no-show. Confirm that the uncollected food can be disposed of.',
     })
   }
 
@@ -227,7 +253,7 @@ router.post('/orders/:id/no-show', requireRole('cafeteria_staff'), async (req, r
     client = await pool.connect()
     await client.query('BEGIN')
 
-    const result = await markOrderNoShow(client, orderId, req.user.user_id)
+    const result = await markOrderNoShow(client, orderId, req.user.user_id, { disposalConfirmed: true })
 
     if (result.error) {
       await client.query('ROLLBACK')
@@ -273,6 +299,113 @@ router.post('/orders/:id/no-show', requireRole('cafeteria_staff'), async (req, r
     if (client) {
       client.release()
     }
+  }
+})
+
+// Paid orders that are waiting for a pickup decision, and payments that arrived
+// with the wrong amount and wait for a manual review. These are NOT in the
+// preparation queue. Staff and super admins can view them.
+router.get('/resolutions', requireRole('cafeteria_staff', 'super_admin'), async (req, res) => {
+  try {
+    return res.json(await listPendingResolutions(pool))
+  } catch (error) {
+    console.error('Staff resolutions failed:', error.message)
+
+    return res.status(500).json({
+      message: 'Unable to load orders that need attention.',
+    })
+  }
+})
+
+// Staff resolve a flagged order for the customer.
+//   { "choice": "slot", "time": "10:30" }  another pickup time today
+//   { "choice": "asap" }                   normal queue
+//   { "choice": "refunded", "confirm_refund_done": true }
+//       the refund was already made by hand in the HitPay dashboard
+router.post('/orders/:id/resolution', requireRole('cafeteria_staff'), async (req, res) => {
+  if (!isValidId(req.params.id)) {
+    return res.status(400).json({ message: 'Invalid order ID.' })
+  }
+
+  const body = req.body
+
+  if (
+    !body ||
+    typeof body !== 'object' ||
+    Array.isArray(body) ||
+    typeof body.choice !== 'string' ||
+    Object.keys(body).some((key) => !['choice', 'time', 'confirm_refund_done'].includes(key))
+  ) {
+    return res.status(400).json({ message: 'Invalid request.' })
+  }
+
+  if (body.choice === 'refunded' && body.confirm_refund_done !== true) {
+    return res.status(400).json({
+      message: 'Confirm that the refund was already made in HitPay.',
+    })
+  }
+
+  try {
+    const outcome = await runInTransaction(pool, async (client) => {
+      const result = await resolveOrder(
+        client,
+        Number(req.params.id),
+        { userId: req.user.user_id, role: 'cafeteria_staff' },
+        { choice: body.choice, time: body.time }
+      )
+
+      return { commit: !result.error, value: result }
+    })
+
+    if (outcome.error) {
+      return res.status(outcome.error.status).json({ message: outcome.error.message })
+    }
+
+    return res.json(outcome)
+  } catch (error) {
+    console.error('Staff resolution failed:', error.message)
+
+    return res.status(500).json({ message: 'Unable to resolve this order.' })
+  }
+})
+
+// Staff close a payment manual review after refunding the payment by hand in
+// HitPay: { "confirm_refund_done": true }
+router.post('/payments/:id/review-resolution', requireRole('cafeteria_staff'), async (req, res) => {
+  if (!isValidId(req.params.id)) {
+    return res.status(400).json({ message: 'Invalid payment ID.' })
+  }
+
+  const body = req.body
+
+  if (
+    !body ||
+    typeof body !== 'object' ||
+    Array.isArray(body) ||
+    Object.keys(body).some((key) => key !== 'confirm_refund_done') ||
+    body.confirm_refund_done !== true
+  ) {
+    return res.status(400).json({
+      message: 'Confirm that the refund was already made in HitPay.',
+    })
+  }
+
+  try {
+    const outcome = await runInTransaction(pool, async (client) => {
+      const result = await resolvePaymentReview(client, Number(req.params.id), req.user.user_id)
+
+      return { commit: !result.error, value: result }
+    })
+
+    if (outcome.error) {
+      return res.status(outcome.error.status).json({ message: outcome.error.message })
+    }
+
+    return res.json(outcome)
+  } catch (error) {
+    console.error('Payment review failed:', error.message)
+
+    return res.status(500).json({ message: 'Unable to close this payment review.' })
   }
 })
 

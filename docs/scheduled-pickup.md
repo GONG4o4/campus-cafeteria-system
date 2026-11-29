@@ -50,6 +50,17 @@ UPDATE pickup_settings SET slot_capacity = 12 WHERE setting_id = 1;
 - Cancelling is unchanged: customers can cancel only while the order is `pending`.
   A cancelled order frees its place in the slot.
 - ASAP ordering is unchanged and is not limited by these hours.
+- **Checked again when the payment is confirmed.** A hold lasts 60 minutes, but a
+  customer can still pay after that, and by then the place may have been given to
+  someone else, or the pickup time may be too close or gone. So
+  `services/paymentConfirm.js` re-checks the pickup (`checkPickupAtPayment` in
+  `services/pickupSchedule.js`, same per-slot lock as above) before it records the
+  payment. The money is already taken, so the payment is always recorded, but the
+  pickup is **never changed silently**. If the preparation cut-off
+  (`scheduled time - prep_lead_minutes`) has passed, or the slot is already full, the
+  order is flagged for a decision (`time_passed` / `slot_full`) and stays out of the
+  kitchen queue until the customer or staff decide. A flagged order does not count
+  against any slot. See [payment-resolution.md](payment-resolution.md).
 
 ## API
 
@@ -120,20 +131,51 @@ penalised before the time they chose. Pending and preparing orders can never
 become no-shows. The pickup window and grace period still come from
 `no_show_policy` (one source of truth).
 
+All deadline maths uses exact moments, so the decisions never depend on the
+database server's time zone. The times sent to the staff screens
+(`pickup_deadline`, `no_show_after`, and the `no_show_after` in the "not yet"
+error) are always written as **Asia/Manila** time, like `scheduled_pickup_at` and
+`prepare_from`. (`services/noShow.js`: `timerStartSql`, `manilaTimeSql`.)
+
+## Decided with the project owner (follow-up to PR #99)
+
+- **Timer start:** the **later** of "marked Ready" and the chosen pickup time is kept.
+  Issue #96 says the timer starts at Ready; the two differ only for a scheduled order
+  marked Ready **before** its pickup time, and the owner chose to keep the later-of rule.
+- **Policy values:** 15-minute pickup window + 5-minute grace, as in issue #96
+  (migration 010). See [no-show-penalties.md](no-show-penalties.md).
+- **Paid after the slot filled up / too late / after cancelling:** flagged for a
+  decision, never moved automatically. See [payment-resolution.md](payment-resolution.md).
+
 ## Still to decide with the project owner
 
-- **Policy values:** the issue proposes a 15-minute pickup window plus 5-minute grace.
-  The database still has 30 + 15. They were not changed here.
 - **Delayed / cannot fulfil:** staff currently see "Late" on the card. A special
   staff action and a message to the customer were not added, because the issue says
   to agree on them first.
 - **Ready notification:** the project has no push or email notifications. The order
-  status is visible and refreshable in Order history, the same as ASAP orders.
+  status is visible and refreshable in Order history, the same as ASAP orders. The
+  same is true for the payment-resolution notice: it is an in-app notice, not an
+  email or push message.
 
 ## How it was checked
 
-Automated test files are not used in this course, so the feature was checked by
-running it against a real PostgreSQL database (27 checks, all passed):
+Permanent automated tests now cover payment confirmation and the time-zone
+handling (`backend/test/`, plus `frontend/src/utils/pickup.test.js`). They write
+to a database, so they only run against a **separate test database whose name
+ends with `_test`**, never the development database:
+
+```powershell
+createdb -U postgres campus_cafeteria_test
+# apply database/schema.sql and migrations 001-010 to it, then from /backend:
+$env:TEST_DB_NAME = "campus_cafeteria_test"
+npm test
+```
+
+Without `TEST_DB_NAME`, `npm test` skips them. In `/frontend`, `npm test` runs the
+helper tests (no database needed).
+
+The feature itself was first checked by running it against a real PostgreSQL
+database (27 checks, all passed):
 
 - Past time, after closing, not on a slot, bad text and unknown type are all rejected with clear messages.
 - A valid scheduled time and an ASAP order with no `pickup` field both pass every check.

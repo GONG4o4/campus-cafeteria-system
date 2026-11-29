@@ -290,3 +290,9 @@
   font-size: 13px;
   font-weight: 600;
 }
+
+.staff-no-show-disposal {
+  display: block;
+  margin: 8px 0;
+  font-weight: 600;
+}

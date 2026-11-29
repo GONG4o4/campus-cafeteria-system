@@ -31,6 +31,29 @@ export function getPickupReminderLines() {
   ]
 }
 
+// "14:30" -> "2:30 PM". Same wording the backend uses for its messages.
+export function formatPickupClock(time) {
+  if (typeof time !== 'string') return ''
+
+  const [hour, minute] = time.split(':').map(Number)
+
+  if (!Number.isInteger(hour) || !Number.isInteger(minute)) return ''
+
+  const suffix = hour >= 12 ? 'PM' : 'AM'
+  const shownHour = hour % 12 === 0 ? 12 : hour % 12
+
+  return `${shownHour}:${String(minute).padStart(2, '0')} ${suffix}`
+}
+
+// Is this pickup time still on the list the backend just sent AND not full?
+// Used after "Refresh times" so a time that disappeared (it passed, or the
+// last place was taken) is not kept as the customer's choice.
+export function isPickupTimeAvailable(slots, time) {
+  if (!Array.isArray(slots) || !time) return false
+
+  return slots.some((slot) => slot.time === time && slot.full !== true)
+}
+
 // "Today at 10:30 AM" for a scheduled order, "ASAP" otherwise.
 // scheduledAt comes from the backend already in Asia/Manila time
 // ("2026-11-28T10:30:00"), so only the hour and minute are read.

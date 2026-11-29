@@ -1,0 +1,67 @@
+.staff-resolution {
+  margin: 0 0 24px;
+  padding: 16px;
+  background: #fff7e0;
+  border: 2px solid #e0b84a;
+  border-radius: 8px;
+}
+
+.staff-resolution h2 {
+  margin: 0 0 6px;
+}
+
+.staff-resolution-card {
+  margin-top: 12px;
+  padding: 14px;
+  background: #fff;
+  border: 1px solid #e4e4e4;
+  border-radius: 8px;
+}
+
+.staff-resolution-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.staff-resolution-heading h3,
+.staff-resolution-heading p {
+  margin: 0;
+}
+
+.staff-resolution-tag {
+  align-self: flex-start;
+  padding: 4px 10px;
+  font-size: 13px;
+  font-weight: 700;
+  background: #fff1c2;
+  border-radius: 999px;
+}
+
+.staff-resolution-tag--refund {
+  background: #fde0e0;
+}
+
+.staff-resolution-small {
+  color: #686868;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.staff-resolution-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.staff-resolution-form {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.staff-resolution-form select {
+  max-width: 320px;
+  padding: 8px;
+}
