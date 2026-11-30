@@ -83,13 +83,3 @@ Each disposal: `order_id`, `status`, `queue_number`, `order_date`, `no_show_reco
 Table `food_disposals` (migration 012): `order_id` (unique), `status` (`pending` or `discarded`),
 `created_at`, `discarded_at`, `discarded_by`. A check makes sure a `discarded` row always has
 `discarded_at` and `discarded_by`, and a `pending` row has neither.
-
-## Tests
-
-```
-cd backend && npm test      # API tests always run; database tests need TEST_DB_NAME
-cd frontend && npm test
-```
-
-The database tests (`backend/test/foodDisposalDb.test.js`) only run against a test database
-whose name ends with `_test`, with migrations 001-012 applied.
