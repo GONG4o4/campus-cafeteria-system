@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import Login from './pages/login.jsx'
 import Register from './pages/register.jsx'
+import NotFound from './pages/NotFound.jsx'
 import OrderHistory from './pages/OrderHistory.jsx'
 import Menu from './pages/Menu.jsx'
 import Cart from './pages/Cart.jsx'
@@ -107,11 +108,12 @@ function getPage(path) {
   if (isAdminPath(path)) {
     return pages[path] || 'admin-overview'
   }
-  return pages[path] || 'login'
+  return pages[path] || 'not-found'
 }
 
 const pages = {
   '/': 'landing',
+  '/login': 'login',
   '/home': 'menu',
   '/menu': 'menu',
   '/cart': 'cart',
@@ -179,13 +181,16 @@ function App() {
   const [loginNotice, setLoginNotice] = useState('')
   const [loginEmail, setLoginEmail] = useState('')
 
+  // Bumped when a saved sign-in turns out to be expired, so pages that read
+  // localStorage (the landing page header) render again.
+  const [, setSessionVersion] = useState(0)
+
   const [page, setPage] = useState(() => {
     const path = window.location.pathname
-    if (path === '/') return 'landing'
-    if (path === '/menu') return 'menu'
-    if (path === '/register') return 'register'
-    if (needsAuthentication(path) && localStorage.getItem('token')) return 'checking'
-    return 'login'
+    if (needsAuthentication(path)) {
+      return localStorage.getItem('token') ? 'checking' : 'login'
+    }
+    return pages[path] || 'not-found'
   })
 
   const [checkingToken, setCheckingToken] = useState(
@@ -193,9 +198,35 @@ function App() {
   )
 
   useEffect(() => {
-    if (!needsAuthentication(window.location.pathname)) return
-
     const token = localStorage.getItem('token')
+
+    // Public pages (landing, menu) show the saved user without waiting, but
+    // still check the token so an expired sign-in does not look signed in.
+    // They never redirect; if the backend is down, nothing changes.
+    if (!needsAuthentication(window.location.pathname)) {
+      if (!token) return
+
+      let cancelled = false
+
+      getSessionUser(token)
+        .then((user) => {
+          if (cancelled) return
+
+          if (user) {
+            setSessionUser(user)
+          } else {
+            localStorage.removeItem('token')
+            localStorage.removeItem('user')
+            clearCart()
+            setSessionUser(null)
+            setSessionVersion((version) => version + 1)
+          }
+        })
+        .catch(() => {})
+
+      return () => { cancelled = true }
+    }
+
     if (!token) {
       localStorage.removeItem('user')
       window.history.replaceState({}, '', '/login')
@@ -220,6 +251,8 @@ function App() {
         } else {
           localStorage.removeItem('token')
           localStorage.removeItem('user')
+          clearCart()
+          setSessionError('Your session has expired. Please sign in again.')
           setPage('login')
           window.history.replaceState({}, '', '/login')
         }
@@ -235,7 +268,7 @@ function App() {
 
     checkToken()
     return () => { cancelled = true }
-  }, [])
+  }, [clearCart])
 
   useEffect(() => {
     function handleBack() {
@@ -355,6 +388,10 @@ function App() {
     )
   }
 
+  if (page === 'not-found') {
+    return <NotFound onNavigate={handleNavigate} />
+  }
+
   if (!studentPages.includes(page)) {
     return (
       <Login
@@ -404,7 +441,9 @@ function App() {
           onNavigate={handleNavigate}
         />
       )}
-      {page === 'payment-success' && <PaymentSuccess onNavigate={handleNavigate} />}
+      {page === 'payment-success' && (
+        <PaymentSuccess onNavigate={handleNavigate} onPaymentReceived={clearCart} />
+      )}
       {page === 'payment-cancelled' && <PaymentCancelled onNavigate={handleNavigate} />}
     </CafeteriaLayout>
   )

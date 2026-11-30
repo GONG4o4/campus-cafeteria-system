@@ -8,7 +8,9 @@ import { getPickupLabel } from '../utils/pickup'
 import { needsDecision } from '../utils/resolution'
 import PickupResolution from '../components/orders/PickupResolution'
 
-export default function PaymentSuccess({ onNavigate }) {
+// onPaymentReceived - called once HitPay confirms the money arrived, so the
+// cart that was just ordered can be emptied.
+export default function PaymentSuccess({ onNavigate, onPaymentReceived }) {
   const queryParams = new URLSearchParams(window.location.search)
   const orderId = queryParams.get('order_id')
 
@@ -81,6 +83,18 @@ export default function PaymentSuccess({ onNavigate }) {
       clearTimeout(timeoutId)
     }
   }, [orderId])
+
+  // The cart is kept across the HitPay redirect, so empty it only once the
+  // payment is confirmed. A slow or failed payment keeps the cart.
+  const paymentReceived = status === 'paid' || status === 'review'
+  const cartCleared = useRef(false)
+
+  useEffect(() => {
+    if (paymentReceived && onPaymentReceived && !cartCleared.current) {
+      cartCleared.current = true
+      onPaymentReceived()
+    }
+  }, [paymentReceived, onPaymentReceived])
 
   // After the customer chose what to do, load the order again.
   async function reloadOrder() {

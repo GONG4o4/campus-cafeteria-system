@@ -36,6 +36,12 @@ function Register({ onNavigate, onRegistered }) {
       return
     }
 
+    // Same rule as the backend and as staff accounts.
+    if (password.length < 8 || password.length > 72) {
+      setError('Password must be 8 to 72 characters.')
+      return
+    }
+
     if (password !== confirmPassword) {
       setError('Your passwords do not match.')
       return
@@ -118,7 +124,7 @@ function Register({ onNavigate, onRegistered }) {
           id="register-password"
           label="Password"
           autoComplete="new-password"
-          placeholder="Create a password"
+          placeholder="At least 8 characters"
           value={password}
           onChange={(event) => setPassword(event.target.value)}
         />

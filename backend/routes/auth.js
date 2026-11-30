@@ -76,6 +76,13 @@ if (!fname || !lname || !email || !password) {
   });
 }
 
+// Same rule as staff accounts made by the admin. bcrypt ignores anything past 72 bytes.
+if (typeof password !== "string" || password.length < 8 || password.length > 72) {
+  return res.status(400).json({
+    message: "Password must be 8 to 72 characters.",
+  });
+}
+
   const setting = await pool.query(
   "SELECT setting_value FROM system_settings WHERE setting_key = 'allow_registration'"
 );

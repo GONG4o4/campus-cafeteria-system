@@ -205,7 +205,9 @@
 .landing-hero-content {
   position: relative;
   display: grid;
-  grid-template-columns: 1.1fr 1fr;
+  /* minmax(0, ...) lets the columns shrink below the 480px plate, so the
+     plate and its badge are not cut off on tablet widths. */
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
   align-items: center;
   gap: 32px;
   min-height: 540px;
