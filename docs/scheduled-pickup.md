@@ -159,22 +159,7 @@ error) are always written as **Asia/Manila** time, like `scheduled_pickup_at` an
 
 ## How it was checked
 
-Permanent automated tests now cover payment confirmation and the time-zone
-handling (`backend/test/`, plus `frontend/src/utils/pickup.test.js`). They write
-to a database, so they only run against a **separate test database whose name
-ends with `_test`**, never the development database:
-
-```powershell
-createdb -U postgres campus_cafeteria_test
-# apply database/schema.sql and migrations 001-013 to it, then from /backend:
-$env:TEST_DB_NAME = "campus_cafeteria_test"
-npm test
-```
-
-Without `TEST_DB_NAME`, `npm test` skips them. In `/frontend`, `npm test` runs the
-helper tests (no database needed).
-
-The feature itself was first checked by running it against a real PostgreSQL
+The feature was checked by running it against a real PostgreSQL
 database (27 checks, all passed):
 
 - Past time, after closing, not on a slot, bad text and unknown type are all rejected with clear messages.

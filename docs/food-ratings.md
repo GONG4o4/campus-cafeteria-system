@@ -56,17 +56,3 @@ Errors:
 Table `food_ratings` (migration 011): `user_id`, `order_id`, `menu_item_id`, `rating` (1-5),
 `created_at`, `updated_at`, `edited_at` (NULL until the stars are changed).
 Constraints: `rating BETWEEN 1 AND 5` and `UNIQUE (user_id, order_id, menu_item_id)`.
-
-## Tests
-
-```
-cd backend && npm test      # API tests always run; database tests need TEST_DB_NAME
-cd frontend && npm test
-```
-
-The database tests (`backend/test/ratingsDb.test.js`) only run against a test database whose name ends
-with `_test`, with migrations 001-011 applied:
-
-```
-TEST_DB_NAME=campus_cafeteria_test npm test
-```

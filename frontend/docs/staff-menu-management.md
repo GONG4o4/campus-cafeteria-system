@@ -40,18 +40,6 @@ Successful changes notify other tabs using a timestamp in local storage and noti
 
 Menu updates do not alter `orders.total_amount`, `order_items.unit_price`, or `order_items.subtotal`. Saved order prices and totals remain independent of the current menu price. A real PostgreSQL test placed a two-item order at 75 each, changed the current meal price, and marked the meal unavailable; the saved unit price remained 75 and the order total remained 150. Meal names in existing history still follow the existing backend join to the current menu name.
 
-## Testing
-
-Run `npm test` in `backend`, then `npm test`, `npm run lint`, and `npm run build` in `frontend`.
-
-- All 86 backend tests passed, including create/update boundary prices, rejected names/prices/types, role enforcement, availability, and database errors.
-- All 12 frontend tests passed, including validation, exact write payloads, auth errors, cancelled reads, uncertain saves, and menu notifications.
-- Browser tests exercised real staff login, add/edit forms, duplicate submits, both availability directions, a second menu tab automatically refreshing, loading/empty/error states, failed saves with retained input, uncertain-save recovery, responsive layouts, and logout.
-- Real API/database checks used a temporary schema inside the separate `campus_cafeteria_dev` database. All schema and test data were rolled back. The original database was never connected to, and the backend `.env` was unchanged.
-- No uncaught browser JavaScript errors or page-level horizontal overflow were found.
-
-Local live login still depends on a correctly configured database and JWT secret. This change does not switch the user's restored configuration back to the separate test database.
-
 ## Screenshots
 
 ![Desktop meal table](screenshots/staff-menu-desktop.png)

@@ -63,12 +63,3 @@ Public and read-only, like `GET /api/menu`.
 - The slideshow is hidden while the customer is searching, as before.
 
 The staff list reloads on **Refresh dashboard**.
-
-## Tests
-
-```
-node --test backend/test/topPicks.test.js
-node --test frontend/src/utils/topPicks.test.js
-```
-
-They use a fake database, so no PostgreSQL connection is needed.
