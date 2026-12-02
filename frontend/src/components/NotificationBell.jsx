@@ -1,0 +1,710 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import {
+  AlertTriangle,
+  Bell,
+  Calendar,
+  CheckCircle2,
+  ChevronRight,
+  Clock,
+  CreditCard,
+  Flame,
+  PackageCheck,
+  ShieldAlert,
+  X,
+} from 'lucide-react'
+import { apiRequest } from '../requestApi'
+import { getOrders } from '../ordersApi'
+import './NotificationBell.css'
+
+const POLL_INTERVAL_MS = 25000
+
+function formatDateTime(value) {
+  if (!value) return ''
+
+  return new Date(value).toLocaleString('en-PH', {
+    month: 'long',
+    day: 'numeric',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  })
+}
+
+function formatDate(value) {
+  if (!value) return ''
+
+  return new Date(value).toLocaleDateString('en-PH', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  })
+}
+
+function summarizeItems(items) {
+  if (!Array.isArray(items) || items.length === 0) return 'Your meal order'
+  const first = items[0].name
+  if (items.length === 1) return first
+  return `${first} + ${items.length - 1} more`
+}
+
+function buildOrderNotifications(orders) {
+  if (!Array.isArray(orders)) return []
+
+  const list = []
+
+  for (const order of orders) {
+    const queueLabel = order.queueNumber ? `Queue #${order.queueNumber}` : order.reference
+    const mealText = summarizeItems(order.items)
+
+    if (order.resolutionStatus === 'open') {
+      list.push({
+        id: `order-res-${order.id}`,
+        priority: 1,
+        tone: 'restricted',
+        icon: 'alert',
+        title: `Action needed on ${order.reference}`,
+        text: 'Your scheduled pickup needs a new choice or refund request.',
+        cta: 'Choose an option in My orders',
+      })
+      continue
+    }
+
+    if (order.status === 'ready') {
+      list.push({
+        id: `order-ready-${order.id}`,
+        priority: 2,
+        tone: 'ready',
+        icon: 'ready',
+        title: `${order.reference} is ready for pickup!`,
+        text: `${queueLabel} · ${mealText}. Pick up your meal at the cafeteria counter.`,
+        cta: 'View order & queue number',
+      })
+      continue
+    }
+
+    if (order.paymentStatus === 'manual_review') {
+      list.push({
+        id: `order-review-${order.id}`,
+        priority: 3,
+        tone: 'warning',
+        icon: 'payment',
+        title: `${order.reference} payment under review`,
+        text: 'Cafeteria staff are verifying your payment details.',
+        cta: 'Check status in My orders',
+      })
+      continue
+    }
+
+    if (order.resolutionStatus === 'refund_requested') {
+      list.push({
+        id: `order-refund-${order.id}`,
+        priority: 4,
+        tone: 'info',
+        icon: 'payment',
+        title: `Refund requested for ${order.reference}`,
+        text: 'Removed from the kitchen queue. Staff are processing your manual refund.',
+        cta: 'View refund status',
+      })
+      continue
+    }
+
+    if (order.status === 'preparing') {
+      list.push({
+        id: `order-prep-${order.id}`,
+        priority: 5,
+        tone: 'info',
+        icon: 'preparing',
+        title: `${order.reference} is being prepared`,
+        text: `${queueLabel} · ${mealText}. We'll notify you once it's ready for pickup.`,
+        cta: 'Track in My orders',
+      })
+      continue
+    }
+
+    if (order.status === 'pending' && order.paymentStatus === 'pending') {
+      list.push({
+        id: `order-unpaid-${order.id}`,
+        priority: 6,
+        tone: 'warning',
+        icon: 'payment',
+        title: `${order.reference} is awaiting payment`,
+        text: `${mealText} · Payment has not been confirmed yet.`,
+        cta: 'View or cancel in My orders',
+      })
+    }
+  }
+
+  return list.sort((a, b) => a.priority - b.priority)
+}
+
+function OrderNotifIcon({ kind }) {
+  if (kind === 'ready') return <PackageCheck size={19} strokeWidth={2} />
+  if (kind === 'preparing') return <Flame size={19} strokeWidth={2} />
+  if (kind === 'payment') return <CreditCard size={19} strokeWidth={2} />
+  return <AlertTriangle size={19} strokeWidth={2} />
+}
+
+export default function NotificationBell({ user, onNavigate }) {
+  const [status, setStatus] = useState(null)
+  const [orders, setOrders] = useState([])
+  const [open, setOpen] = useState(false)
+  const [ringing, setRinging] = useState(false)
+  const [detailOpen, setDetailOpen] = useState(false)
+  const wrapRef = useRef(null)
+  const ringTimerRef = useRef(null)
+  const prevCountRef = useRef(null)
+
+  const isStudent = Boolean(user && user.role === 'student')
+
+  const triggerRing = useCallback(() => {
+    setRinging(false)
+    requestAnimationFrame(() => {
+      setRinging(true)
+    })
+    if (ringTimerRef.current) {
+      clearTimeout(ringTimerRef.current)
+    }
+    ringTimerRef.current = setTimeout(() => {
+      setRinging(false)
+    }, 520)
+  }, [])
+
+  useEffect(() => {
+    if (!isStudent || !localStorage.getItem('token')) {
+      return
+    }
+
+    let active = true
+    let controller = null
+
+    async function loadNotifications() {
+      if (!localStorage.getItem('token')) return
+      if (controller) controller.abort()
+      controller = new AbortController()
+
+      const [penaltyResult, ordersResult] = await Promise.allSettled([
+        apiRequest('/orders/penalty-status', { signal: controller.signal }),
+        getOrders(undefined, controller.signal),
+      ])
+
+      if (!active) return
+
+      const nextPenalty = penaltyResult.status === 'fulfilled' ? penaltyResult.value : null
+      const nextOrders =
+        ordersResult.status === 'fulfilled' && Array.isArray(ordersResult.value)
+          ? ordersResult.value
+          : null
+
+      if (nextPenalty) setStatus(nextPenalty)
+      if (nextOrders) setOrders(nextOrders)
+
+      const penaltyCount =
+        nextPenalty && (nextPenalty.active_restriction || nextPenalty.recent_no_show_count > 0)
+          ? 1
+          : 0
+      const orderCount = nextOrders ? buildOrderNotifications(nextOrders).length : 0
+      const totalNow = penaltyCount + orderCount
+
+      if (prevCountRef.current !== null && totalNow > prevCountRef.current) {
+        triggerRing()
+      }
+      prevCountRef.current = totalNow
+    }
+
+    loadNotifications()
+
+    const intervalId = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        loadNotifications()
+      }
+    }, POLL_INTERVAL_MS)
+
+    function handleVisibility() {
+      if (document.visibilityState === 'visible') {
+        loadNotifications()
+      }
+    }
+
+    window.addEventListener('focus', loadNotifications)
+    document.addEventListener('visibilitychange', handleVisibility)
+
+    return () => {
+      active = false
+      if (controller) controller.abort()
+      clearInterval(intervalId)
+      window.removeEventListener('focus', loadNotifications)
+      document.removeEventListener('visibilitychange', handleVisibility)
+    }
+  }, [isStudent, user?.user_id, triggerRing])
+
+  useEffect(() => {
+    if (!open) return
+
+    function handlePointerDown(event) {
+      if (wrapRef.current && !wrapRef.current.contains(event.target)) {
+        setOpen(false)
+      }
+    }
+
+    function handleKeyDown(event) {
+      if (event.key === 'Escape') {
+        setOpen(false)
+      }
+    }
+
+    document.addEventListener('mousedown', handlePointerDown)
+    document.addEventListener('keydown', handleKeyDown)
+
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown)
+      document.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [open])
+
+  useEffect(() => {
+    if (!detailOpen) return
+
+    function handleKeyDown(event) {
+      if (event.key === 'Escape') {
+        setDetailOpen(false)
+      }
+    }
+
+    document.addEventListener('keydown', handleKeyDown)
+    return () => document.removeEventListener('keydown', handleKeyDown)
+  }, [detailOpen])
+
+  useEffect(() => {
+    return () => {
+      if (ringTimerRef.current) {
+        clearTimeout(ringTimerRef.current)
+      }
+    }
+  }, [])
+
+  if (!isStudent) {
+    return null
+  }
+
+  const restriction = status?.active_restriction || null
+  const recentCount = status?.recent_no_show_count || 0
+  const threshold = status?.offense_threshold || 3
+  const windowDays = status?.offense_window_days || 30
+  const restrictionDays = status?.restriction_days || 7
+  const history = Array.isArray(status?.history) ? status.history : []
+
+  const hasPenaltyAlert = Boolean(restriction) || recentCount > 0
+  const orderNotifications = buildOrderNotifications(orders)
+  const totalCount = (hasPenaltyAlert ? 1 : 0) + orderNotifications.length
+  const hasReadyOrder = orderNotifications.some((n) => n.tone === 'ready')
+  const hasUrgentOrder = orderNotifications.some((n) => n.tone === 'restricted')
+
+  const badgeText = totalCount > 9 ? '9+' : totalCount > 0 ? String(totalCount) : ''
+  const progressPercent = Math.min(100, Math.round((recentCount / Math.max(1, threshold)) * 100))
+
+  const bellToneClass =
+    restriction || hasUrgentOrder
+      ? 'notif-bell-btn--restricted'
+      : hasReadyOrder
+        ? 'notif-bell-btn--ready'
+        : totalCount > 0
+          ? 'notif-bell-btn--warning'
+          : ''
+
+  const badgeToneClass =
+    restriction || hasUrgentOrder
+      ? 'notif-bell-badge notif-bell-badge--restricted'
+      : hasReadyOrder
+        ? 'notif-bell-badge notif-bell-badge--ready'
+        : 'notif-bell-badge'
+
+  function handleToggle() {
+    triggerRing()
+    setOpen((prev) => !prev)
+  }
+
+  function handleOpenDetail() {
+    setOpen(false)
+    setDetailOpen(true)
+  }
+
+  function handleOpenOrders() {
+    setOpen(false)
+    onNavigate?.('orders')
+  }
+
+  return (
+    <>
+      <div className="notif-bell-wrap" ref={wrapRef}>
+        <button
+          type="button"
+          className={[
+            'notif-bell-btn',
+            open ? 'notif-bell-btn--open' : '',
+            bellToneClass,
+            ringing ? 'notif-bell-btn--ringing' : '',
+          ]
+            .filter(Boolean)
+            .join(' ')}
+          aria-label={
+            totalCount > 0
+              ? `Notifications: ${totalCount} active ${totalCount === 1 ? 'alert' : 'alerts'}`
+              : 'Notifications'
+          }
+          aria-expanded={open}
+          aria-haspopup="dialog"
+          onClick={handleToggle}
+        >
+          <Bell size={18} strokeWidth={2} className="notif-bell-icon" aria-hidden="true" />
+          {totalCount > 0 && (
+            <span className={badgeToneClass} aria-hidden="true">
+              {badgeText}
+            </span>
+          )}
+        </button>
+
+        {open && (
+          <div className="notif-dropdown" role="region" aria-label="Account notifications">
+            <div className="notif-dropdown-header">
+              <span>Notifications</span>
+              <span
+                className={
+                  restriction || hasUrgentOrder
+                    ? 'notif-status-pill notif-status-pill--restricted'
+                    : hasReadyOrder
+                      ? 'notif-status-pill notif-status-pill--ready'
+                      : totalCount > 0
+                        ? 'notif-status-pill notif-status-pill--warning'
+                        : 'notif-status-pill notif-status-pill--clear'
+                }
+              >
+                {restriction
+                  ? 'Restricted'
+                  : hasUrgentOrder
+                    ? 'Action needed'
+                    : hasReadyOrder
+                      ? 'Order ready'
+                      : totalCount > 0
+                        ? `${totalCount} ${totalCount === 1 ? 'update' : 'updates'}`
+                        : 'All clear'}
+              </span>
+            </div>
+
+            <div className="notif-dropdown-body">
+              {totalCount > 0 ? (
+                <div className="notif-list">
+                  {hasPenaltyAlert && (
+                    <button
+                      type="button"
+                      className={
+                        restriction
+                          ? 'notif-item notif-item--restricted'
+                          : 'notif-item notif-item--warning'
+                      }
+                      onClick={handleOpenDetail}
+                    >
+                      <span className="notif-item-icon" aria-hidden="true">
+                        {restriction ? (
+                          <ShieldAlert size={19} strokeWidth={2} />
+                        ) : (
+                          <AlertTriangle size={19} strokeWidth={2} />
+                        )}
+                      </span>
+                      <span className="notif-item-content">
+                        <strong>
+                          {restriction
+                            ? 'Ordering is paused on your account'
+                            : 'Please pick up your orders on time'}
+                        </strong>
+                        <span className="notif-item-text">
+                          {restriction
+                            ? `Paused until ${formatDateTime(restriction.ends_at)} (${recentCount} uncollected ${recentCount === 1 ? 'order' : 'orders'} in the last ${windowDays} days).`
+                            : `You have ${recentCount} of ${threshold} allowed no-shows in the last ${windowDays} days. Reaching ${threshold} pauses ordering for ${restrictionDays} days.`}
+                        </span>
+                        <span className="notif-item-cta">
+                          View violation details & penalties
+                          <ChevronRight size={14} strokeWidth={2.2} aria-hidden="true" />
+                        </span>
+                      </span>
+                    </button>
+                  )}
+
+                  {orderNotifications.map((notif) => (
+                    <button
+                      key={notif.id}
+                      type="button"
+                      className={`notif-item notif-item--${notif.tone}`}
+                      onClick={handleOpenOrders}
+                    >
+                      <span className="notif-item-icon" aria-hidden="true">
+                        <OrderNotifIcon kind={notif.icon} />
+                      </span>
+                      <span className="notif-item-content">
+                        <strong>{notif.title}</strong>
+                        <span className="notif-item-text">{notif.text}</span>
+                        <span className="notif-item-cta">
+                          {notif.cta}
+                          <ChevronRight size={14} strokeWidth={2.2} aria-hidden="true" />
+                        </span>
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <div className="notif-empty">
+                  <CheckCircle2
+                    size={24}
+                    strokeWidth={1.8}
+                    className="notif-empty-icon"
+                    aria-hidden="true"
+                  />
+                  <strong>You&apos;re all caught up</strong>
+                  <p>No active order alerts, pickup warnings, or account penalties.</p>
+                </div>
+              )}
+
+              {!hasPenaltyAlert && (
+                <div className="notif-dropdown-footer">
+                  <button
+                    type="button"
+                    className="notif-policy-link"
+                    onClick={handleOpenDetail}
+                  >
+                    {history.length > 0
+                      ? 'View past violation history & policy'
+                      : 'View pickup & penalty policy'}
+                    <ChevronRight size={14} strokeWidth={2.2} aria-hidden="true" />
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {detailOpen &&
+        createPortal(
+          <div
+            className="notif-modal-backdrop"
+            role="presentation"
+            onClick={(event) => {
+              if (event.target === event.currentTarget) {
+                setDetailOpen(false)
+              }
+            }}
+          >
+            <div
+              className="notif-modal"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="notif-modal-title"
+            >
+              <div className="notif-modal-header">
+                <div>
+                  <p className="notif-modal-eyebrow">Account Standing</p>
+                  <h2 id="notif-modal-title">Violations & Penalties</h2>
+                </div>
+                <button
+                  type="button"
+                  className="notif-modal-close"
+                  aria-label="Close violations and penalties dialog"
+                  onClick={() => setDetailOpen(false)}
+                >
+                  <X size={18} strokeWidth={2.2} aria-hidden="true" />
+                </button>
+              </div>
+
+              <div className="notif-modal-body">
+                <section
+                  className={
+                    restriction
+                      ? 'notif-summary-card notif-summary-card--restricted'
+                      : recentCount > 0
+                        ? 'notif-summary-card notif-summary-card--warning'
+                        : 'notif-summary-card notif-summary-card--clear'
+                  }
+                >
+                  <div className="notif-summary-top">
+                    <span className="notif-summary-icon" aria-hidden="true">
+                      {restriction ? (
+                        <ShieldAlert size={22} strokeWidth={2} />
+                      ) : recentCount > 0 ? (
+                        <AlertTriangle size={22} strokeWidth={2} />
+                      ) : (
+                        <CheckCircle2 size={22} strokeWidth={2} />
+                      )}
+                    </span>
+                    <div>
+                      <h3>
+                        {restriction
+                          ? 'Ordering is currently paused'
+                          : recentCount > 0
+                            ? 'Pickup warning active'
+                            : 'Account in good standing'}
+                      </h3>
+                      <p>
+                        {restriction
+                          ? `Your account cannot place new orders until ${formatDateTime(restriction.ends_at)}. You can still browse the menu.`
+                          : recentCount > 0
+                            ? `You have ${recentCount} of ${threshold} allowed no-shows in the last ${windowDays} days.`
+                            : `You have 0 no-shows in the last ${windowDays} days.`}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="notif-meter">
+                    <div className="notif-meter-labels">
+                      <span>No-show strikes ({windowDays}-day window)</span>
+                      <strong>
+                        {recentCount} / {threshold}
+                      </strong>
+                    </div>
+                    <div
+                      className="notif-meter-track"
+                      role="progressbar"
+                      aria-valuenow={recentCount}
+                      aria-valuemin={0}
+                      aria-valuemax={threshold}
+                    >
+                      <div
+                        className={
+                          restriction || recentCount >= threshold
+                            ? 'notif-meter-fill notif-meter-fill--restricted'
+                            : 'notif-meter-fill'
+                        }
+                        style={{ width: `${progressPercent}%` }}
+                      />
+                    </div>
+                  </div>
+
+                  {restriction && (
+                    <div className="notif-restriction-box">
+                      <div>
+                        <span>Penalty reason</span>
+                        <strong>{restriction.reason}</strong>
+                      </div>
+                      <div>
+                        <span>Paused from</span>
+                        <strong>{formatDateTime(restriction.starts_at)}</strong>
+                      </div>
+                      <div>
+                        <span>Ordering resumes</span>
+                        <strong>{formatDateTime(restriction.ends_at)}</strong>
+                      </div>
+                    </div>
+                  )}
+                </section>
+
+                <section className="notif-rules-section">
+                  <h3>Offense Penalties</h3>
+                  <div className="notif-rules-grid">
+                    <div className="notif-rule-card">
+                      <span className="notif-rule-badge notif-rule-badge--warning">
+                        {threshold > 2 ? `1st – ${threshold - 1}nd Offense` : 'Before Threshold'}
+                      </span>
+                      <strong>Warning Notice</strong>
+                      <p>
+                        Recorded as a no-show violation within the rolling {windowDays}-day window.
+                        Ordering remains available, but additional no-shows count toward a pause.
+                      </p>
+                    </div>
+                    <div className="notif-rule-card">
+                      <span className="notif-rule-badge notif-rule-badge--restricted">
+                        {threshold} Offenses in {windowDays} Days
+                      </span>
+                      <strong>{restrictionDays}-Day Ordering Pause</strong>
+                      <p>
+                        New meal orders are blocked for {restrictionDays} days. Previously
+                        uncollected paid orders are subject to cafeteria disposal policy.
+                      </p>
+                    </div>
+                  </div>
+                </section>
+
+                <section className="notif-history-section">
+                  <div className="notif-history-heading">
+                    <h3>Recorded Violations</h3>
+                    <span>
+                      {history.length} {history.length === 1 ? 'record' : 'records'}
+                    </span>
+                  </div>
+
+                  {history.length === 0 ? (
+                    <p className="notif-history-empty">
+                      No violations have been recorded on your account.
+                    </p>
+                  ) : (
+                    <ul className="notif-history-list">
+                      {history.map((item) => {
+                        const isRestrictedResult = item.policy_result === 'restricted'
+                        return (
+                          <li key={item.no_show_id} className="notif-history-item">
+                            <div className="notif-history-top">
+                              <div>
+                                <strong>
+                                  Order #{item.order_id}
+                                  {item.queue_number ? ` · Queue #${item.queue_number}` : ''}
+                                </strong>
+                                <span className="notif-violation-type">
+                                  Uncollected order (No-show)
+                                </span>
+                              </div>
+                              <span
+                                className={
+                                  isRestrictedResult
+                                    ? 'notif-penalty-tag notif-penalty-tag--restricted'
+                                    : 'notif-penalty-tag notif-penalty-tag--warning'
+                                }
+                              >
+                                {isRestrictedResult
+                                  ? `Offense #${item.offense_count} · ${restrictionDays}-day pause`
+                                  : `Offense #${item.offense_count} · Warning issued`}
+                              </span>
+                            </div>
+
+                            <div className="notif-history-meta">
+                              <span>
+                                <Calendar size={13} aria-hidden="true" />
+                                Order date: {formatDate(item.order_date)}
+                              </span>
+                              <span>
+                                <Clock size={13} aria-hidden="true" />
+                                Recorded: {formatDateTime(item.recorded_at)}
+                              </span>
+                              <span
+                                className={
+                                  item.counts_toward_policy
+                                    ? 'notif-window-tag notif-window-tag--active'
+                                    : 'notif-window-tag'
+                                }
+                              >
+                                {item.counts_toward_policy
+                                  ? `Active in ${windowDays}-day window`
+                                  : 'Expired'}
+                              </span>
+                            </div>
+                          </li>
+                        )
+                      })}
+                    </ul>
+                  )}
+                </section>
+              </div>
+
+              <div className="notif-modal-footer">
+                <button
+                  type="button"
+                  className="notif-modal-done"
+                  onClick={() => setDetailOpen(false)}
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body,
+        )}
+    </>
+  )
+}

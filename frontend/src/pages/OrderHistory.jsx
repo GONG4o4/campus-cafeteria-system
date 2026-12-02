@@ -3,6 +3,7 @@ import OrderCard from '../components/orders/OrderCard'
 import OrderFilters from '../components/orders/OrderFilters'
 import { useOrderHistory } from '../hooks/useOrderHistory'
 import Button from '../components/ui/Button'
+import ConfirmModal from '../components/ui/ConfirmModal'
 import { Alert, Loading } from '../components/ui/Feedback'
 import './OrderHistory.css'
 import { useEffect, useState } from 'react'
@@ -44,8 +45,9 @@ export default function OrderHistory() {
     loadDetails,
     detailStates,
   } = useOrderHistory()
-const [cancellingId, setCancellingId] = useState(null)
-const [cancelError, setCancelError] = useState('')
+  const [cancellingId, setCancellingId] = useState(null)
+  const [cancelError, setCancelError] = useState('')
+  const [pendingCancelOrder, setPendingCancelOrder] = useState(null)
   const [ratings, setRatings] = useState({})
   const [ratingsError, setRatingsError] = useState('')
 
@@ -126,23 +128,24 @@ const [cancelError, setCancelError] = useState('')
     })
   }
 
-async function handleCancel(order) {
-  const promptText =
-    order.paymentStatus === 'paid'
-      ? `Request cancellation for ${order.reference}? Your order will be removed from the kitchen queue and sent to cafeteria staff for a manual refund through HitPay.`
-      : `Are you sure you want to cancel ${order.reference}?`
+function handleCancel(order) {
+  setCancelError('')
+  setPendingCancelOrder(order)
+}
 
-  if (!window.confirm(promptText)) {
-    return
-  }
+async function confirmCancelOrder() {
+  if (!pendingCancelOrder) return
+  const order = pendingCancelOrder
 
   setCancellingId(order.id)
   setCancelError('')
 
   try {
     await cancelOrder(order.id)
+    setPendingCancelOrder(null)
     await refreshOrders()
   } catch (error) {
+    setPendingCancelOrder(null)
     setCancelError(error.message)
     await refreshOrders()
   } finally {
@@ -249,6 +252,34 @@ async function handleCancel(order) {
           )}
         </>
       )}
+
+      <ConfirmModal
+        open={Boolean(pendingCancelOrder)}
+        eyebrow={pendingCancelOrder?.paymentStatus === 'paid' ? 'Paid order refund request' : 'Cancel order'}
+        title={
+          pendingCancelOrder?.paymentStatus === 'paid'
+            ? `Request cancellation for ${pendingCancelOrder.reference}?`
+            : `Cancel ${pendingCancelOrder?.reference || 'this order'}?`
+        }
+        message={
+          pendingCancelOrder?.paymentStatus === 'paid'
+            ? 'Your order will be removed from the kitchen queue immediately and sent to cafeteria staff for a manual refund.'
+            : 'This unpaid order will be cancelled right away and will not enter the kitchen queue.'
+        }
+        note={
+          pendingCancelOrder?.paymentStatus === 'paid'
+            ? 'Refunds are processed manually by cafeteria staff through HitPay. You can track the status in Order history.'
+            : ''
+        }
+        confirmLabel={
+          pendingCancelOrder?.paymentStatus === 'paid' ? 'Request cancellation' : 'Cancel order'
+        }
+        cancelLabel="Keep order"
+        tone={pendingCancelOrder?.paymentStatus === 'paid' ? 'warning' : 'danger'}
+        busy={Boolean(cancellingId)}
+        onConfirm={confirmCancelOrder}
+        onCancel={() => setPendingCancelOrder(null)}
+      />
     </main>
   )
 }

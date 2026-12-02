@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Ban, CheckCircle2, Heart, Pencil, Plus, RefreshCw, Star, Trash2 } from 'lucide-react'
 import Button from '../components/ui/Button'
+import ConfirmModal from '../components/ui/ConfirmModal'
 import { Alert, Loading } from '../components/ui/Feedback'
 import MealForm from '../components/menu/MealForm'
 import MealImage from '../components/menu/MealImage'
@@ -19,6 +20,7 @@ export default function StaffMenu() {
   const [saving, setSaving] = useState(false)
   const [savingId, setSavingId] = useState(null)
   const [deletingId, setDeletingId] = useState(null)
+  const [pendingDeleteMeal, setPendingDeleteMeal] = useState(null)
   const [featuringId, setFeaturingId] = useState(null)
   const [saveError, setSaveError] = useState('')
   const [message, setMessage] = useState('')
@@ -105,13 +107,18 @@ export default function StaffMenu() {
       setSavingId(null)
     }
   }
-  async function handleDelete(meal) {
+  function handleDelete(meal) {
     if (submitting.current || saveStatusUnknown) {
       return
     }
-    if (!window.confirm(`Delete ${meal.name} from the menu? This cannot be undone.`)) {
+    setPendingDeleteMeal(meal)
+  }
+
+  async function confirmDeleteMeal() {
+    if (!pendingDeleteMeal || submitting.current || saveStatusUnknown) {
       return
     }
+    const meal = pendingDeleteMeal
 
     submitting.current = true
     setDeletingId(meal.id)
@@ -122,9 +129,11 @@ export default function StaffMenu() {
       await deleteMeal(meal.id)
 
       setMeals((currentMeals) => currentMeals.filter((currentMeal) => currentMeal.id !== meal.id))
+      setPendingDeleteMeal(null)
       setMessage(`${meal.name} was deleted from the menu.`)
       notifyMenuChanged()
     } catch (requestError) {
+      setPendingDeleteMeal(null)
       setSaveError(requestError.message || 'Unable to delete the meal.')
       setSaveStatusUnknown(Boolean(requestError.saveStatusUnknown))
     } finally {
@@ -381,6 +390,20 @@ export default function StaffMenu() {
           </div>
         </>
       )}
+
+      <ConfirmModal
+        open={Boolean(pendingDeleteMeal)}
+        eyebrow="Menu management"
+        title={`Delete ${pendingDeleteMeal?.name || 'this meal'}?`}
+        message="This meal will be permanently removed from the cafeteria menu. This action cannot be undone."
+        confirmLabel="Delete meal"
+        cancelLabel="Cancel"
+        tone="danger"
+        icon="trash"
+        busy={Boolean(deletingId)}
+        onConfirm={confirmDeleteMeal}
+        onCancel={() => setPendingDeleteMeal(null)}
+      />
     </main>
   )
 }

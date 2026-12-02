@@ -1,4 +1,25 @@
+import {
+  BarChart3,
+  LayoutDashboard,
+  LogOut,
+  MessageSquare,
+  ScrollText,
+  Settings,
+  UserPlus,
+  Users,
+} from 'lucide-react'
 import Button from './ui/Button'
+import ThemeToggle from './ui/ThemeToggle'
+
+const navIcons = {
+  'admin-overview': LayoutDashboard,
+  'admin-users': Users,
+  'admin-staff': UserPlus,
+  'admin-reports': BarChart3,
+  'admin-logs': ScrollText,
+  'admin-feedback': MessageSquare,
+  'admin-settings': Settings,
+}
 
 const adminLinks = [
   { page: 'admin-overview', path: '/admin', label: 'Overview' },
@@ -8,8 +29,6 @@ const adminLinks = [
   { page: 'admin-logs', path: '/admin/logs', label: 'Audit logs' },
   { page: 'admin-feedback', path: '/admin/feedback', label: 'Feedback & reports' },
   { page: 'admin-settings', path: '/admin/settings', label: 'System settings' },
-  { page: 'admin-menu', path: '/admin/menu', label: 'Menu management' },
-  { page: 'admin-staff-dashboard', path: '/admin/staff-dashboard', label: 'Staff dashboard' },
 ]
 
 export default function AdminNavigation({ page, onNavigate, children }) {
@@ -20,37 +39,53 @@ export default function AdminNavigation({ page, onNavigate, children }) {
 
   return (
     <div className="cafeteria-layout staff-layout">
-      <aside className="cafeteria-sidebar">
-        <a
-          className="cafeteria-brand"
-          href="/admin"
-          onClick={(event) => handleLink(event, 'admin-overview')}
-        >
-          Que<span>u</span>
-        </a>
-        <p className="staff-sidebar-label">Super admin</p>
-        <nav aria-label="Super admin navigation">
-          {adminLinks.map((link) => (
-            <a
-              key={link.page}
-              className="sidebar-link"
-              href={link.path}
-              aria-current={page === link.page ? 'page' : undefined}
-              onClick={(event) => handleLink(event, link.page)}
-            >
-              {link.label}
-            </a>
-          ))}
+      <aside className="cafeteria-sidebar staff-sidebar">
+        <div className="staff-sidebar-brand-wrap">
+          <a
+            className="cafeteria-brand staff-brand"
+            href="/admin"
+            onClick={(event) => handleLink(event, 'admin-overview')}
+          >
+            Que<span>u</span>
+          </a>
+          <p className="staff-sidebar-label">Super admin</p>
+        </div>
+        <div className="staff-rail-divider" aria-hidden="true" />
+
+        <nav className="staff-nav-list" aria-label="Super admin navigation">
+          {adminLinks.map((link) => {
+            const Icon = navIcons[link.page]
+            const isActive = page === link.page
+            return (
+              <a
+                key={link.page}
+                className={`sidebar-link staff-nav-link${isActive ? ' is-active' : ''}`}
+                href={link.path}
+                aria-current={isActive ? 'page' : undefined}
+                onClick={(event) => handleLink(event, link.page)}
+              >
+                <span className="staff-nav-icon" aria-hidden="true">
+                  {Icon ? <Icon size={17} /> : null}
+                </span>
+                <span className="staff-nav-text">{link.label}</span>
+              </a>
+            )
+          })}
         </nav>
-        <Button
-          className="cafeteria-logout"
-          variant="secondary"
-          onClick={() => onNavigate('login')}
-        >
-          Log out
-        </Button>
+
+        <div className="staff-sidebar-footer">
+          <ThemeToggle variant="sidebar" />
+          <Button
+            className="cafeteria-logout staff-logout-btn"
+            variant="secondary"
+            onClick={() => onNavigate('login')}
+          >
+            <LogOut size={16} aria-hidden="true" />
+            <span>Log out</span>
+          </Button>
+        </div>
       </aside>
-      {children}
+      <div className="staff-content-shell">{children}</div>
     </div>
   )
 }
