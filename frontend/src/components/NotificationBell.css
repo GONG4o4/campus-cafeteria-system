@@ -15,7 +15,7 @@
   border: 1px solid var(--queu-border);
   border-radius: 50%;
   background: var(--queu-surface);
-  color: var(--queu-charcoal);
+  color: var(--queu-ink);
   cursor: pointer;
   transition:
     background var(--queu-duration) var(--queu-ease),
@@ -157,7 +157,7 @@
   border-bottom: 1px solid var(--queu-hairline);
   font-size: var(--queu-text-sm);
   font-weight: 700;
-  color: var(--queu-charcoal);
+  color: var(--queu-ink);
 }
 
 .notif-status-pill {
@@ -328,7 +328,7 @@
 
 .notif-empty strong {
   font-size: 0.92rem;
-  color: var(--queu-charcoal);
+  color: var(--queu-ink);
 }
 
 .notif-empty p {
@@ -347,7 +347,7 @@
   border: 1px solid var(--queu-border);
   border-radius: var(--queu-radius-pill);
   background: var(--queu-surface);
-  color: var(--queu-charcoal);
+  color: var(--queu-ink);
   font-family: inherit;
   font-size: 0.8rem;
   font-weight: 600;
@@ -428,7 +428,7 @@
 .notif-modal-header h2 {
   margin: 0;
   font-size: 1.32rem;
-  color: var(--queu-charcoal);
+  color: var(--queu-ink);
 }
 
 .notif-modal-close {
@@ -563,7 +563,7 @@
 .notif-history-heading h3 {
   margin: 0 0 10px;
   font-size: 0.95rem;
-  color: var(--queu-charcoal);
+  color: var(--queu-ink);
 }
 
 .notif-rules-grid {
@@ -602,7 +602,7 @@
   display: block;
   margin-bottom: 4px;
   font-size: 0.88rem;
-  color: var(--queu-charcoal);
+  color: var(--queu-ink);
 }
 
 .notif-rule-card p {
@@ -664,7 +664,7 @@
 .notif-history-top strong {
   display: block;
   font-size: 0.9rem;
-  color: var(--queu-charcoal);
+  color: var(--queu-ink);
 }
 
 .notif-violation-type {
