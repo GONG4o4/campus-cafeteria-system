@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import Login from './pages/login.jsx'
 import Register from './pages/register.jsx'
+import ForgotPassword from './pages/ForgotPassword.jsx'
+import ResetPassword from './pages/ResetPassword.jsx'
 import NotFound from './pages/NotFound.jsx'
 import OrderHistory from './pages/OrderHistory.jsx'
 import Menu from './pages/Menu.jsx'
@@ -122,6 +124,8 @@ const pages = {
   '/orders': 'orders',
   '/feedback': 'feedback',
   '/register': 'register',
+  '/forgot-password': 'forgot-password',
+  '/reset-password': 'reset-password',
   '/payment/success': 'payment-success',
   '/payment/cancelled': 'payment-cancelled',
   '/staff': 'staff-dashboard',
@@ -143,6 +147,8 @@ const paths = {
   landing: '/',
   login: '/login',
   register: '/register',
+  'forgot-password': '/forgot-password',
+  'reset-password': '/reset-password',
   orders: '/orders',
   feedback: '/feedback',
   menu: '/menu',
@@ -389,8 +395,22 @@ function App() {
     setLoginNotice('Account created! Sign in with your new account.')
   }
 
+  function handlePasswordReset(email) {
+    handleNavigate('login')
+    setLoginEmail(email)
+    setLoginNotice('Password updated! Sign in with your new password.')
+  }
+
   if (page === 'register') {
     return <Register onNavigate={handleNavigate} onRegistered={handleRegistered} />
+  }
+
+  if (page === 'forgot-password') {
+    return <ForgotPassword onNavigate={handleNavigate} />
+  }
+
+  if (page === 'reset-password') {
+    return <ResetPassword onNavigate={handleNavigate} onPasswordReset={handlePasswordReset} />
   }
 
   if (page === 'landing') {

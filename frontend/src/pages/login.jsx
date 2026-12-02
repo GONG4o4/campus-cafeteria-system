@@ -96,6 +96,18 @@ function Login({ onNavigate, sessionError = '', notice = '', initialEmail = '' }
           onChange={(event) => setPassword(event.target.value)}
         />
 
+        <div className="forgot-link-row">
+          <a
+            href="/forgot-password"
+            onClick={(event) => {
+              event.preventDefault()
+              onNavigate('forgot-password')
+            }}
+          >
+            Forgot password?
+          </a>
+        </div>
+
         <div className="form-feedback" aria-live="polite">
           {(error || sessionError) && (
             <p className="form-error" role="alert">{error || sessionError}</p>

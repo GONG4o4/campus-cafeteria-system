@@ -83,9 +83,13 @@ color: var(--queu-surface);
 }
 .auth-panel {
 display: flex;
+flex-direction: column;
 align-items: center;
 justify-content: center;
 padding: 40px 24px;
+}
+.auth-mobile-footer {
+display: none;
 }
 .auth-card {
 width: 100%;
@@ -203,6 +207,20 @@ font-weight: 700;
 .password-toggle:hover {
 background: var(--queu-blush);
 }
+.forgot-link-row {
+display: flex;
+justify-content: flex-end;
+margin-top: -8px;
+}
+.forgot-link-row a {
+color: var(--queu-crimson-deep);
+font-size: var(--queu-text-xs);
+font-weight: 700;
+text-decoration: none;
+}
+.forgot-link-row a:hover {
+text-decoration: underline;
+}
 .form-feedback {
 display: grid;
 gap: 6px;
@@ -308,7 +326,10 @@ padding: 32px;
 display: flex;
 flex-direction: column;
 min-height: 100vh;
-background: linear-gradient(180deg, #f4f4f6 0%, #f9f6f7 100%);
+background:
+  radial-gradient(circle at 85% 92%, rgba(165, 28, 48, 0.08) 0%, transparent 45%),
+  radial-gradient(circle at 15% 88%, rgba(244, 180, 190, 0.14) 0%, transparent 45%),
+  linear-gradient(180deg, #f4f4f6 0%, #f9f6f7 100%);
 }
 .auth-showcase {
 display: grid;
@@ -366,11 +387,44 @@ height: 16px;
 .auth-panel {
 position: relative;
 z-index: 2;
-align-items: flex-start;
+flex-direction: column;
+align-items: center;
+justify-content: space-between;
+gap: 24px;
 flex: 1;
 min-height: auto;
-padding: 0 16px 32px;
+padding: 0 16px 24px;
 margin-top: -36px;
+}
+.auth-mobile-footer {
+display: flex;
+flex-direction: column;
+align-items: center;
+gap: 6px;
+padding: 8px 12px 4px;
+text-align: center;
+}
+.auth-mobile-footer a {
+display: inline-flex;
+align-items: center;
+padding: 8px 16px;
+border: 1px solid var(--queu-border-input);
+border-radius: 999px;
+background: rgba(255, 255, 255, 0.85);
+color: var(--queu-ink);
+font-size: 0.8rem;
+font-weight: 600;
+text-decoration: none;
+transition: border-color 0.18s ease, color 0.18s ease, background 0.18s ease;
+}
+.auth-mobile-footer a:hover {
+border-color: var(--queu-crimson);
+background: var(--queu-blush);
+color: var(--queu-crimson);
+}
+.auth-mobile-footer span {
+font-size: 0.72rem;
+color: var(--queu-muted);
 }
 .auth-card {
 position: relative;
