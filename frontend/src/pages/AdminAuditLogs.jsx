@@ -12,6 +12,7 @@ const actionLabels = {
   deactivate_account: 'Account deactivated',
   update_settings: 'Settings updated',
   order_marked_no_show: 'Order marked as no-show',
+  password_reset_completed: 'Password reset completed',
 }
 
 function describe(log) {

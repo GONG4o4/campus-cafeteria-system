@@ -4,6 +4,12 @@ const pool = require("../db");
 require("dotenv").config();
 const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
+const { createPasswordReset, consumePasswordReset } = require("../services/passwordReset");
+const { sendPasswordResetEmail } = require("../services/mailer");
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const GENERIC_RESET_MESSAGE =
+  "If an active account exists for that email, a password reset link has been sent.";
 
 router.post("/login", async (req, res) => {
   try {
@@ -118,6 +124,64 @@ return res.status(201).json({
     });
   }
 
+});
+
+router.post("/forgot-password", async (req, res) => {
+  try {
+    const email = typeof req.body?.email === "string" ? req.body.email.trim() : "";
+
+    if (!EMAIL_PATTERN.test(email)) {
+      return res.status(400).json({
+        message: "Please enter a valid email address.",
+      });
+    }
+
+    const result = await createPasswordReset(pool, email);
+
+    if (result.created) {
+      await sendPasswordResetEmail({
+        to: result.email,
+        resetUrl: result.resetUrl,
+        expiresInMinutes: result.expiresInMinutes,
+      });
+    }
+
+    return res.status(200).json({
+      message: GENERIC_RESET_MESSAGE,
+    });
+  } catch (error) {
+    console.error("Forgot password error:", error);
+
+    return res.status(500).json({
+      message: "Unable to process password reset request right now.",
+    });
+  }
+});
+
+router.post("/reset-password", async (req, res) => {
+  try {
+    const token = req.body?.token;
+    const password = req.body?.password;
+
+    const outcome = await consumePasswordReset(pool, token, password);
+
+    if (outcome.error) {
+      return res.status(outcome.error.status).json({
+        message: outcome.error.message,
+      });
+    }
+
+    return res.status(200).json({
+      message: "Password updated successfully. You can now sign in with your new password.",
+      email: outcome.email,
+    });
+  } catch (error) {
+    console.error("Reset password error:", error);
+
+    return res.status(500).json({
+      message: "Unable to reset password right now. Please try again.",
+    });
+  }
 });
 
 module.exports = router;

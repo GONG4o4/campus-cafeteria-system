@@ -49,6 +49,18 @@ export default function AuthLayout({ onNavigate, title, subtitle, children }) {
           {subtitle && <p className="auth-subtitle">{subtitle}</p>}
           {children}
         </div>
+        <footer className="auth-mobile-footer">
+          <a
+            href="/menu"
+            onClick={(event) => {
+              event.preventDefault()
+              onNavigate('menu')
+            }}
+          >
+            Browse the menu without an account
+          </a>
+          <span>Queu · Campus Cafeteria Pre-order System</span>
+        </footer>
       </section>
     </main>
   )
