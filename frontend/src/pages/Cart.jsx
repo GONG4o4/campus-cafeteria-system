@@ -1,7 +1,7 @@
 import Button from '../components/ui/Button'
 import QuantitySelector from '../components/cart/QuantitySelector'
 import { formatMoney } from '../utils/orders'
-import { getSubtotal } from '../utils/cart'
+import { MAX_ITEM_QUANTITY, getSubtotal } from '../utils/cart'
 
 function EmptyCartIllustration() {
   return (
@@ -68,6 +68,7 @@ export default function Cart({
                 <QuantitySelector
                   name={item.name}
                   quantity={item.quantity}
+                  max={MAX_ITEM_QUANTITY}
                   onChange={(quantity) => {
                     onQuantityChange(item.menu_item_id, quantity)
                   }}

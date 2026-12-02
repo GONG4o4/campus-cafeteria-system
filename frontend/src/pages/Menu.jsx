@@ -5,7 +5,9 @@ import Button from '../components/ui/Button'
 import { Alert, Loading } from '../components/ui/Feedback'
 import { getBestSellerIds, getRatingSummary, getTopPicks } from '../menuApi'
 import TopPicksCarousel from '../components/menu/TopPicksCarousel'
+import AddToCartModal from '../components/menu/AddToCartModal'
 import { categories } from '../utils/menu'
+import { planAddToCart } from '../utils/cart'
 import PenaltyNotice from '../components/PenaltyNotice'
 
 function EmptyMenuIllustration() {
@@ -37,12 +39,14 @@ function EmptyMenuIllustration() {
   )
 }
 
-export default function Menu({ onAdd }) {
+export default function Menu({ onAdd, isLoggedIn = true, cart = [] }) {
   const [items, setItems] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [reload, setReload] = useState(0)
   const [message, setMessage] = useState('')
+  const [messageIsError, setMessageIsError] = useState(false)
+  const [pendingItem, setPendingItem] = useState(null)
   const [searchTerm, setSearchTerm] = useState('')
   const [availabilityFilter, setAvailabilityFilter] = useState('all')
   const [categoryFilter, setCategoryFilter] = useState('all')
@@ -74,10 +78,36 @@ export default function Menu({ onAdd }) {
 
   const firstLoad = loading && items.length === 0
 
+  const availableDrinks = items.filter(
+    (item) => item.is_available === true && (item.category || 'rice_meals') === 'drinks',
+  )
+
   function handleAddItem(item) {
     if (item.is_available !== true) return
-    onAdd(item)
-    setMessage(`${item.name} added to your cart.`)
+
+    if (!isLoggedIn) {
+      onAdd(item)
+      return
+    }
+
+    setPendingItem(item)
+  }
+
+  function handleConfirmAdd({ quantity, drink }) {
+    const item = pendingItem
+    setPendingItem(null)
+
+    if (!item) return
+
+    const plan = planAddToCart(cart, item, drink, quantity)
+
+    if (plan.added > 0) {
+      onAdd(item, plan.added)
+      if (drink) onAdd(drink, plan.added)
+    }
+
+    setMessageIsError(plan.error)
+    setMessage(plan.message)
   }
 
   function handleRetry() {
@@ -239,7 +269,16 @@ export default function Menu({ onAdd }) {
 
       <PenaltyNotice />
 
-      {message && <Alert>{message}</Alert>}
+      {message && <Alert error={messageIsError}>{message}</Alert>}
+
+      {pendingItem && (
+        <AddToCartModal
+          item={pendingItem}
+          drinks={availableDrinks}
+          onConfirm={handleConfirmAdd}
+          onClose={() => setPendingItem(null)}
+        />
+      )}
 
       {!error && !search && (
         <TopPicksCarousel

@@ -322,12 +322,12 @@ function App() {
     window.scrollTo(0, 0)
   }
 
-  function handleAddToCart(item) {
+  function handleAddToCart(item, quantity = 1) {
     if (!localStorage.getItem('token')) {
       handleNavigate('login')
       return
     }
-    addItem(item)
+    addItem(item, quantity)
   }
 
   if (checkingToken) {
@@ -406,7 +406,9 @@ function App() {
       authenticated={Boolean(localStorage.getItem('token'))}
       user={sessionUser || getSavedUser()}
     >
-      {page === 'menu' && <Menu onAdd={handleAddToCart} />}
+      {page === 'menu' && (
+        <Menu onAdd={handleAddToCart} isLoggedIn={Boolean(localStorage.getItem('token'))} cart={cart} />
+      )}
       {page === 'cart' && (
         <Cart
           cart={cart}

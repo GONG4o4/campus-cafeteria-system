@@ -1,10 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
-import { getCartTotal, getCheckoutItems, parseSavedCart } from '../utils/cart'
+import { MAX_ITEM_QUANTITY, getCartTotal, getCheckoutItems, parseSavedCart } from '../utils/cart'
 
-// The cart is kept in sessionStorage so it survives a page reload and the
-// trip to HitPay and back. It is tied to the signed-in user and is cleared
-// when the tab closes, on log out, and after a payment goes through.
 const CART_KEY = 'cart'
+const MAX_QUANTITY = MAX_ITEM_QUANTITY
 
 function getCartOwner() {
   try {
@@ -16,7 +14,10 @@ function getCartOwner() {
 
 function loadCart() {
   try {
-    return parseSavedCart(sessionStorage.getItem(CART_KEY), getCartOwner())
+    return parseSavedCart(sessionStorage.getItem(CART_KEY), getCartOwner()).map((item) => ({
+      ...item,
+      quantity: Math.min(MAX_QUANTITY, item.quantity),
+    }))
   } catch {
     return []
   }
@@ -33,12 +34,12 @@ export function useCart() {
         sessionStorage.setItem(CART_KEY, JSON.stringify({ owner: getCartOwner(), items: cart }))
       }
     } catch {
-      // Storage is blocked (private mode): the cart still works until a reload.
+      return
     }
   }, [cart])
 
-  function addItem(item) {
-    if (!item.is_available) {
+  function addItem(item, quantity = 1) {
+    if (!item.is_available || !Number.isSafeInteger(quantity) || quantity < 1) {
       return
     }
 
@@ -50,14 +51,14 @@ export function useCart() {
       if (existing) {
         return previous.map((entry) => {
           if (entry.menu_item_id === item.menu_item_id) {
-            return { ...entry, quantity: entry.quantity + 1 }
+            return { ...entry, quantity: Math.min(MAX_QUANTITY, entry.quantity + quantity) }
           }
 
           return entry
         })
       }
 
-      return [...previous, { ...item, quantity: 1 }]
+      return [...previous, { ...item, quantity: Math.min(MAX_QUANTITY, quantity) }]
     })
   }
 
@@ -66,10 +67,12 @@ export function useCart() {
       return
     }
 
+    const nextQuantity = Math.min(MAX_QUANTITY, quantity)
+
     setCart((previous) => {
       return previous.map((item) => {
         if (item.menu_item_id === id) {
-          return { ...item, quantity }
+          return { ...item, quantity: nextQuantity }
         }
 
         return item
@@ -83,7 +86,6 @@ export function useCart() {
     })
   }
 
-  // Stable, so App can call it from effects.
   const clearCart = useCallback(() => {
     setCart([])
   }, [])
