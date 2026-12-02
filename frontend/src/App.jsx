@@ -38,6 +38,7 @@ import './student.css'
 import './pages/StaffDashboard.css'
 import './pages/AdminDashboard.css'
 import './styles/motion.css'
+import './styles/dark-mode.css'
 
 const protectedPaths = ['/home', '/cart', '/checkout', '/orders', '/feedback', '/payment/success', '/payment/cancelled', '/admin', '/staff']
 

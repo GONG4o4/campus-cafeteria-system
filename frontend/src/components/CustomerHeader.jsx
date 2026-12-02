@@ -1,5 +1,6 @@
 import { ArrowRight, ShoppingBag } from 'lucide-react'
 import NotificationBell from './NotificationBell'
+import ThemeToggle from './ui/ThemeToggle'
 import '../pages/LandingPage.css'
 
 const ACTIVE_LINK = {
@@ -96,16 +97,19 @@ export default function CustomerHeader({ page = 'landing', user = null, itemCoun
         </nav>
 
         {!loggedIn && (
-          <a
-            className="landing-pill"
-            href="/register"
-            onClick={(event) => handleLinkClick(event, 'register')}
-          >
-            Sign up{' '}
-            <span aria-hidden="true">
-              <ArrowRight size={15} strokeWidth={2.2} />
-            </span>
-          </a>
+          <div className="landing-user">
+            <ThemeToggle />
+            <a
+              className="landing-pill"
+              href="/register"
+              onClick={(event) => handleLinkClick(event, 'register')}
+            >
+              Sign up{' '}
+              <span aria-hidden="true">
+                <ArrowRight size={15} strokeWidth={2.2} />
+              </span>
+            </a>
+          </div>
         )}
 
         {loggedIn && (
@@ -113,6 +117,7 @@ export default function CustomerHeader({ page = 'landing', user = null, itemCoun
             <span className="landing-user-name">
               Hi, <strong>{user.fname || 'there'}</strong>
             </span>
+            <ThemeToggle />
             {!isStaff && <NotificationBell user={user} onNavigate={onNavigate} />}
             {!isStaff && (
               <a
