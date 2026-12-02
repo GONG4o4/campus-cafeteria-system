@@ -1,135 +1,181 @@
-/* ===== Food to discard (no-show orders, issue #98) ===== */
-.food-disposal {
-  margin-bottom: 28px;
-  padding: 20px;
-  border: 1px solid #e9dcc3;
-  border-radius: 18px;
-  background: #fffcf5;
-}
+@import "../../styles/theme.css";
 
+.food-disposal {
+  margin: 0;
+  padding: var(--queu-space-5);
+  border: 1px solid var(--queu-border-input);
+  border-top: 3px solid var(--queu-charcoal);
+  border-radius: var(--queu-radius-pass);
+  background: var(--queu-surface);
+  box-shadow: var(--queu-shadow-ticket);
+}
 .food-disposal-top {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 12px;
+  gap: var(--queu-space-3);
+  padding-bottom: var(--queu-space-3);
+  margin-bottom: var(--queu-space-4);
+  border-bottom: 1px solid var(--queu-hairline);
 }
-
 .food-disposal-top h2 {
   margin: 0;
-  font-size: 20px;
+  font-family: var(--queu-font-display);
+  font-size: var(--queu-text-lg);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--queu-ink);
 }
-
 .food-disposal-top p {
   margin: 4px 0 0;
-  color: #6f5f5a;
-  font-size: 14px;
+  color: var(--queu-muted);
+  font-size: var(--queu-text-sm);
+  line-height: 1.5;
+  max-width: 58ch;
 }
-
 .food-disposal-tabs {
-  display: flex;
+  display: inline-flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--queu-hairline);
+  border-radius: var(--queu-radius-control);
+  background: var(--queu-surface-warm);
 }
-
 .food-disposal-tabs button {
-  min-height: 40px;
+  min-height: 44px;
   padding: 8px 14px;
-  border: 1px solid #e9dcc3;
-  border-radius: 999px;
-  background: #ffffff;
-  color: #2e1a1c;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--queu-muted);
   font: inherit;
-  font-size: 14px;
+  font-size: var(--queu-text-xs);
+  font-weight: 700;
   cursor: pointer;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  transition:
+    background-color var(--queu-duration) var(--queu-ease),
+    color var(--queu-duration) var(--queu-ease);
 }
-
-.food-disposal-tabs button[aria-pressed='true'] {
-  border-color: #a51c30;
-  background: #a51c30;
+.food-disposal-tabs button:hover {
+  color: var(--queu-ink);
+}
+.food-disposal-tabs button[aria-pressed="true"] {
+  border-color: var(--queu-charcoal);
+  background: var(--queu-charcoal);
   color: #ffffff;
 }
-
 .food-disposal-tabs button:focus-visible {
-  outline: 2px solid #a51c30;
+  outline: var(--queu-focus-light);
   outline-offset: 2px;
 }
 
 .food-disposal-list {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--queu-space-3);
   margin: 0;
   padding: 0;
   list-style: none;
 }
-
 .food-disposal-card {
-  padding: 14px;
-  border: 1px solid #e9dcc3;
-  border-left: 4px solid #b07d00;
-  border-radius: 14px;
-  background: #ffffff;
+  padding: var(--queu-space-4);
+  border: 1px solid var(--queu-hairline);
+  border-left: 4px solid var(--queu-warning);
+  border-radius: var(--queu-radius-control);
+  background: var(--queu-surface-muted);
 }
-
 .food-disposal-card--discarded {
-  border-left-color: #6f5f5a;
+  border-left-color: var(--queu-muted);
+  background: var(--queu-surface-warm);
 }
-
 .food-disposal-card-head {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--queu-space-2);
 }
-
+.food-disposal-card-head strong {
+  font-family: var(--queu-font-display);
+  font-size: var(--queu-text-base);
+  font-weight: 800;
+  color: var(--queu-ink);
+  font-variant-numeric: tabular-nums;
+}
 .food-disposal-status {
-  padding: 2px 10px;
-  border-radius: 999px;
-  background: #f3ead8;
-  color: #6f4a00;
-  font-size: 12px;
-  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: var(--queu-radius-stamp);
+  background: var(--queu-warning-bg);
+  border: 1px solid var(--queu-warning-border);
+  color: var(--queu-warning-ink);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
-
 .food-disposal-card--discarded .food-disposal-status {
-  color: #4a3f3c;
+  background: var(--queu-surface);
+  border-color: var(--queu-border-input);
+  color: var(--queu-ink-soft);
 }
-
 .food-disposal-items {
-  margin: 8px 0 4px;
+  margin: var(--queu-space-2) 0 4px;
+  font-size: var(--queu-text-sm);
+  font-weight: 600;
+  color: var(--queu-ink);
   overflow-wrap: anywhere;
 }
-
 .food-disposal-meta {
   margin: 0 0 4px;
-  color: #6f5f5a;
-  font-size: 13px;
+  color: var(--queu-muted);
+  font-size: var(--queu-text-xs);
+  font-variant-numeric: tabular-nums;
 }
-
 .food-disposal-confirm {
-  margin-top: 10px;
-  padding: 12px;
-  border-radius: 12px;
-  background: #fff2d6;
+  margin-top: var(--queu-space-3);
+  padding: var(--queu-space-3) var(--queu-space-4);
+  border-radius: var(--queu-radius-control);
+  border: 1px solid rgba(166, 27, 48, 0.25);
+  background: var(--queu-blush);
 }
-
 .food-disposal-confirm p {
-  margin: 0 0 10px;
-  font-size: 14px;
+  margin: 0 0 var(--queu-space-3);
+  font-size: var(--queu-text-sm);
+  color: var(--queu-ink);
+  line-height: 1.5;
 }
-
 .food-disposal-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 10px;
+  gap: var(--queu-space-2);
+  margin-top: var(--queu-space-3);
 }
-
-.food-disposal-empty,
+.food-disposal-actions .app-button:focus-visible {
+  outline: var(--queu-focus-light);
+  outline-offset: 2px;
+}
+.food-disposal-empty {
+  margin: var(--queu-space-2) 0 0;
+  color: var(--queu-muted);
+  font-size: var(--queu-text-sm);
+}
 .food-disposal-summary {
-  margin: 8px 0 0;
-  color: #6f5f5a;
-  font-size: 14px;
+  margin: var(--queu-space-4) 0 0;
+  padding-top: var(--queu-space-3);
+  border-top: var(--queu-perforation);
+  color: var(--queu-ink-soft);
+  font-size: var(--queu-text-xs);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+@media (prefers-reduced-motion: reduce) {
+  .food-disposal-tabs button {
+    transition: none;
+  }
 }

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { AlertTriangle, ShieldAlert } from 'lucide-react'
 import { apiRequest } from '../requestApi'
 
 function formatDateTime(value) {
@@ -13,10 +14,6 @@ function formatDateTime(value) {
   })
 }
 
-// Shows the customer a notice when they have no-show penalties.
-// - Red: ordering is paused (active restriction).
-// - Yellow: warning, they have some no-shows but can still order.
-// Shows nothing for guests, staff, or customers with a clean record.
 export default function PenaltyNotice() {
   const [status, setStatus] = useState(null)
 
@@ -31,7 +28,6 @@ export default function PenaltyNotice() {
       user = null
     }
 
-    // Only logged-in customers have a penalty status.
     if (!localStorage.getItem('token') || user?.role !== 'student') {
       return
     }
@@ -41,7 +37,6 @@ export default function PenaltyNotice() {
         if (!cancelled) setStatus(data)
       })
       .catch(() => {
-        // If it fails, just show nothing. Checkout still blocks restricted accounts.
       })
 
     return () => {
@@ -67,7 +62,11 @@ export default function PenaltyNotice() {
       aria-labelledby="penalty-notice-title"
     >
       <span className="penalty-notice-icon" aria-hidden="true">
-        {restriction ? '⛔' : '⚠️'}
+        {restriction ? (
+          <ShieldAlert size={20} strokeWidth={2} />
+        ) : (
+          <AlertTriangle size={20} strokeWidth={2} />
+        )}
       </span>
 
       <div>

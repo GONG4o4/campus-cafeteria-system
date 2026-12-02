@@ -10,6 +10,28 @@ import NoShowNotice from '../components/checkout/NoShowNotice'
 import PickupReminder from '../components/checkout/PickupReminder'
 import PickupChoice from '../components/checkout/PickupChoice'
 
+function EmptyCheckoutIllustration() {
+  return (
+    <svg
+      className="customer-empty-svg"
+      width="64"
+      height="64"
+      viewBox="0 0 64 64"
+      fill="none"
+      aria-hidden="true"
+    >
+      <rect x="14" y="18" width="36" height="28" rx="4" stroke="currentColor" strokeWidth="1.5" />
+      <path
+        d="M14 28h36M24 38h16"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeDasharray="3 3"
+        strokeLinecap="round"
+      />
+    </svg>
+  )
+}
+
 export default function Checkout({
   cart,
   checkoutItems,
@@ -25,8 +47,6 @@ export default function Checkout({
   const [policyLoading, setPolicyLoading] = useState(true)
   const [pickup, setPickup] = useState({ type: 'asap' })
 
-  // Load the real policy numbers so the warning matches the backend rules.
-  // If it fails, the notice shows general wording instead.
   useEffect(() => {
     const controller = new AbortController()
 
@@ -46,7 +66,6 @@ export default function Checkout({
     return () => controller.abort()
   }, [])
 
-  // A scheduled order needs a chosen time.
   const pickupReady = pickup.type === 'asap' || Boolean(pickup.time)
 
   const orderAllowed = pickupReady && canPlaceOrder({
@@ -87,6 +106,7 @@ export default function Checkout({
 
       {checkoutItems.length === 0 ? (
         <div className="student-empty">
+          <EmptyCheckoutIllustration />
           <h2>Your cart is empty</h2>
           <p>Select meals before continuing to checkout.</p>
           <Button onClick={() => onNavigate('menu')}>
@@ -95,31 +115,34 @@ export default function Checkout({
         </div>
       ) : (
         <>
-          <ul className="checkout-list" aria-label="Checkout items">
-            {checkoutItems.map((selection) => {
-              const item = cart.find((meal) => {
-                return meal.menu_item_id === selection.menu_item_id
-              })
+          <div className="checkout-ticket">
+            <ul className="checkout-list" aria-label="Checkout items">
+              {checkoutItems.map((selection) => {
+                const item = cart.find((meal) => {
+                  return meal.menu_item_id === selection.menu_item_id
+                })
 
-              return (
-                <li key={selection.menu_item_id}>
-                  <span>{selection.quantity} × {item.name}</span>
-                  <strong>{formatMoney(getSubtotal(item))}</strong>
-                </li>
-              )
-            })}
-          </ul>
-          <div className="cart-summary">
-            <div>
-              <span>Estimated total</span>
-              <strong>{formatMoney(total)}</strong>
+                return (
+                  <li key={selection.menu_item_id}>
+                    <span className="checkout-item-name">{selection.quantity} × {item.name}</span>
+                    <span className="checkout-item-leader" aria-hidden="true" />
+                    <strong>{formatMoney(getSubtotal(item))}</strong>
+                  </li>
+                )
+              })}
+            </ul>
+            <div className="cart-summary">
+              <div>
+                <span>Estimated total</span>
+                <strong>{formatMoney(total)}</strong>
+              </div>
             </div>
           </div>
 
           {error && <Alert error>{error}</Alert>}
 
           <p className="checkout-note">
-            You will be redirected to HitPay to complete your payment securely. 
+            You will be redirected to HitPay to complete your payment securely.
             Your final total and queue number will be confirmed after the payment is verified.
           </p>
 

@@ -1,3 +1,4 @@
+import { Check, ChevronDown } from 'lucide-react'
 import Button from '../ui/Button'
 import {
   formatMoney,
@@ -28,7 +29,6 @@ export default function OrderCard({
   issueWindowMinutes = 30,
   onIssuesChanged,
 }) {
-  // A paid order waiting for a pickup decision is not in the kitchen queue.
   const waiting = needsDecision(order)
   const status = waiting ? orderStatuses.needs_decision : orderStatuses[order.status]
   const itemCount = order.items.reduce(
@@ -81,7 +81,7 @@ export default function OrderCard({
         <summary>
           View order details{' '}
           <span aria-hidden="true" className="details-chevron">
-            ⌄
+            <ChevronDown size={16} strokeWidth={2} />
           </span>
         </summary>
         <div className="order-details-content">
@@ -119,7 +119,7 @@ export default function OrderCard({
                         aria-current={index === status.step ? 'step' : undefined}
                       >
                         <span aria-hidden="true">
-                          {index < status.step ? '✓' : index + 1}
+                          {index < status.step ? <Check size={12} strokeWidth={2.5} /> : index + 1}
                         </span>
                         {step}
                         <span className="sr-only">
@@ -137,6 +137,7 @@ export default function OrderCard({
                       <span className="item-quantity">{item.quantity}×</span>{' '}
                       {item.name}
                     </span>
+                    <span className="order-item-leader" aria-hidden="true" />
                     <strong>{formatMoney(item.subtotal)}</strong>
                   </li>
                 ))}

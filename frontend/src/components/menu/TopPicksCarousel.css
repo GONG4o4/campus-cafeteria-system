@@ -1,189 +1,204 @@
-/* ===== Top picks slideshow on the customer menu ===== */
 .top-picks {
-  margin-bottom: 28px;
+margin-bottom: 28px;
+padding: 20px;
+border: 1px solid var(--queu-hairline);
+border-radius: var(--queu-radius-panel);
+background: var(--queu-surface);
+box-shadow: var(--queu-shadow-soft);
 }
-
 .top-picks-heading h2 {
-  margin: 0;
-  font-size: 22px;
+margin: 0;
+font-family: var(--queu-font-display);
+font-size: var(--queu-text-lg);
+font-weight: 800;
+color: var(--queu-ink);
 }
-
 .top-picks-heading p {
-  margin: 4px 0 0;
-  color: #6f5f5a;
-  font-size: 14px;
+margin: 4px 0 0;
+color: var(--queu-muted);
+font-size: var(--queu-text-sm);
 }
-
-/* Swipe on touch screens, scroll with a trackpad, or use the buttons. */
 .top-picks-track {
-  position: relative;
-  display: flex;
-  gap: 16px;
-  margin: 16px 0 0;
-  padding: 4px 2px 10px;
-  overflow-x: auto;
-  list-style: none;
-  scroll-snap-type: x mandatory;
-  scrollbar-width: thin;
+position: relative;
+display: flex;
+gap: 14px;
+margin: 16px 0 0;
+padding: 4px 2px 10px;
+overflow-x: auto;
+list-style: none;
+scroll-snap-type: x mandatory;
+scrollbar-width: thin;
 }
-
 .top-picks-track:focus-visible {
-  outline: 2px solid #a51c30;
-  outline-offset: 4px;
-  border-radius: 18px;
+outline: var(--queu-focus-light);
+outline-offset: 4px;
+border-radius: var(--queu-radius-pass);
 }
-
 .top-pick-slide {
-  display: flex;
-  flex: 0 0 240px;
-  flex-direction: column;
-  min-width: 0;
-  padding: 14px;
-  border: 1px solid #e9dcc3;
-  border-radius: 18px;
-  background: #fffcf5;
-  scroll-snap-align: start;
+display: flex;
+flex: 0 0 248px;
+flex-direction: column;
+min-width: 0;
+padding: 16px;
+border: 1px solid var(--queu-hairline);
+border-radius: var(--queu-radius-pass);
+background: var(--queu-surface-muted);
+box-shadow: var(--queu-shadow-ticket);
+scroll-snap-align: start;
+transition: transform var(--queu-duration) var(--queu-ease), box-shadow var(--queu-duration) var(--queu-ease);
 }
-
+.top-pick-slide:not(.top-pick-slide--skeleton):hover {
+transform: translateY(-2px);
+box-shadow: var(--queu-shadow-ticket-lift);
+}
 .top-pick-slide .meal-image {
-  margin-bottom: 10px;
+width: 120px;
+height: 120px;
+aspect-ratio: 1 / 1;
+margin: 0 auto 12px;
+border-radius: 50%;
+box-shadow: var(--queu-plate-ring);
 }
-
 .top-pick-slide--skeleton {
-  min-height: 300px;
+min-height: 290px;
 }
-
 .top-pick-labels {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+display: flex;
+flex-wrap: wrap;
+gap: 6px;
 }
-
 .top-pick-rank,
 .top-pick-reason {
-  padding: 3px 10px;
-  border-radius: 999px;
-  font-size: 11px;
-  font-weight: 700;
+display: inline-flex;
+align-items: center;
+gap: 4px;
+padding: 3px 8px;
+border-radius: var(--queu-radius-stamp);
+font-size: 11px;
+font-weight: 700;
+font-variant-numeric: tabular-nums;
 }
-
 .top-pick-rank {
-  background: #a51c30;
-  color: #ffffff;
+background: var(--queu-crimson);
+color: var(--queu-surface);
 }
-
 .top-pick-reason {
-  background: #fff2d6;
-  color: #8a5900;
+background: var(--queu-warning-bg);
+border: 1px solid var(--queu-warning-border);
+color: var(--queu-warning-ink);
 }
-
 .top-pick-slide h3 {
-  margin: 8px 0 4px;
-  font-size: 15px;
-  overflow-wrap: anywhere;
+margin: 10px 0 4px;
+font-family: var(--queu-font-display);
+font-size: var(--queu-text-base);
+font-weight: 700;
+color: var(--queu-ink);
+overflow-wrap: anywhere;
 }
-
 .top-pick-status {
-  margin: 0 0 12px;
-  color: #2f6b3a;
-  font-size: 13px;
-  font-weight: 600;
+margin: 0 0 12px;
+color: var(--queu-success-ink);
+font-size: var(--queu-text-xs);
+font-weight: 600;
 }
-
 .top-pick-status--off {
-  color: #6f5f5a;
+color: var(--queu-muted);
 }
-
 .top-pick-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-top: auto;
+display: flex;
+align-items: center;
+gap: 8px;
+margin-top: auto;
+padding-top: 10px;
+border-top: var(--queu-perforation);
 }
-
+.top-pick-footer strong {
+font-family: var(--queu-font-display);
+font-size: 1.05rem;
+font-weight: 800;
+font-variant-numeric: tabular-nums;
+color: var(--queu-ink);
+}
+.top-pick-leader {
+flex: 1;
+min-width: 10px;
+border-bottom: var(--queu-leader-dots);
+}
 .top-picks-controls {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  margin-top: 8px;
+display: flex;
+align-items: center;
+justify-content: center;
+gap: 12px;
+margin-top: 12px;
 }
-
 .top-picks-arrow {
-  width: 40px;
-  height: 40px;
-  border: 1px solid #e9dcc3;
-  border-radius: 50%;
-  background: #fffcf5;
-  color: #a51c30;
-  font-size: 24px;
-  line-height: 1;
-  cursor: pointer;
+display: inline-flex;
+align-items: center;
+justify-content: center;
+width: 44px;
+height: 44px;
+border: 1px solid var(--queu-border-input);
+border-radius: 50%;
+background: var(--queu-surface);
+color: var(--queu-ink);
+cursor: pointer;
+transition: border-color var(--queu-duration) var(--queu-ease), color var(--queu-duration) var(--queu-ease);
 }
-
+.top-picks-arrow:hover:not(:disabled) {
+border-color: var(--queu-crimson);
+color: var(--queu-crimson);
+}
 .top-picks-arrow:disabled {
-  opacity: 0.4;
-  cursor: default;
+opacity: 0.35;
+cursor: default;
 }
-
-.top-picks-arrow:focus-visible,
-.top-picks-dot:focus-visible {
-  outline: 2px solid #a51c30;
-  outline-offset: 2px;
-}
-
 .top-picks-dots {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 4px;
+display: flex;
+flex-wrap: wrap;
+justify-content: center;
+gap: 4px;
 }
-
-/* The dot is drawn small, but the button itself stays easy to tap. */
 .top-picks-dot {
-  position: relative;
-  width: 24px;
-  height: 24px;
-  padding: 0;
-  border: none;
-  background: transparent;
-  cursor: pointer;
+position: relative;
+width: 28px;
+height: 28px;
+padding: 0;
+border: none;
+background: transparent;
+cursor: pointer;
 }
-
 .top-picks-dot::after {
-  content: '';
-  position: absolute;
-  top: 8px;
-  left: 8px;
-  width: 8px;
-  height: 8px;
-  border: 1px solid #a51c30;
-  border-radius: 50%;
-  background: transparent;
+content: '';
+position: absolute;
+top: 10px;
+left: 10px;
+width: 8px;
+height: 8px;
+border: 1.5px solid var(--queu-crimson);
+border-radius: 50%;
+background: transparent;
 }
-
 .top-picks-dot[aria-current='true']::after {
-  background: #a51c30;
+background: var(--queu-crimson);
 }
-
 .top-picks-empty {
-  margin: 12px 0 0;
-  padding: 14px 16px;
-  border: 1px dashed #e9dcc3;
-  border-radius: 14px;
-  color: #6f5f5a;
-  font-size: 14px;
+margin: 12px 0 0;
+padding: 14px 16px;
+border: var(--queu-perforation);
+border-radius: var(--queu-radius-ticket);
+color: var(--queu-muted);
+font-size: var(--queu-text-sm);
 }
-
 @media (max-width: 600px) {
-  .top-pick-slide {
-    flex-basis: 78%;
-  }
+.top-picks {
+padding: 16px;
 }
-
+.top-pick-slide {
+flex-basis: 76%;
+}
+}
 @media (prefers-reduced-motion: reduce) {
-  .top-picks-track {
-    scroll-behavior: auto;
-  }
+.top-picks-track {
+scroll-behavior: auto;
+}
 }

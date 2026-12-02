@@ -1,3 +1,4 @@
+import { Minus, Plus } from 'lucide-react'
 import Button from '../ui/Button'
 
 export default function QuantitySelector({ name, quantity, onChange }) {
@@ -13,7 +14,7 @@ export default function QuantitySelector({ name, quantity, onChange }) {
         disabled={quantity <= 1}
         onClick={() => onChange(quantity - 1)}
       >
-        −
+        <Minus size={16} strokeWidth={2.2} aria-hidden="true" />
       </Button>
       <input
         type="number"
@@ -28,7 +29,7 @@ export default function QuantitySelector({ name, quantity, onChange }) {
         aria-label={`Increase ${name} quantity`}
         onClick={() => onChange(quantity + 1)}
       >
-        +
+        <Plus size={16} strokeWidth={2.2} aria-hidden="true" />
       </Button>
     </div>
   )

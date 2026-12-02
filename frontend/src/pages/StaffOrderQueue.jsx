@@ -1,4 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import {
+  AlertTriangle,
+  ArrowRight,
+  CalendarClock,
+  CheckCircle2,
+  ChefHat,
+  Clock,
+  RefreshCw,
+  UserX,
+  XCircle,
+  Zap,
+} from 'lucide-react'
 import Button from '../components/ui/Button'
 import { Alert, Loading } from '../components/ui/Feedback'
 import StaffResolutionPanel from '../components/orders/StaffResolutionPanel'
@@ -18,15 +30,12 @@ const filters = [
   { value: 'scheduled', label: 'Scheduled pickup' },
 ]
 
-// "scheduled" shows every scheduled order; the others match the status.
 function matchesFilter(order, value) {
   if (value === 'all') return true
   if (value === 'scheduled') return order.pickup_type === 'scheduled'
   return order.status === value
 }
 
-// What staff should do with a scheduled order. prep_status is decided
-// by the server's clock, not the tablet's.
 const prepMessages = {
   upcoming: (order) => `Start preparing at ${formatTime(order.prepare_from)}`,
   prepare_now: (order) => `Prepare now. Customer picks up at ${formatTime(order.scheduled_pickup_at)}`,
@@ -48,6 +57,21 @@ const statusLabels = {
   cancelled: 'Cancelled',
 }
 
+const statusIcons = {
+  pending: Clock,
+  preparing: ChefHat,
+  ready: CheckCircle2,
+  picked_up: CheckCircle2,
+  no_show: UserX,
+  cancelled: XCircle,
+}
+
+const prepIcons = {
+  upcoming: Clock,
+  prepare_now: ChefHat,
+  late: AlertTriangle,
+}
+
 function formatMoney(amount) {
   return `₱${Number(amount).toLocaleString('en-PH', {
     minimumFractionDigits: 2,
@@ -55,18 +79,14 @@ function formatMoney(amount) {
   })}`
 }
 
-// "2026-11-22T14:05:00" -> "14:05"
 function formatTime(text) {
   return text ? text.slice(11, 16) : ''
 }
 
-// "2026-11-22T14:05:00" -> "2026-11-22 · 14:05"
 function formatDateTime(text) {
   return text ? `${text.slice(0, 10)} · ${text.slice(11, 16)}` : ''
 }
 
-// Only cafeteria staff can record a no-show. Super admins can view this
-// page but the backend refuses their no-show requests, so hide the button.
 function getUserRole() {
   try {
     return JSON.parse(localStorage.getItem('user'))?.role || ''
@@ -82,12 +102,8 @@ export default function StaffOrderQueue() {
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
   const [updatingId, setUpdatingId] = useState(null)
-  // The order whose "Mark as No-Show" confirmation box is open.
   const [confirmNoShowId, setConfirmNoShowId] = useState(null)
-  // Bumped after every queue reload, so the "Food to discard" panel reloads too.
   const [disposalRefreshKey, setDisposalRefreshKey] = useState(0)
-  // Paid orders waiting for a pickup decision + payments under manual review.
-  // They are NOT part of the order queue below.
   const [resolutions, setResolutions] = useState(null)
   const [resolutionError, setResolutionError] = useState('')
   const updating = useRef(false)
@@ -126,8 +142,6 @@ export default function StaffOrderQueue() {
         setDisposalRefreshKey((key) => key + 1)
       }
 
-      // Orders that need a decision are loaded separately. A failure here does
-      // not hide the normal queue.
       try {
         const attention = await getStaffResolutions()
 
@@ -207,7 +221,6 @@ export default function StaffOrderQueue() {
   }
 
   async function handleMarkNoShow(order) {
-    // The ref blocks a second click before React re-renders the button.
     if (updating.current) return
 
     updating.current = true
@@ -261,15 +274,18 @@ export default function StaffOrderQueue() {
   const lateCount = orders.filter((order) => order.prep_status === 'late').length
 
   return (
-    <main className="student-page staff-page">
-      <div className="page-intro">
+    <main className="student-page staff-page staff-queue-page">
+      <div className="page-intro staff-page-intro">
         <div>
-          <h1>Order queue</h1>
+          <h1>
+            Order <span className="staff-heading-accent">queue</span>
+          </h1>
           <p>Manage incoming student orders and food preparation.</p>
         </div>
 
         <Button variant="secondary" onClick={() => loadOrders()} disabled={loading || updatingId !== null}>
-          Refresh orders
+          <RefreshCw size={15} aria-hidden="true" />
+          <span>Refresh orders</span>
         </Button>
       </div>
 
@@ -279,7 +295,8 @@ export default function StaffOrderQueue() {
         <Alert error>
           <p>{error}</p>
           <Button variant="secondary" onClick={() => loadOrders()}>
-            Try again
+            <RefreshCw size={15} aria-hidden="true" />
+            <span>Try again</span>
           </Button>
         </Alert>
       )}
@@ -296,27 +313,35 @@ export default function StaffOrderQueue() {
 
       <FoodDisposalPanel canAct={isStaff} refreshKey={disposalRefreshKey} />
 
+      <div className="staff-pass-divider" aria-hidden="true" />
+
       <div className="staff-queue-filters">
         {filters.map((item) => (
           <button
             key={item.value}
             type="button"
-            className={filter === item.value ? 'active' : ''}
+            className={`staff-queue-filter-chip${filter === item.value ? ' active' : ''}`}
             aria-pressed={filter === item.value}
             onClick={() => setFilter(item.value)}
           >
-            {item.label} ({item.value === 'all'
-              ? orders.length
-              : orders.filter((order) => matchesFilter(order, item.value)).length})
+            <span>{item.label}</span>
+            <span className="staff-queue-filter-count">
+              {item.value === 'all'
+                ? orders.length
+                : orders.filter((order) => matchesFilter(order, item.value)).length}
+            </span>
           </button>
         ))}
       </div>
 
       {!loading && !error && (prepareNowCount > 0 || lateCount > 0) && (
         <div className="staff-schedule-alert" role="status">
-          <strong>Scheduled orders:</strong>
-          {prepareNowCount > 0 && ` ${prepareNowCount} to prepare now.`}
-          {lateCount > 0 && ` ${lateCount} late.`}
+          <CalendarClock size={18} aria-hidden="true" className="staff-schedule-alert-icon" />
+          <div className="staff-schedule-alert-text">
+            <strong>Scheduled orders:</strong>
+            {prepareNowCount > 0 && ` ${prepareNowCount} to prepare now.`}
+            {lateCount > 0 && ` ${lateCount} late.`}
+          </div>
           {filter !== 'scheduled' && (
             <button type="button" onClick={() => setFilter('scheduled')}>
               Show scheduled orders
@@ -328,18 +353,34 @@ export default function StaffOrderQueue() {
       {loading && <Loading>Loading cafeteria orders...</Loading>}
 
       {!loading && !error && visibleOrders.length === 0 && (
-        <div className="student-empty">
+        <div className="student-empty staff-queue-empty">
+          <svg
+            className="staff-empty-svg"
+            viewBox="0 0 64 64"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.6"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M10 14h44" />
+            <path d="M18 14v36l5-3.5 4.5 3.5 4.5-3.5 4.5 3.5 4.5-3.5 5 3.5V14" />
+            <path d="M24 25h16M24 32h11M24 39h14" />
+          </svg>
           <h2>No orders found</h2>
           <p>Orders matching this status will appear here.</p>
         </div>
       )}
 
-      {!loading && !error && (
+      {!loading && !error && visibleOrders.length > 0 && (
         <div className="staff-queue-list">
           {visibleOrders.map((order) => {
             const awaitingPickup = order.status === 'ready'
             const overdue = awaitingPickup && order.can_mark_no_show
             const confirming = confirmNoShowId === order.order_id
+            const StatusIcon = statusIcons[order.status] || Clock
+            const PrepIcon = prepIcons[order.prep_status] || Clock
 
             let cardClass = 'staff-queue-card'
 
@@ -359,60 +400,71 @@ export default function StaffOrderQueue() {
               <article className={cardClass} key={order.order_id}>
                 <div className="staff-queue-card-header">
                   <div>
-                    <h2>Queue #{order.queue_number}</h2>
-                    <p>Order #{order.order_id}</p>
-                    <p>
+                    <h2 className="staff-queue-number">Queue #{order.queue_number}</h2>
+                    <p className="staff-queue-meta">Order #{order.order_id}</p>
+                    <p className="staff-queue-meta">
                       {order.order_date}
                       {order.ordered_at && ` · ${formatTime(order.ordered_at)}`}
                     </p>
                   </div>
 
                   <span className={`staff-queue-status status-${order.status}`}>
-                    {statusLabels[order.status] || order.status}
+                    <StatusIcon size={14} aria-hidden="true" />
+                    <span>{statusLabels[order.status] || order.status}</span>
                   </span>
                 </div>
 
                 <div className="staff-pickup-type">
                   {order.pickup_type === 'scheduled' ? (
                     <span className="pickup-badge pickup-badge--scheduled">
-                      Scheduled · pickup {formatTime(order.scheduled_pickup_at)}
+                      <CalendarClock size={13} aria-hidden="true" />
+                      <span>Scheduled · pickup {formatTime(order.scheduled_pickup_at)}</span>
                     </span>
                   ) : (
-                    <span className="pickup-badge">ASAP</span>
+                    <span className="pickup-badge">
+                      <Zap size={13} aria-hidden="true" />
+                      <span>ASAP</span>
+                    </span>
                   )}
                 </div>
 
                 {order.prep_status && prepMessages[order.prep_status] && (
                   <p className={`staff-prep-info staff-prep-info--${order.prep_status}`}>
-                    {prepMessages[order.prep_status](order)}
+                    <PrepIcon size={15} aria-hidden="true" />
+                    <span>{prepMessages[order.prep_status](order)}</span>
                   </p>
                 )}
 
                 {awaitingPickup && order.pickup_deadline && (
                   <div className={overdue ? 'staff-pickup-info staff-pickup-info--overdue' : 'staff-pickup-info'}>
+                    <strong>
+                      {overdue ? (
+                        <AlertTriangle size={14} aria-hidden="true" />
+                      ) : (
+                        <CheckCircle2 size={14} aria-hidden="true" />
+                      )}
+                      <span>{overdue ? 'Not collected' : 'Awaiting pickup'}</span>
+                    </strong>
                     {overdue ? (
-                      <>
-                        <strong>Not collected</strong>
-                        <span>
-                          Pickup deadline was {formatTime(order.pickup_deadline)}. The grace period
-                          ended at {formatTime(order.no_show_after)}.
-                        </span>
-                      </>
+                      <span>
+                        Pickup deadline was {formatTime(order.pickup_deadline)}. The grace period
+                        ended at {formatTime(order.no_show_after)}.
+                      </span>
                     ) : (
-                      <>
-                        <strong>Awaiting pickup</strong>
-                        <span>
-                          Collect by {formatTime(order.pickup_deadline)}. Can be marked as a
-                          no-show after {formatTime(order.no_show_after)}.
-                        </span>
-                      </>
+                      <span>
+                        Collect by {formatTime(order.pickup_deadline)}. Can be marked as a
+                        no-show after {formatTime(order.no_show_after)}.
+                      </span>
                     )}
                   </div>
                 )}
 
                 {order.status === 'no_show' && (
                   <div className="staff-penalty-info">
-                    <strong>Missed pickup recorded</strong>
+                    <strong>
+                      <UserX size={14} aria-hidden="true" />
+                      <span>Missed pickup recorded</span>
+                    </strong>
                     {order.no_show_recorded_at && (
                       <span>Recorded {formatDateTime(order.no_show_recorded_at)}</span>
                     )}
@@ -435,7 +487,8 @@ export default function StaffOrderQueue() {
                 <div className="staff-queue-items">
                   {order.items.map((item, index) => (
                     <div key={`${item.menu_item_id}-${index}`}>
-                      <span>{item.quantity} × {item.name}</span>
+                      <span className="staff-queue-item-name">{item.quantity} × {item.name}</span>
+                      <span className="staff-queue-item-leader" aria-hidden="true" />
                       <strong>{formatMoney(item.subtotal)}</strong>
                     </div>
                   ))}
@@ -456,10 +509,12 @@ export default function StaffOrderQueue() {
                     </p>
                     <div className="staff-no-show-actions">
                       <Button
+                        className="staff-queue-primary-btn"
                         onClick={() => handleMarkNoShow(order)}
                         disabled={updatingId !== null}
                       >
-                        {updatingId === order.order_id ? 'Recording...' : 'Yes, mark as no-show'}
+                        <UserX size={16} aria-hidden="true" />
+                        <span>{updatingId === order.order_id ? 'Recording...' : 'Yes, mark as no-show'}</span>
                       </Button>
                       <Button
                         variant="secondary"
@@ -472,7 +527,7 @@ export default function StaffOrderQueue() {
                   </div>
                 ) : (
                   <div className="staff-queue-card-footer">
-                    <div>
+                    <div className="staff-queue-total">
                       <span>Order total</span>
                       <strong>{formatMoney(order.total_amount)}</strong>
                     </div>
@@ -480,22 +535,28 @@ export default function StaffOrderQueue() {
                     <div className="staff-queue-actions">
                       {isStaff && overdue && (
                         <Button
+                          className="staff-queue-noshow-btn"
                           variant="secondary"
                           onClick={() => setConfirmNoShowId(order.order_id)}
                           disabled={updatingId !== null}
                         >
-                          Mark as No-Show
+                          <UserX size={16} aria-hidden="true" />
+                          <span>Mark as No-Show</span>
                         </Button>
                       )}
 
                       {nextStatus[order.status] ? (
                         <Button
+                          className="staff-queue-primary-btn"
                           onClick={() => handleStatusUpdate(order)}
                           disabled={updatingId !== null}
                         >
-                          {updatingId === order.order_id
-                            ? 'Updating...'
-                            : `Mark as ${statusLabels[nextStatus[order.status]]}`}
+                          <span>
+                            {updatingId === order.order_id
+                              ? 'Updating...'
+                              : `Mark as ${statusLabels[nextStatus[order.status]]}`}
+                          </span>
+                          <ArrowRight size={16} aria-hidden="true" />
                         </Button>
                       ) : (
                         <span className="staff-queue-finished">

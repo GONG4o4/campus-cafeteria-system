@@ -1,10 +1,10 @@
 import { useState } from 'react'
+import { Save, Upload, UtensilsCrossed, X } from 'lucide-react'
 import Button from '../ui/Button'
 import { Alert } from '../ui/Feedback'
 import MealImage from './MealImage'
 import { categories, getMealErrors, isValidImageUrl } from '../../utils/menu'
 import { uploadMealPhoto } from '../../menuApi'
-
 export default function MealForm({ meal, onSave, onCancel, saving, error, blocked }) {
   const [name, setName] = useState(meal?.name || '')
   const [description, setDescription] = useState(meal?.description || '')
@@ -15,18 +15,12 @@ export default function MealForm({ meal, onSave, onCancel, saving, error, blocke
   const [uploading, setUploading] = useState(false)
   const [uploadError, setUploadError] = useState('')
   const [errors, setErrors] = useState({})
-
-  // Only preview links that look valid, so we don't request half-typed URLs.
   let previewUrl = ''
-
   if (isValidImageUrl(imageUrl.trim())) {
     previewUrl = imageUrl.trim()
   }
-
   async function handlePhotoChange(event) {
     const file = event.target.files[0]
-
-    // Clear the input so choosing the same file again still works.
     event.target.value = ''
 
     if (!file) {
@@ -45,10 +39,8 @@ export default function MealForm({ meal, onSave, onCancel, saving, error, blocke
       setUploading(false)
     }
   }
-
   function handleSubmit(event) {
     event.preventDefault()
-
     if (saving || blocked || uploading) {
       return
     }
@@ -63,11 +55,29 @@ export default function MealForm({ meal, onSave, onCancel, saving, error, blocke
 
     onSave(values)
   }
-
   return (
-    <section className="meal-form-panel" aria-labelledby="meal-form-heading">
-      <h2 id="meal-form-heading">{meal ? 'Edit meal' : 'Add a meal'}</h2>
-      <p>Enter the meal details students will see on the menu.</p>
+    <section className="meal-form-panel staff-meal-form-panel" aria-labelledby="meal-form-heading">
+      <div className="staff-meal-form-head">
+        <div>
+          <h2 id="meal-form-heading">
+            {meal ? (
+              <>
+                Edit <span className="staff-heading-accent">meal</span>
+              </>
+            ) : (
+              <>
+                Add a <span className="staff-heading-accent">meal</span>
+              </>
+            )}
+          </h2>
+          <p>Enter the meal details students will see on the menu.</p>
+        </div>
+        <span className="staff-count-icon" aria-hidden="true">
+          <UtensilsCrossed size={16} />
+        </span>
+      </div>
+      <div className="staff-pass-divider" aria-hidden="true" />
+
       {error && <Alert error>{error}</Alert>}
 
       <form className="meal-form" onSubmit={handleSubmit} noValidate>
@@ -84,7 +94,11 @@ export default function MealForm({ meal, onSave, onCancel, saving, error, blocke
               aria-invalid={Boolean(errors.name)}
               aria-describedby={errors.name ? 'meal-name-error' : undefined}
             />
-            {errors.name && <p id="meal-name-error" role="alert">{errors.name}</p>}
+            {errors.name && (
+              <p id="meal-name-error" role="alert">
+                {errors.name}
+              </p>
+            )}
           </div>
 
           <div className="meal-form-field">
@@ -97,40 +111,49 @@ export default function MealForm({ meal, onSave, onCancel, saving, error, blocke
             />
           </div>
 
-          <div className="meal-form-field">
-            <label htmlFor="meal-price">Price (₱)</label>
-            <input
-              id="meal-price"
-              type="text"
-              inputMode="decimal"
-              value={price}
-              onChange={(event) => setPrice(event.target.value)}
-              placeholder="0.00"
-              required
-              aria-invalid={Boolean(errors.price)}
-              aria-describedby={errors.price ? 'meal-price-error' : undefined}
-            />
-            {errors.price && <p id="meal-price-error" role="alert">{errors.price}</p>}
-          </div>
+          <div className="meal-form-grid">
+            <div className="meal-form-field">
+              <label htmlFor="meal-price">Price (₱)</label>
+              <input
+                id="meal-price"
+                type="text"
+                inputMode="decimal"
+                value={price}
+                onChange={(event) => setPrice(event.target.value)}
+                placeholder="0.00"
+                required
+                aria-invalid={Boolean(errors.price)}
+                aria-describedby={errors.price ? 'meal-price-error' : undefined}
+              />
+              {errors.price && (
+                <p id="meal-price-error" role="alert">
+                  {errors.price}
+                </p>
+              )}
+            </div>
 
-          <div className="meal-form-field">
-            <label htmlFor="meal-category">Category</label>
-            <select
-              id="meal-category"
-              value={category}
-              onChange={(event) => setCategory(event.target.value)}
-            >
-              {categories.map((item) => (
-                <option key={item.value} value={item.value}>{item.label}</option>
-              ))}
-            </select>
+            <div className="meal-form-field">
+              <label htmlFor="meal-category">Category</label>
+              <select
+                id="meal-category"
+                value={category}
+                onChange={(event) => setCategory(event.target.value)}
+              >
+                {categories.map((item) => (
+                  <option key={item.value} value={item.value}>
+                    {item.label}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
 
           <div className="meal-form-field">
             <span className="meal-form-label">Photo (optional)</span>
             <div className="meal-photo-upload">
               <label className="app-button app-button--secondary meal-photo-button">
-                {uploading ? 'Uploading...' : 'Upload photo'}
+                <Upload size={15} aria-hidden="true" />
+                <span>{uploading ? 'Uploading...' : 'Upload photo'}</span>
                 <input
                   type="file"
                   accept="image/jpeg,image/png,image/webp"
@@ -154,12 +177,18 @@ export default function MealForm({ meal, onSave, onCancel, saving, error, blocke
               placeholder="https://example.com/chicken-adobo.jpg"
               maxLength={500}
               aria-invalid={Boolean(errors.imageUrl)}
-              aria-describedby={errors.imageUrl ? 'meal-image-url-error meal-image-url-help' : 'meal-image-url-help'}
+              aria-describedby={
+                errors.imageUrl ? 'meal-image-url-error meal-image-url-help' : 'meal-image-url-help'
+              }
             />
             <span id="meal-image-url-help" className="meal-form-help">
               Uploading a photo fills in this link for you. Leave it blank to show a placeholder.
             </span>
-            {errors.imageUrl && <p id="meal-image-url-error" role="alert">{errors.imageUrl}</p>}
+            {errors.imageUrl && (
+              <p id="meal-image-url-error" role="alert">
+                {errors.imageUrl}
+              </p>
+            )}
             <div className="meal-image-preview">
               <MealImage src={previewUrl} alt={`Preview of ${name.trim() || 'the meal'}`} />
             </div>
@@ -176,10 +205,12 @@ export default function MealForm({ meal, onSave, onCancel, saving, error, blocke
 
           <div className="staff-menu-actions">
             <Button type="submit" disabled={saving || blocked || uploading}>
-              {saving ? 'Saving...' : 'Save meal'}
+              <Save size={15} aria-hidden="true" />
+              <span>{saving ? 'Saving...' : 'Save meal'}</span>
             </Button>
             <Button variant="secondary" onClick={onCancel} disabled={saving}>
-              Cancel
+              <X size={15} aria-hidden="true" />
+              <span>Cancel</span>
             </Button>
           </div>
         </fieldset>

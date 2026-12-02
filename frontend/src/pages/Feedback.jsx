@@ -20,6 +20,26 @@ function formatDate(value) {
     minute: '2-digit',
   })
 }
+function EmptyFeedbackIllustration() {
+  return (
+    <svg
+      className="customer-empty-svg"
+      width="56"
+      height="56"
+      viewBox="0 0 56 56"
+      fill="none"
+      aria-hidden="true"
+    >
+      <path
+        d="M12 14h32v24H24l-8 6v-6h-4V14z"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinejoin="round"
+      />
+      <path d="M20 24h16M20 30h10" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+    </svg>
+  )
+}
 
 export default function Feedback() {
   const [type, setType] = useState('feedback')
@@ -200,7 +220,10 @@ export default function Feedback() {
           {historyError && <Alert error>{historyError}</Alert>}
 
           {!historyLoading && !historyError && history.length === 0 && (
-            <p className="feedback-empty">You have not sent any feedback yet.</p>
+            <div className="feedback-empty-box">
+              <EmptyFeedbackIllustration />
+              <p className="feedback-empty">You have not sent any feedback yet.</p>
+            </div>
           )}
 
           <ul className="feedback-list">

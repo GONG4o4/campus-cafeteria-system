@@ -1,11 +1,10 @@
+import { Heart, Star } from 'lucide-react'
 import Button from '../ui/Button'
 import MealImage from './MealImage'
 import { formatMoney } from '../../utils/orders'
 import { getCategoryLabel } from '../../utils/menu'
 import { formatAverage, formatRatingCount } from '../../utils/ratings'
 
-// rating: undefined while ratings are unknown (nothing shown),
-// null for "No ratings yet", or { average, count } from GET /api/ratings/summary.
 function MenuCardRating({ rating }) {
   if (rating === undefined) return null
 
@@ -41,13 +40,13 @@ export default function MenuCard({ item, onAdd, isBestSeller = false, rating }) 
         </span>
         {isFeatured && (
           <span className="featured-badge">
-            <span aria-hidden="true">♥</span>
+            <Heart size={12} strokeWidth={2.2} aria-hidden="true" />
             Featured
           </span>
         )}
         {isBestSeller && (
           <span className="best-seller-badge">
-            <span aria-hidden="true">★</span>
+            <Star size={12} strokeWidth={2.2} aria-hidden="true" />
             Best Seller
           </span>
         )}
@@ -59,6 +58,7 @@ export default function MenuCard({ item, onAdd, isBestSeller = false, rating }) 
 
       <div className="menu-card-footer">
         <strong>{formatMoney(item.price)}</strong>
+        <span className="menu-card-leader" aria-hidden="true" />
         <Button
           disabled={!item.is_available}
           onClick={() => onAdd(item)}
@@ -70,7 +70,6 @@ export default function MenuCard({ item, onAdd, isBestSeller = false, rating }) 
   )
 }
 
-// Grey placeholder card shown while the menu is loading for the first time.
 export function MenuCardSkeleton() {
   return (
     <div className="menu-card menu-card-skeleton" aria-hidden="true">

@@ -1,131 +1,116 @@
-/* ===== Food ratings on picked-up orders (issue #95) ===== */
 .order-ratings {
-  margin-top: 16px;
-  padding-top: 16px;
-  border-top: 1px solid #e9dcc3;
+margin-top: 16px;
+padding-top: 16px;
+border-top: var(--queu-perforation);
 }
-
 .order-ratings h3 {
-  margin: 0;
-  font-size: 16px;
+margin: 0;
+font-family: var(--queu-font-display);
+font-size: var(--queu-text-base);
 }
-
 .order-ratings-note {
-  margin: 4px 0 12px;
-  color: #6f5f5a;
-  font-size: 13px;
+margin: 4px 0 12px;
+color: var(--queu-muted);
+font-size: var(--queu-text-xs);
 }
-
 .order-ratings-list {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
+display: flex;
+flex-direction: column;
+gap: 12px;
+margin: 0;
+padding: 0;
+list-style: none;
 }
-
 .order-rating-row {
-  padding: 12px;
-  border: 1px solid #e9dcc3;
-  border-radius: 14px;
-  background: #fffcf5;
+padding: 14px;
+border: 1px solid var(--queu-hairline);
+border-radius: var(--queu-radius-pass);
+background: var(--queu-surface-muted);
 }
-
 .star-rating {
-  margin: 0;
-  padding: 0;
-  border: 0;
-  min-width: 0;
+margin: 0;
+padding: 0;
+border: 0;
+min-width: 0;
 }
-
 .star-rating legend {
-  padding: 0;
-  font-size: 14px;
-  font-weight: 600;
-  overflow-wrap: anywhere;
+padding: 0;
+font-size: var(--queu-text-sm);
+font-weight: 700;
+color: var(--queu-ink);
+overflow-wrap: anywhere;
 }
-
 .star-rating-options {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px;
-  margin-top: 6px;
+display: flex;
+flex-wrap: wrap;
+gap: 4px;
+margin-top: 6px;
 }
-
 .star-rating-star {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 10px;
-  color: #b9a37e;
-  font-size: 30px;
-  line-height: 1;
-  cursor: pointer;
+position: relative;
+display: inline-flex;
+align-items: center;
+justify-content: center;
+width: 44px;
+height: 44px;
+border-radius: var(--queu-radius-control);
+color: var(--queu-border-strong);
+font-size: 28px;
+line-height: 1;
+cursor: pointer;
 }
-
 .star-rating-star--on {
-  color: #b07d00;
+color: var(--queu-star-gold);
 }
-
-/* The radio stays in the page for keyboards and screen readers, just invisible. */
 .star-rating-star input {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: 0;
-  opacity: 0;
+position: absolute;
+width: 1px;
+height: 1px;
+margin: 0;
+opacity: 0;
 }
-
 .star-rating-star:has(input:focus-visible) {
-  outline: 2px solid #a51c30;
-  outline-offset: 1px;
+outline: var(--queu-focus-light);
+outline-offset: 1px;
 }
-
 .star-rating:disabled .star-rating-star {
-  cursor: default;
-  opacity: 0.6;
+cursor: default;
+opacity: 0.6;
 }
-
 .star-rating-text {
-  margin: 2px 0 0;
-  color: #6f5f5a;
-  font-size: 13px;
+margin: 2px 0 0;
+color: var(--queu-muted);
+font-size: var(--queu-text-xs);
+font-variant-numeric: tabular-nums;
 }
-
 .order-rating-saved {
-  margin: 8px 0;
-  font-size: 14px;
+margin: 8px 0;
+font-size: var(--queu-text-sm);
+color: var(--queu-ink);
 }
-
 .order-rating-edited {
-  margin-left: 8px;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: #f3ead8;
-  color: #6f5f5a;
-  font-size: 12px;
-  font-weight: 600;
+margin-left: 8px;
+padding: 2px 8px;
+border-radius: var(--queu-radius-stamp);
+background: var(--queu-surface);
+border: 1px solid var(--queu-hairline);
+color: var(--queu-muted);
+font-size: 11px;
+font-weight: 700;
 }
-
 .order-rating-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+display: flex;
+flex-wrap: wrap;
+gap: 8px;
 }
-
 .order-rating-feedback {
-  min-height: 1em;
-  margin: 8px 0 0;
-  color: #2f6b3a;
-  font-size: 13px;
+min-height: 1em;
+margin: 8px 0 0;
+color: var(--queu-success-ink);
+font-size: var(--queu-text-xs);
 }
-
 .order-ratings-error {
-  margin: 8px 0 0;
-  color: #a51c30;
-  font-size: 13px;
+margin: 8px 0 0;
+color: var(--queu-error-ink);
+font-size: var(--queu-text-xs);
 }

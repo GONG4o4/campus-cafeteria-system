@@ -1,64 +1,217 @@
 .order-confirmation {
-  max-width: 800px;
-  margin: 0 auto;
+max-width: 720px;
+margin: 0 auto;
 }
-
-.confirmation-queue {
-  padding: 30px 20px;
-  border-radius: 18px;
-  background: #6e0f1f;
-  text-align: center;
-}
-
-.confirmation-queue p {
-  margin: 0 0 12px;
-  color: #e9dcc3;
-  font-size: 16px;
-}
-
-.confirmation-queue strong {
-  display: block;
-  color: #fbf6ea;
-  font-family: 'Open Sans', Arial, sans-serif;
-  font-size: 80px;
-  font-weight: 800;
-  line-height: 1.1;
-}
-
 .order-confirmation > h1 {
-  margin-bottom: 24px;
-  color: #2e1a1c;
-  font-size: 40px;
-  text-align: center;
+margin: 0 0 20px;
+color: var(--queu-ink);
+font-family: var(--queu-font-display);
+font-size: var(--queu-text-2xl);
+font-weight: 800;
+letter-spacing: var(--queu-track-display);
+text-align: center;
 }
-
+.confirmation-queue {
+position: relative;
+padding: 32px 24px;
+border-radius: var(--queu-radius-panel);
+background: var(--queu-charcoal);
+color: var(--queu-surface);
+text-align: center;
+box-shadow: var(--queu-shadow-card);
+overflow: hidden;
+}
+.confirmation-queue::before,
+.confirmation-queue::after {
+content: '';
+position: absolute;
+top: 50%;
+width: 20px;
+height: 20px;
+margin-top: -10px;
+border-radius: 50%;
+background: var(--queu-bg-outer);
+}
+.confirmation-queue::before {
+left: -10px;
+}
+.confirmation-queue::after {
+right: -10px;
+}
+.confirmation-queue p {
+margin: 0 0 8px;
+color: var(--queu-pink-on-dark);
+font-size: var(--queu-text-xs);
+font-weight: 700;
+letter-spacing: var(--queu-track-label);
+text-transform: uppercase;
+}
+.confirmation-queue strong {
+display: block;
+color: var(--queu-surface);
+font-family: var(--queu-font-display);
+font-size: clamp(3.5rem, 10vw, 5rem);
+font-weight: 800;
+line-height: 1;
+letter-spacing: var(--queu-track-display);
+font-variant-numeric: tabular-nums;
+}
+.confirmation-meta-card {
+margin-top: 16px;
+padding: 18px 20px;
+border: 1px solid var(--queu-hairline);
+border-radius: var(--queu-radius-panel);
+background: var(--queu-surface);
+box-shadow: var(--queu-shadow-soft);
+}
+.confirmation-meta-card p {
+margin: 6px 0;
+color: var(--queu-muted);
+font-size: var(--queu-text-sm);
+line-height: 1.5;
+font-variant-numeric: tabular-nums;
+}
 .order-confirmation > p {
-  margin: 12px 0;
-  color: #6f5f5a;
-  font-size: 14px;
-  line-height: 1.5;
+margin: 12px 0;
+color: var(--queu-muted);
+font-size: var(--queu-text-sm);
+line-height: 1.5;
+text-align: center;
 }
-
 .order-confirmation > h2 {
-  margin: 24px 0 12px;
-  font-size: 24px;
+margin: 22px 0 10px;
+font-family: var(--queu-font-display);
+font-size: var(--queu-text-lg);
+font-variant-numeric: tabular-nums;
 }
-
 .order-confirmation > ul {
-  padding: 16px 20px 16px 40px;
-  border: 1px solid #e9dcc3;
-  border-radius: 18px;
-  background: #fffcf5;
+margin: 0;
+padding: 16px 20px 16px 36px;
+border: 1px solid var(--queu-hairline);
+border-radius: var(--queu-radius-panel);
+background: var(--queu-surface);
+box-shadow: var(--queu-shadow-soft);
 }
-
 .order-confirmation > ul li {
-  padding: 8px 0;
-  font-size: 14px;
+padding: 6px 0;
+font-size: var(--queu-text-sm);
+border-bottom: var(--queu-perforation);
 }
-
+.order-confirmation > ul li:last-child {
+border-bottom: 0;
+}
 .confirmation-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  margin-top: 24px;
+display: flex;
+flex-wrap: wrap;
+justify-content: center;
+gap: 12px;
+margin-top: 24px;
+}
+.payment-status-page {
+display: flex;
+flex-direction: column;
+align-items: center;
+justify-content: center;
+min-height: 62vh;
+}
+.payment-status-card {
+width: 100%;
+max-width: 520px;
+padding: 28px 24px;
+border: 1px solid var(--queu-hairline);
+border-radius: var(--queu-radius-card);
+background: var(--queu-surface);
+box-shadow: var(--queu-shadow-card);
+text-align: center;
+}
+.payment-status-icon {
+display: inline-flex;
+align-items: center;
+justify-content: center;
+width: 48px;
+height: 48px;
+margin-bottom: 14px;
+border-radius: 50%;
+background: var(--queu-surface-muted);
+color: var(--queu-ink);
+}
+.payment-status-icon--success {
+background: var(--queu-success-bg);
+color: var(--queu-success-ink);
+}
+.payment-status-icon--cancelled {
+background: var(--queu-error-bg);
+color: var(--queu-crimson);
+}
+.payment-status-card h1 {
+margin: 0 0 12px;
+font-family: var(--queu-font-display);
+font-size: var(--queu-text-xl);
+font-weight: 800;
+color: var(--queu-ink);
+}
+.payment-status-title--success {
+color: var(--queu-success-ink);
+}
+.payment-status-title--cancelled {
+color: var(--queu-crimson);
+}
+.payment-status-lead {
+margin: 0 0 20px;
+color: var(--queu-muted);
+font-size: var(--queu-text-base);
+line-height: 1.55;
+}
+.payment-status-meta {
+margin: 6px 0;
+font-size: var(--queu-text-sm);
+font-variant-numeric: tabular-nums;
+}
+.payment-ticket {
+position: relative;
+margin: 18px 0;
+padding: 22px 20px;
+border-radius: var(--queu-radius-panel);
+background: var(--queu-charcoal);
+color: var(--queu-surface);
+}
+.payment-ticket::before,
+.payment-ticket::after {
+content: '';
+position: absolute;
+top: 50%;
+width: 16px;
+height: 16px;
+margin-top: -8px;
+border-radius: 50%;
+background: var(--queu-surface);
+}
+.payment-ticket::before {
+left: -8px;
+}
+.payment-ticket::after {
+right: -8px;
+}
+.payment-ticket h2 {
+margin: 0 0 6px;
+color: var(--queu-pink-on-dark);
+font-size: var(--queu-text-xs);
+font-weight: 700;
+letter-spacing: var(--queu-track-label);
+text-transform: uppercase;
+}
+.payment-ticket strong {
+display: block;
+font-family: var(--queu-font-display);
+font-size: 3.25rem;
+font-weight: 800;
+line-height: 1.05;
+font-variant-numeric: tabular-nums;
+}
+.payment-status-actions {
+display: flex;
+flex-wrap: wrap;
+justify-content: center;
+gap: 10px;
+margin-top: 20px;
 }

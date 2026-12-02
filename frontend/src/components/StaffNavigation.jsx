@@ -1,16 +1,18 @@
 import { useEffect, useState } from 'react'
+import {
+  BarChart3,
+  ClipboardList,
+  LayoutDashboard,
+  LogOut,
+  MessageSquare,
+  UtensilsCrossed,
+} from 'lucide-react'
 import Button from './ui/Button'
 import { getStaffResolutions } from '../requestApi'
-
-// How many paid orders / payments need staff attention (not in the order queue).
-// Checked when the staff layout opens and then every minute. A failed check
-// simply shows no badge.
 function useAttentionCount() {
   const [count, setCount] = useState(0)
-
   useEffect(() => {
     let active = true
-
     async function check() {
       try {
         const data = await getStaffResolutions()
@@ -31,10 +33,15 @@ function useAttentionCount() {
       clearInterval(timer)
     }
   }, [])
-
   return count
 }
-
+const navIcons = {
+  'staff-dashboard': LayoutDashboard,
+  'staff-orders': ClipboardList,
+  'staff-menu': UtensilsCrossed,
+  'staff-summary': BarChart3,
+  'staff-feedback': MessageSquare,
+}
 export default function StaffNavigation({ page, onNavigate, children }) {
   const attentionCount = useAttentionCount()
   const links = [
@@ -44,62 +51,66 @@ export default function StaffNavigation({ page, onNavigate, children }) {
     { page: 'staff-summary', path: '/staff/summary', label: 'Sales statistics' },
     { page: 'staff-feedback', path: '/staff/feedback', label: 'Feedback & reports' },
   ]
-
   function handleLink(event, nextPage) {
     event.preventDefault()
     onNavigate(nextPage)
   }
-
   return (
     <div className="cafeteria-layout staff-layout">
-      <aside className="cafeteria-sidebar">
-        <a
-          className="cafeteria-brand"
-          href="/staff"
-          onClick={(event) => handleLink(event, 'staff-dashboard')}
-        >
-          Que<span>u</span>
-        </a>
-        <p className="staff-sidebar-label">Cafeteria staff</p>
-        <nav aria-label="Staff navigation">
-          {links.map((link) => (
-            <a
-              key={link.page}
-              className="sidebar-link"
-              href={link.path}
-              aria-current={page === link.page ? 'page' : undefined}
-              onClick={(event) => handleLink(event, link.page)}
-            >
-              {link.label}
-              {link.page === 'staff-orders' && attentionCount > 0 && (
-                <span
-                  className="sidebar-badge"
-                  aria-label={`${attentionCount} need attention`}
-                  style={{
-                    marginLeft: '8px',
-                    padding: '1px 8px',
-                    color: '#fff',
-                    fontSize: '12px',
-                    fontWeight: 700,
-                    background: '#ac080c',
-                    borderRadius: '999px',
-                  }}
-                >
-                  {attentionCount}
+      <aside className="cafeteria-sidebar staff-sidebar">
+        <div className="staff-sidebar-brand-wrap">
+          <a
+            className="cafeteria-brand staff-brand"
+            href="/staff"
+            onClick={(event) => handleLink(event, 'staff-dashboard')}
+          >
+            Que<span>u</span>
+          </a>
+          <p className="staff-sidebar-label">Cafeteria staff</p>
+        </div>
+        <div className="staff-rail-divider" aria-hidden="true" />
+
+        <nav className="staff-nav-list" aria-label="Staff navigation">
+          {links.map((link) => {
+            const Icon = navIcons[link.page]
+            const isActive = page === link.page
+            return (
+              <a
+                key={link.page}
+                className={`sidebar-link staff-nav-link${isActive ? ' is-active' : ''}`}
+                href={link.path}
+                aria-current={isActive ? 'page' : undefined}
+                onClick={(event) => handleLink(event, link.page)}
+              >
+                <span className="staff-nav-icon" aria-hidden="true">
+                  {Icon ? <Icon size={17} /> : null}
                 </span>
-              )}
-            </a>
-          ))}
+                <span className="staff-nav-text">{link.label}</span>
+                {link.page === 'staff-orders' && attentionCount > 0 && (
+                  <span
+                    className="sidebar-badge staff-attention-badge"
+                    aria-label={`${attentionCount} need attention`}
+                  >
+                    {attentionCount}
+                  </span>
+                )}
+              </a>
+            )
+          })}
         </nav>
-        <Button
-          className="cafeteria-logout"
-          variant="secondary"
-          onClick={() => onNavigate('login')}
-        >
-          Log out
-        </Button>
+
+        <div className="staff-sidebar-footer">
+          <Button
+            className="cafeteria-logout staff-logout-btn"
+            variant="secondary"
+            onClick={() => onNavigate('login')}
+          >
+            <LogOut size={16} aria-hidden="true" />
+            <span>Log out</span>
+          </Button>
+        </div>
       </aside>
-      {children}
+      <div className="staff-content-shell">{children}</div>
     </div>
   )
 }

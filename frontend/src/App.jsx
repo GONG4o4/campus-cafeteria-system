@@ -19,7 +19,6 @@ import StaffDailySummary from './pages/StaffDailySummary.jsx'
 import Feedback from './pages/Feedback.jsx'
 import FeedbackInbox from './pages/FeedbackInbox.jsx'
 
-// New Admin Imports from main branch
 import AdminNavigation from './components/AdminNavigation.jsx'
 import AdminOverview from './pages/AdminOverview.jsx'
 import AdminUsers from './pages/AdminUsers.jsx'
@@ -61,7 +60,6 @@ const studentPages = [
   'menu', 'cart', 'checkout', 'orders', 'feedback', 'confirmation', 'payment-success', 'payment-cancelled',
 ]
 
-// The landing page is not checked against the backend, so use the saved user.
 function getSavedUser() {
   if (!localStorage.getItem('token')) return null
 
@@ -76,7 +74,7 @@ function getAllowedPage(page, user) {
   if (page.startsWith('staff-') && user?.role !== 'cafeteria_staff') {
     return 'menu'
   }
-  
+
   if (page.startsWith('admin-') && !isAdminRole(user?.role)) {
     return 'menu'
   }
@@ -177,12 +175,9 @@ function App() {
 
   const [sessionUser, setSessionUser] = useState(null)
   const [sessionError, setSessionError] = useState('')
-  // Shown on the login page right after signing up.
   const [loginNotice, setLoginNotice] = useState('')
   const [loginEmail, setLoginEmail] = useState('')
 
-  // Bumped when a saved sign-in turns out to be expired, so pages that read
-  // localStorage (the landing page header) render again.
   const [, setSessionVersion] = useState(0)
 
   const [page, setPage] = useState(() => {
@@ -200,9 +195,6 @@ function App() {
   useEffect(() => {
     const token = localStorage.getItem('token')
 
-    // Public pages (landing, menu) show the saved user without waiting, but
-    // still check the token so an expired sign-in does not look signed in.
-    // They never redirect; if the backend is down, nothing changes.
     if (!needsAuthentication(window.location.pathname)) {
       if (!token) return
 
@@ -232,7 +224,7 @@ function App() {
       window.history.replaceState({}, '', '/login')
       return
     }
- 
+
     let cancelled = false
 
     async function checkToken() {
@@ -412,6 +404,7 @@ function App() {
       itemCount={itemCount}
       onNavigate={handleNavigate}
       authenticated={Boolean(localStorage.getItem('token'))}
+      user={sessionUser || getSavedUser()}
     >
       {page === 'menu' && <Menu onAdd={handleAddToCart} />}
       {page === 'cart' && (

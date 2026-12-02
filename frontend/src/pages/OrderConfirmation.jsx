@@ -103,10 +103,13 @@ export default function OrderConfirmation({ order = null, orderId, onNavigate })
             <p>Your Queue Number</p>
             <strong>#{queueNumber}</strong>
           </section>
-          <p>Order Reference: {orderReference}</p>
-          <p>Pickup: <strong>{getPickupLabel(receipt.pickupType, receipt.scheduledPickupAt)}</strong></p>
-          <p>Order Status: {statusInfo?.label || 'Status unavailable'}</p>
-          <p>{statusInfo?.message || 'No status update available.'}</p>
+          <div className="confirmation-meta-card">
+            <p>Order Reference: {orderReference}</p>
+            <p>Pickup: <strong>{getPickupLabel(receipt.pickupType, receipt.scheduledPickupAt)}</strong></p>
+            <p>Order Status: {statusInfo?.label || 'Status unavailable'}</p>
+            <p>{statusInfo?.message || 'No status update available.'}</p>
+            {displayDate && <p>Order Date: {displayDate}</p>}
+          </div>
 
           {['pending', 'preparing', 'ready'].includes(receipt.status) && (
             <PickupReminder compact queueNumber={queueNumber} />
@@ -126,7 +129,6 @@ export default function OrderConfirmation({ order = null, orderId, onNavigate })
           )}
 
           <h2>Total Amount: {formatMoney(totalAmount)}</h2>
-          {displayDate && <p>Order Date: {displayDate}</p>}
         </>
       )}
 

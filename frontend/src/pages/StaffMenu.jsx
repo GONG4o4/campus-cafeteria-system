@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { Ban, CheckCircle2, Heart, Pencil, Plus, RefreshCw, Star, Trash2 } from 'lucide-react'
 import Button from '../components/ui/Button'
 import { Alert, Loading } from '../components/ui/Feedback'
 import MealForm from '../components/menu/MealForm'
@@ -8,7 +9,6 @@ import { setMealFeatured } from '../requestApi'
 import { formatMoney } from '../utils/orders'
 import { getCategoryLabel } from '../utils/menu'
 import './StaffMenu.css'
-
 export default function StaffMenu() {
   const [meals, setMeals] = useState([])
   const [loading, setLoading] = useState(true)
@@ -24,10 +24,8 @@ export default function StaffMenu() {
   const [message, setMessage] = useState('')
   const [saveStatusUnknown, setSaveStatusUnknown] = useState(false)
   const submitting = useRef(false)
-
   useEffect(() => {
     const controller = new AbortController()
-
     async function loadMenu() {
       setLoading(true)
       setError('')
@@ -54,28 +52,23 @@ export default function StaffMenu() {
     loadMenu()
     return () => controller.abort()
   }, [reload])
-
   function openForm(meal = null) {
     setEditingMeal(meal)
     setSaveError('')
     setMessage('')
     setShowForm(true)
   }
-
   function closeForm() {
     setShowForm(false)
     setEditingMeal(null)
-
     if (!saveStatusUnknown) {
       setSaveError('')
     }
   }
-
   async function handleSave(values, meal, changingAvailability = false) {
     if (submitting.current || saveStatusUnknown) {
       return
     }
-
     submitting.current = true
     setSaving(true)
     setSavingId(meal?.id ?? null)
@@ -112,12 +105,10 @@ export default function StaffMenu() {
       setSavingId(null)
     }
   }
-
   async function handleDelete(meal) {
     if (submitting.current || saveStatusUnknown) {
       return
     }
-
     if (!window.confirm(`Delete ${meal.name} from the menu? This cannot be undone.`)) {
       return
     }
@@ -130,9 +121,7 @@ export default function StaffMenu() {
     try {
       await deleteMeal(meal.id)
 
-      setMeals((currentMeals) =>
-        currentMeals.filter((currentMeal) => currentMeal.id !== meal.id),
-      )
+      setMeals((currentMeals) => currentMeals.filter((currentMeal) => currentMeal.id !== meal.id))
       setMessage(`${meal.name} was deleted from the menu.`)
       notifyMenuChanged()
     } catch (requestError) {
@@ -143,12 +132,10 @@ export default function StaffMenu() {
       setDeletingId(null)
     }
   }
-
   async function handleFeatured(meal) {
     if (submitting.current || saveStatusUnknown) {
       return
     }
-
     submitting.current = true
     setFeaturingId(meal.id)
     setSaveError('')
@@ -162,7 +149,11 @@ export default function StaffMenu() {
           currentMeal.id === meal.id ? { ...currentMeal, featured: !meal.featured } : currentMeal,
         ),
       )
-      setMessage(meal.featured ? `${meal.name} is no longer featured.` : `${meal.name} is now featured on the menu.`)
+      setMessage(
+        meal.featured
+          ? `${meal.name} is no longer featured.`
+          : `${meal.name} is now featured on the menu.`,
+      )
       notifyMenuChanged()
     } catch (requestError) {
       setSaveError(requestError.message || 'Unable to update the featured meal.')
@@ -171,16 +162,25 @@ export default function StaffMenu() {
       setFeaturingId(null)
     }
   }
-
-  // busy = a save or delete is still running, so other buttons wait for it
   const busy = saving || deletingId !== null || featuringId !== null
   const controlsDisabled = busy || loading || saveStatusUnknown
-
+  const groupedMeals = meals.reduce((groups, meal) => {
+    const categoryKey = meal.category || 'other'
+    const existing = groups.find(([key]) => key === categoryKey)
+    if (existing) {
+      existing[1].push(meal)
+    } else {
+      groups.push([categoryKey, [meal]])
+    }
+    return groups
+  }, [])
   return (
-    <main className="student-page staff-page">
-      <div className="page-intro">
+    <main className="student-page staff-page staff-menu-page">
+      <div className="page-intro staff-page-intro">
         <div>
-          <h1>Menu management</h1>
+          <h1>
+            Menu <span className="staff-heading-accent">management</span>
+          </h1>
           <p>Add meals, update prices, and choose what students can order.</p>
         </div>
         <div className="staff-menu-actions">
@@ -189,14 +189,15 @@ export default function StaffMenu() {
             disabled={loading || busy}
             onClick={() => setReload(reload + 1)}
           >
-            Refresh menu
+            <RefreshCw size={15} aria-hidden="true" />
+            <span>Refresh menu</span>
           </Button>
           <Button disabled={controlsDisabled || showForm} onClick={() => openForm()}>
-            Add a meal
+            <Plus size={16} aria-hidden="true" />
+            <span>Add a meal</span>
           </Button>
         </div>
       </div>
-
       {message && <Alert>{message}</Alert>}
       {!showForm && saveError && <Alert error>{saveError}</Alert>}
 
@@ -218,13 +219,29 @@ export default function StaffMenu() {
         <Alert error>
           <p>{error}</p>
           <Button variant="secondary" onClick={() => setReload(reload + 1)}>
-            Try again
+            <RefreshCw size={15} aria-hidden="true" />
+            <span>Try again</span>
           </Button>
         </Alert>
       )}
 
       {!loading && !error && meals.length === 0 && (
-        <div className="student-empty">
+        <div className="student-empty staff-menu-empty">
+          <svg
+            className="staff-empty-svg"
+            viewBox="0 0 64 64"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.6"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M12 42h40" />
+            <path d="M16 42a16 16 0 0 1 32 0" />
+            <circle cx="32" cy="22" r="2.5" />
+            <path d="M9 46h46" />
+          </svg>
           <h2>No meals on the menu yet</h2>
           <p>Add your first meal so students can see what is available.</p>
         </div>
@@ -233,7 +250,8 @@ export default function StaffMenu() {
       {!loading && !error && meals.length > 0 && (
         <>
           <p className="staff-menu-note">
-            Mark a meal unavailable when it is sold out. Featured meals show first on the customer menu and home page.
+            Mark a meal unavailable when it is sold out. Featured meals show first on the customer
+            menu and home page.
           </p>
           <div className="staff-menu-table-wrap" tabIndex={0} role="region" aria-label="Meal list">
             <table className="staff-menu-table">
@@ -246,76 +264,119 @@ export default function StaffMenu() {
                   <th scope="col">Actions</th>
                 </tr>
               </thead>
-              <tbody>
-                {meals.map((meal) => (
-                  <tr key={meal.id}>
-                    <th scope="row">
-                      <div className="staff-meal-cell">
-                        <MealImage src={meal.imageUrl} alt={`Photo of ${meal.name}`} small />
-                        <div>
-                          <span>{meal.name}</span>
-                          <span className="meal-category">{getCategoryLabel(meal.category)}</span>
-                          <p>{meal.description || 'No description added.'}</p>
-                        </div>
+              {groupedMeals.map(([categoryKey, categoryMeals]) => (
+                <tbody key={categoryKey}>
+                  <tr className="staff-menu-category-row">
+                    <th colSpan={4} scope="colgroup">
+                      <div className="staff-menu-category-heading">
+                        <span>{getCategoryLabel(categoryKey)}</span>
+                        <span className="staff-menu-category-rule" aria-hidden="true" />
                       </div>
                     </th>
-                    <td className="staff-meal-price">{formatMoney(meal.price)}</td>
-                    <td>
-                      <div className="menu-card-tags">
-                        <span className={meal.available ? 'meal-availability' : 'staff-unavailable'}>
-                          {meal.available ? 'Available' : 'Unavailable'}
-                        </span>
-                        {meal.featured && (
-                          <span className="featured-badge">
-                            <span aria-hidden="true">♥</span>
-                            Featured
-                          </span>
-                        )}
-                      </div>
-                    </td>
-                    <td>
-                      <div className="staff-menu-actions">
-                        <Button
-                          variant="secondary"
-                          disabled={controlsDisabled || showForm}
-                          aria-label={`Edit ${meal.name}`}
-                          onClick={() => openForm(meal)}
-                        >
-                          Edit
-                        </Button>
-                        <Button
-                          variant="secondary"
-                          disabled={controlsDisabled || showForm}
-                          aria-label={`Mark ${meal.name} ${meal.available ? 'unavailable' : 'available'}`}
-                          onClick={() => handleSave({ ...meal, available: !meal.available }, meal, true)}
-                        >
-                          {saving && savingId === meal.id
-                            ? 'Saving...'
-                            : `Mark ${meal.available ? 'unavailable' : 'available'}`}
-                        </Button>
-                        <Button
-                          variant="secondary"
-                          disabled={controlsDisabled || showForm}
-                          aria-label={meal.featured ? `Remove ${meal.name} from featured` : `Feature ${meal.name}`}
-                          onClick={() => handleFeatured(meal)}
-                        >
-                          {featuringId === meal.id
-                            ? 'Saving...'
-                            : meal.featured ? 'Unfeature' : 'Feature'}
-                        </Button>
-                        <Button
-                          variant="secondary"
-                          disabled={controlsDisabled || showForm}
-                          aria-label={`Delete ${meal.name}`}
-                          onClick={() => handleDelete(meal)}
-                        >
-                          {deletingId === meal.id ? 'Deleting...' : 'Delete'}
-                        </Button>
-                      </div>
-                    </td>
                   </tr>
-                ))}
-              </tbody>
+                  {categoryMeals.map((meal) => (
+                    <tr
+                      key={meal.id}
+                      className={meal.available ? undefined : 'staff-menu-row--unavailable'}
+                    >
+                      <th scope="row">
+                        <div className="staff-meal-cell">
+                          <MealImage src={meal.imageUrl} alt={`Photo of ${meal.name}`} small />
+                          <div className="staff-meal-meta">
+                            <div className="staff-meal-title-row">
+                              <span className="staff-meal-name">{meal.name}</span>
+                              <span className="staff-meal-leader" aria-hidden="true" />
+                            </div>
+                            <span className="meal-category">{getCategoryLabel(meal.category)}</span>
+                            <p>{meal.description || 'No description added.'}</p>
+                          </div>
+                        </div>
+                      </th>
+                      <td className="staff-meal-price">{formatMoney(meal.price)}</td>
+                      <td>
+                        <div className="menu-card-tags">
+                          <span
+                            className={meal.available ? 'meal-availability' : 'staff-unavailable'}
+                          >
+                            {meal.available ? (
+                              <CheckCircle2 size={13} aria-hidden="true" />
+                            ) : (
+                              <Ban size={13} aria-hidden="true" />
+                            )}
+                            <span>{meal.available ? 'Available' : 'Unavailable'}</span>
+                          </span>
+                          {meal.featured && (
+                            <span className="featured-badge">
+                              <Heart size={12} aria-hidden="true" />
+                              <span>Featured</span>
+                            </span>
+                          )}
+                        </div>
+                      </td>
+                      <td>
+                        <div className="staff-menu-actions staff-menu-row-actions">
+                          <Button
+                            variant="secondary"
+                            disabled={controlsDisabled || showForm}
+                            aria-label={`Edit ${meal.name}`}
+                            onClick={() => openForm(meal)}
+                          >
+                            <Pencil size={14} aria-hidden="true" />
+                            <span>Edit</span>
+                          </Button>
+                          <Button
+                            variant="secondary"
+                            disabled={controlsDisabled || showForm}
+                            aria-label={`Mark ${meal.name} ${meal.available ? 'unavailable' : 'available'}`}
+                            onClick={() =>
+                              handleSave({ ...meal, available: !meal.available }, meal, true)
+                            }
+                          >
+                            {meal.available ? (
+                              <Ban size={14} aria-hidden="true" />
+                            ) : (
+                              <CheckCircle2 size={14} aria-hidden="true" />
+                            )}
+                            <span>
+                              {saving && savingId === meal.id
+                                ? 'Saving...'
+                                : `Mark ${meal.available ? 'unavailable' : 'available'}`}
+                            </span>
+                          </Button>
+                          <Button
+                            variant="secondary"
+                            disabled={controlsDisabled || showForm}
+                            aria-label={
+                              meal.featured
+                                ? `Remove ${meal.name} from featured`
+                                : `Feature ${meal.name}`
+                            }
+                            onClick={() => handleFeatured(meal)}
+                          >
+                            <Star size={14} aria-hidden="true" />
+                            <span>
+                              {featuringId === meal.id
+                                ? 'Saving...'
+                                : meal.featured
+                                  ? 'Unfeature'
+                                  : 'Feature'}
+                            </span>
+                          </Button>
+                          <Button
+                            variant="secondary"
+                            disabled={controlsDisabled || showForm}
+                            aria-label={`Delete ${meal.name}`}
+                            onClick={() => handleDelete(meal)}
+                          >
+                            <Trash2 size={14} aria-hidden="true" />
+                            <span>{deletingId === meal.id ? 'Deleting...' : 'Delete'}</span>
+                          </Button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              ))}
             </table>
           </div>
         </>

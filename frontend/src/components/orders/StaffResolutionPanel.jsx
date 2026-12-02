@@ -1,4 +1,12 @@
 import { useState } from 'react'
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Clock,
+  RotateCcw,
+  X,
+  Zap,
+} from 'lucide-react'
 import Button from '../ui/Button'
 import { Alert } from '../ui/Feedback'
 import { closePaymentReview, getPickupSlots, resolveStaffOrder } from '../../requestApi'
@@ -12,20 +20,14 @@ function formatMoney(amount) {
   })}`
 }
 
-// "2026-11-22T14:05:00" -> "14:05"
 function formatTime(text) {
   return text ? text.slice(11, 16) : ''
 }
 
-// Paid orders waiting for a pickup decision, and payments that arrived with
-// the wrong amount. NONE of these are in the preparation queue.
-// Staff can decide for the customer. Refunds are made BY HAND in the HitPay
-// dashboard first; the button here only records that it was done.
 export default function StaffResolutionPanel({ data, canAct, onChanged }) {
   const [busyKey, setBusyKey] = useState('')
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
-  // { key, mode: 'slot' | 'refund' } — the card with an open form.
   const [form, setForm] = useState(null)
   const [slots, setSlots] = useState([])
   const [time, setTime] = useState('')
@@ -76,11 +78,18 @@ export default function StaffResolutionPanel({ data, canAct, onChanged }) {
 
   return (
     <section className="staff-resolution" aria-label="Orders that need attention">
-      <h2>Needs attention ({orders.length + reviews.length})</h2>
-      <p>
-        These orders are <strong>not in the preparation queue</strong>. Do not prepare them until
-        they are resolved. Nothing here is changed automatically.
-      </p>
+      <div className="staff-resolution-top">
+        <span className="staff-resolution-icon" aria-hidden="true">
+          <AlertTriangle size={18} />
+        </span>
+        <div>
+          <h2>Needs attention ({orders.length + reviews.length})</h2>
+          <p>
+            These orders are <strong>not in the preparation queue</strong>. Do not prepare them until
+            they are resolved. Nothing here is changed automatically.
+          </p>
+        </div>
+      </div>
 
       {message && <Alert>{message}</Alert>}
       {error && <Alert error>{error}</Alert>}
@@ -98,11 +107,16 @@ export default function StaffResolutionPanel({ data, canAct, onChanged }) {
                 <p>{resolutionReasonLabels[order.resolution_reason] || order.resolution_reason}</p>
               </div>
               <span className={refundPending ? 'staff-resolution-tag staff-resolution-tag--refund' : 'staff-resolution-tag'}>
-                {refundPending ? 'Customer asked for a refund' : 'Waiting for the customer'}
+                {refundPending ? (
+                  <RotateCcw size={13} aria-hidden="true" />
+                ) : (
+                  <Clock size={13} aria-hidden="true" />
+                )}
+                <span>{refundPending ? 'Customer asked for a refund' : 'Waiting for the customer'}</span>
               </span>
             </div>
 
-            <p>
+            <p className="staff-resolution-summary">
               Paid {formatMoney(order.total_amount)}
               {order.requested_pickup_at && ` · asked for pickup at ${formatTime(order.requested_pickup_at)}`}
               {!order.requested_pickup_at && ' · ASAP order'}
@@ -120,7 +134,8 @@ export default function StaffResolutionPanel({ data, canAct, onChanged }) {
                 {!refundPending && (
                   <>
                     <Button variant="secondary" onClick={() => openForm(key, 'slot')} disabled={busyKey !== ''}>
-                      Choose a time
+                      <Clock size={15} aria-hidden="true" />
+                      <span>Choose a time</span>
                     </Button>
                     <Button
                       variant="secondary"
@@ -128,12 +143,14 @@ export default function StaffResolutionPanel({ data, canAct, onChanged }) {
                         `Order #${order.order_id} was sent to the queue as ASAP.`)}
                       disabled={busyKey !== ''}
                     >
-                      {busyKey === key ? 'Saving...' : 'Send to queue (ASAP)'}
+                      <Zap size={15} aria-hidden="true" />
+                      <span>{busyKey === key ? 'Saving...' : 'Send to queue (ASAP)'}</span>
                     </Button>
                   </>
                 )}
                 <Button variant="secondary" onClick={() => openForm(key, 'refund')} disabled={busyKey !== ''}>
-                  Mark as refunded
+                  <RotateCcw size={15} aria-hidden="true" />
+                  <span>Mark as refunded</span>
                 </Button>
               </div>
             )}
@@ -153,16 +170,20 @@ export default function StaffResolutionPanel({ data, canAct, onChanged }) {
                       `Order #${order.order_id} was sent to the queue.`)}
                     disabled={busyKey !== '' || !time}
                   >
-                    {busyKey === key ? 'Saving...' : 'Confirm this time'}
+                    <CheckCircle2 size={15} aria-hidden="true" />
+                    <span>{busyKey === key ? 'Saving...' : 'Confirm this time'}</span>
                   </Button>
-                  <Button variant="secondary" onClick={() => setForm(null)} disabled={busyKey !== ''}>Cancel</Button>
+                  <Button variant="secondary" onClick={() => setForm(null)} disabled={busyKey !== ''}>
+                    <X size={15} aria-hidden="true" />
+                    <span>Cancel</span>
+                  </Button>
                 </div>
               </div>
             )}
 
             {canAct && open && form.mode === 'refund' && (
               <div className="staff-resolution-form" role="alertdialog" aria-label={`Confirm refund for order ${order.order_id}`}>
-                <label>
+                <label className="staff-resolution-checkbox">
                   <input
                     type="checkbox"
                     checked={refundConfirmed}
@@ -177,9 +198,13 @@ export default function StaffResolutionPanel({ data, canAct, onChanged }) {
                       `Order #${order.order_id} was recorded as refunded and closed.`)}
                     disabled={busyKey !== '' || !refundConfirmed}
                   >
-                    {busyKey === key ? 'Saving...' : 'Record refund and close order'}
+                    <CheckCircle2 size={15} aria-hidden="true" />
+                    <span>{busyKey === key ? 'Saving...' : 'Record refund and close order'}</span>
                   </Button>
-                  <Button variant="secondary" onClick={() => setForm(null)} disabled={busyKey !== ''}>Cancel</Button>
+                  <Button variant="secondary" onClick={() => setForm(null)} disabled={busyKey !== ''}>
+                    <X size={15} aria-hidden="true" />
+                    <span>Cancel</span>
+                  </Button>
                 </div>
               </div>
             )}
@@ -198,9 +223,12 @@ export default function StaffResolutionPanel({ data, canAct, onChanged }) {
                 <h3>Payment for order #{review.order_id}</h3>
                 <p>Wrong amount received</p>
               </div>
-              <span className="staff-resolution-tag staff-resolution-tag--refund">Manual review</span>
+              <span className="staff-resolution-tag staff-resolution-tag--refund">
+                <AlertTriangle size={13} aria-hidden="true" />
+                <span>Manual review</span>
+              </span>
             </div>
-            <p>
+            <p className="staff-resolution-summary">
               Expected {formatMoney(review.expected_amount)}
               {review.received_amount !== null && review.received_amount !== undefined
                 ? `, HitPay reported ${formatMoney(review.received_amount)}`
@@ -212,14 +240,15 @@ export default function StaffResolutionPanel({ data, canAct, onChanged }) {
             {canAct && !open && (
               <div className="staff-resolution-actions">
                 <Button variant="secondary" onClick={() => openForm(key, 'refund')} disabled={busyKey !== ''}>
-                  Mark as refunded
+                  <RotateCcw size={15} aria-hidden="true" />
+                  <span>Mark as refunded</span>
                 </Button>
               </div>
             )}
 
             {canAct && open && (
               <div className="staff-resolution-form" role="alertdialog" aria-label={`Confirm refund for payment ${review.payment_id}`}>
-                <label>
+                <label className="staff-resolution-checkbox">
                   <input
                     type="checkbox"
                     checked={refundConfirmed}
@@ -233,9 +262,13 @@ export default function StaffResolutionPanel({ data, canAct, onChanged }) {
                       `The payment for order #${review.order_id} was recorded as refunded.`)}
                     disabled={busyKey !== '' || !refundConfirmed}
                   >
-                    {busyKey === key ? 'Saving...' : 'Record refund and close review'}
+                    <CheckCircle2 size={15} aria-hidden="true" />
+                    <span>{busyKey === key ? 'Saving...' : 'Record refund and close review'}</span>
                   </Button>
-                  <Button variant="secondary" onClick={() => setForm(null)} disabled={busyKey !== ''}>Cancel</Button>
+                  <Button variant="secondary" onClick={() => setForm(null)} disabled={busyKey !== ''}>
+                    <X size={15} aria-hidden="true" />
+                    <span>Cancel</span>
+                  </Button>
                 </div>
               </div>
             )}
