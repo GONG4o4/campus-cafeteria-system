@@ -2,31 +2,87 @@ import { useEffect, useRef, useState } from 'react'
 import Button from '../components/ui/Button'
 import { Alert } from '../components/ui/Feedback'
 import { formatMoney } from '../utils/orders'
-import { getSubtotal } from '../utils/cart'
+import { getSubtotal, reconcileCartWithMenu } from '../utils/cart'
 import { createCheckoutSession } from '../checkoutApi'
 import { getNoShowPolicy } from '../noShowPolicyApi'
 import { canPlaceOrder } from '../utils/noShowPolicy'
 import NoShowNotice from '../components/checkout/NoShowNotice'
 import PickupReminder from '../components/checkout/PickupReminder'
 import PickupChoice from '../components/checkout/PickupChoice'
+import PenaltyNotice from '../components/PenaltyNotice'
+
+function EmptyCheckoutIllustration() {
+  return (
+    <svg
+      className="customer-empty-svg"
+      width="64"
+      height="64"
+      viewBox="0 0 64 64"
+      fill="none"
+      aria-hidden="true"
+    >
+      <rect x="14" y="18" width="36" height="28" rx="4" stroke="currentColor" strokeWidth="1.5" />
+      <path
+        d="M14 28h36M24 38h16"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeDasharray="3 3"
+        strokeLinecap="round"
+      />
+    </svg>
+  )
+}
 
 export default function Checkout({
   cart,
   checkoutItems,
   total,
   onNavigate,
+  onSyncMenu,
+  onOrderCreated,
 }) {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  const [priceNotice, setPriceNotice] = useState('')
+  const [unavailableItems, setUnavailableItems] = useState([])
   const [orderStatusUnknown, setOrderStatusUnknown] = useState(false)
   const submitting = useRef(false)
+  const latestCart = useRef(cart)
   const [acknowledged, setAcknowledged] = useState(false)
   const [policy, setPolicy] = useState(null)
   const [policyLoading, setPolicyLoading] = useState(true)
   const [pickup, setPickup] = useState({ type: 'asap' })
 
-  // Load the real policy numbers so the warning matches the backend rules.
-  // If it fails, the notice shows general wording instead.
+  useEffect(() => {
+    latestCart.current = cart
+  })
+
+  useEffect(() => {
+    const controller = new AbortController()
+
+    fetch('http://localhost:3000/api/menu', { signal: controller.signal })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((menuItems) => {
+        if (!Array.isArray(menuItems) || controller.signal.aborted) return
+
+        const { priceChangedNames, unavailableNames } = reconcileCartWithMenu(
+          latestCart.current,
+          menuItems,
+        )
+
+        setUnavailableItems(unavailableNames)
+        if (priceChangedNames.length > 0) {
+          setPriceNotice(
+            `Menu prices were updated (${priceChangedNames.join(', ')}). Please review your updated total below.`,
+          )
+        }
+        onSyncMenu?.(menuItems)
+      })
+      .catch(() => {})
+
+    return () => controller.abort()
+  }, [onSyncMenu])
+
   useEffect(() => {
     const controller = new AbortController()
 
@@ -46,10 +102,9 @@ export default function Checkout({
     return () => controller.abort()
   }, [])
 
-  // A scheduled order needs a chosen time.
   const pickupReady = pickup.type === 'asap' || Boolean(pickup.time)
 
-  const orderAllowed = pickupReady && canPlaceOrder({
+  const orderAllowed = pickupReady && unavailableItems.length === 0 && canPlaceOrder({
     acknowledged,
     loading,
     orderStatusUnknown,
@@ -66,7 +121,8 @@ export default function Checkout({
     setError('')
 
     try {
-      const result = await createCheckoutSession(checkoutItems, acknowledged, pickup)
+      const result = await createCheckoutSession(checkoutItems, acknowledged, pickup, total)
+      onOrderCreated?.(result.order_id)
       window.location.href = result.checkout_url
     } catch (requestError) {
       setError(requestError.message || 'Unable to place your order.')
@@ -85,8 +141,11 @@ export default function Checkout({
         </div>
       </div>
 
+      <PenaltyNotice />
+
       {checkoutItems.length === 0 ? (
         <div className="student-empty">
+          <EmptyCheckoutIllustration />
           <h2>Your cart is empty</h2>
           <p>Select meals before continuing to checkout.</p>
           <Button onClick={() => onNavigate('menu')}>
@@ -95,31 +154,48 @@ export default function Checkout({
         </div>
       ) : (
         <>
-          <ul className="checkout-list" aria-label="Checkout items">
-            {checkoutItems.map((selection) => {
-              const item = cart.find((meal) => {
-                return meal.menu_item_id === selection.menu_item_id
-              })
+          <div className="checkout-ticket">
+            <ul className="checkout-list" aria-label="Checkout items">
+              {checkoutItems.map((selection) => {
+                const item = cart.find((meal) => {
+                  return meal.menu_item_id === selection.menu_item_id
+                })
 
-              return (
-                <li key={selection.menu_item_id}>
-                  <span>{selection.quantity} × {item.name}</span>
-                  <strong>{formatMoney(getSubtotal(item))}</strong>
-                </li>
-              )
-            })}
-          </ul>
-          <div className="cart-summary">
-            <div>
-              <span>Estimated total</span>
-              <strong>{formatMoney(total)}</strong>
+                if (!item) {
+                  return null
+                }
+
+                return (
+                  <li key={selection.menu_item_id}>
+                    <span className="checkout-item-name">{selection.quantity} × {item.name}</span>
+                    <span className="checkout-item-leader" aria-hidden="true" />
+                    <strong>{formatMoney(getSubtotal(item))}</strong>
+                  </li>
+                )
+              })}
+            </ul>
+            <div className="cart-summary">
+              <div>
+                <span>Estimated total</span>
+                <strong>{formatMoney(total)}</strong>
+              </div>
             </div>
           </div>
+
+          {priceNotice && <Alert>{priceNotice}</Alert>}
+
+          {unavailableItems.length > 0 && (
+            <Alert error>
+              {unavailableItems.join(', ')}{' '}
+              {unavailableItems.length === 1 ? 'is' : 'are'} no longer available. Remove{' '}
+              {unavailableItems.length === 1 ? 'it' : 'them'} in your cart to continue.
+            </Alert>
+          )}
 
           {error && <Alert error>{error}</Alert>}
 
           <p className="checkout-note">
-            You will be redirected to HitPay to complete your payment securely. 
+            You will be redirected to HitPay to complete your payment securely.
             Your final total and queue number will be confirmed after the payment is verified.
           </p>
 

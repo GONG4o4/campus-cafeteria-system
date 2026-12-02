@@ -1,7 +1,5 @@
 import { getPickupReminderLines, getPickupConfirmationLines } from '../../utils/pickup'
 
-// compact = false: full reminder on the checkout page.
-// compact = true: short reminder after the order is confirmed.
 export default function PickupReminder({ compact = false, queueNumber }) {
   if (compact) {
     return (

@@ -25,6 +25,7 @@ time. Three things can then be wrong **after the money is already taken**:
 | `slot_full` | The scheduled slot filled up while the order was unpaid (unpaid holds last 60 minutes). |
 | `time_passed` | The payment arrived after the preparation cut-off: `scheduled time - prep_lead_minutes` (the existing setting, no new value). |
 | `paid_after_cancel` | The customer cancelled the order, then the payment still arrived. |
+| `customer_cancelled` | The customer requested cancellation of an already-paid `pending` order (`resolution_status = 'refund_requested'`). |
 
 The payment is always recorded. The pickup is **never changed silently**.
 
@@ -165,9 +166,7 @@ The earlier one-checkbox `confirm_disposal` step was replaced.
 - **No email / SMS / push.** The "notification" is an in-app notice that appears
   wherever the order is shown, until it is resolved. A customer who never opens the
   app will not see it, and nothing expires it.
-- **A customer can still cancel a paid, pending order** (existing rule, unchanged):
-  the cancel route only checks `status = 'pending'`. That leaves the payment `paid` with
-  no refund record. Not part of this change; the owner may want a refund step there.
+- **Paid `pending` cancellation requests (`customer_cancelled`, migration 014):** When a customer clicks **Request cancellation** on a paid `pending` order (before preparation starts), `PATCH /api/orders/:id/cancel` sets `resolution_reason = 'customer_cancelled'` and `resolution_status = 'refund_requested'` instead of cancelling directly. The order leaves the kitchen queue and appears in Staff "Needs attention" so staff can refund it manually in HitPay and close it.
 - `verify-payment` only asks HitPay while the payment is `pending`. A payment for
   an order that was cancelled first is picked up by the **webhook** (the normal path
   in production). On a machine HitPay cannot reach (localhost) it is not picked up.

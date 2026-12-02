@@ -1,4 +1,13 @@
 import { useEffect, useState } from 'react'
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Clock,
+  MessageSquare,
+  RefreshCw,
+  RotateCcw,
+  Star,
+} from 'lucide-react'
 import Button from '../components/ui/Button'
 import { Alert, Loading } from '../components/ui/Feedback'
 import { getAllFeedback, setFeedbackStatus } from '../requestApi'
@@ -29,7 +38,6 @@ function formatDate(value) {
   })
 }
 
-// Used by both cafeteria staff and the super admin.
 export default function FeedbackInbox() {
   const [type, setType] = useState('')
   const [status, setStatus] = useState('new')
@@ -78,29 +86,47 @@ export default function FeedbackInbox() {
   }
 
   return (
-    <main className="student-page staff-page">
-      <div className="page-intro">
+    <main className="student-page staff-page staff-inbox-page">
+      <div className="page-intro staff-page-intro">
         <div>
-          <h1>Feedback and reports</h1>
+          <h1>
+            Feedback and <span className="staff-heading-accent">reports</span>
+          </h1>
           <p>Read what customers say and follow up on reported problems.</p>
         </div>
         <Button variant="secondary" disabled={loading} onClick={() => setReload(reload + 1)}>
-          Refresh
+          <RefreshCw size={15} aria-hidden="true" />
+          <span>Refresh</span>
         </Button>
       </div>
 
       {data && (
         <div className="admin-cards feedback-summary">
           <article className="staff-count">
-            <h3>New messages</h3>
+            <div className="staff-count-top">
+              <h3>New messages</h3>
+              <span className="staff-count-icon" aria-hidden="true">
+                <MessageSquare size={16} />
+              </span>
+            </div>
             <p className="staff-count-value">{data.summary.new_count}</p>
           </article>
-          <article className="staff-count">
-            <h3>Open problem reports</h3>
+          <article className="staff-count staff-count--preparing">
+            <div className="staff-count-top">
+              <h3>Open problem reports</h3>
+              <span className="staff-count-icon" aria-hidden="true">
+                <AlertTriangle size={16} />
+              </span>
+            </div>
             <p className="staff-count-value">{data.summary.open_reports}</p>
           </article>
           <article className="staff-count">
-            <h3>Average rating</h3>
+            <div className="staff-count-top">
+              <h3>Average rating</h3>
+              <span className="staff-count-icon" aria-hidden="true">
+                <Star size={16} />
+              </span>
+            </div>
             <p className="staff-count-value">
               {data.summary.average_rating === null ? '-' : `${data.summary.average_rating} ★`}
             </p>
@@ -109,7 +135,7 @@ export default function FeedbackInbox() {
       )}
 
       <div className="feedback-filters">
-        <div className="stats-tabs" role="group" aria-label="Filter by type">
+        <div className="stats-tabs staff-inbox-tabs" role="group" aria-label="Filter by type">
           {typeFilters.map((item) => (
             <button
               key={item.key || 'all'}
@@ -136,7 +162,20 @@ export default function FeedbackInbox() {
       {loading && !data && <Loading>Loading feedback...</Loading>}
 
       {data && data.items.length === 0 && (
-        <div className="student-empty">
+        <div className="student-empty staff-inbox-empty">
+          <svg
+            className="staff-empty-svg"
+            viewBox="0 0 64 64"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.6"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <rect x="12" y="14" width="40" height="36" rx="4" />
+            <path d="M22 26h20M22 34h14M22 42h18" />
+          </svg>
           <h2>Nothing here</h2>
           <p>No feedback matches these filters.</p>
         </div>
@@ -145,13 +184,26 @@ export default function FeedbackInbox() {
       {data && data.items.length > 0 && (
         <ul className="feedback-list feedback-list--inbox">
           {data.items.map((item) => (
-            <li key={item.feedback_id} className="feedback-item">
+            <li
+              key={item.feedback_id}
+              className={`feedback-item feedback-item--${item.type}${item.status === 'resolved' ? ' feedback-item--resolved' : ''}`}
+            >
               <div className="feedback-item-top">
                 <span className={item.type === 'report' ? 'feedback-tag feedback-tag--report' : 'feedback-tag'}>
-                  {item.type === 'report' ? 'Report' : 'Feedback'}
+                  {item.type === 'report' ? (
+                    <AlertTriangle size={12} aria-hidden="true" />
+                  ) : (
+                    <MessageSquare size={12} aria-hidden="true" />
+                  )}
+                  <span>{item.type === 'report' ? 'Report' : 'Feedback'}</span>
                 </span>
                 <span className={item.status === 'resolved' ? 'feedback-status feedback-status--done' : 'feedback-status'}>
-                  {item.status === 'resolved' ? 'Resolved' : 'New'}
+                  {item.status === 'resolved' ? (
+                    <CheckCircle2 size={12} aria-hidden="true" />
+                  ) : (
+                    <Clock size={12} aria-hidden="true" />
+                  )}
+                  <span>{item.status === 'resolved' ? 'Resolved' : 'New'}</span>
                 </span>
               </div>
               <h3>{item.subject}</h3>
@@ -160,7 +212,7 @@ export default function FeedbackInbox() {
                   {'★'.repeat(item.rating)}{'☆'.repeat(5 - item.rating)}
                 </p>
               )}
-              <p>{item.message}</p>
+              <p className="staff-inbox-message">{item.message}</p>
               <small>
                 {item.fname} {item.lname} ({item.email}) · {formatDate(item.created_at)}
                 {item.order_id ? ` · Order #${item.order_id}` : ''}
@@ -171,7 +223,8 @@ export default function FeedbackInbox() {
                     disabled={updatingId === item.feedback_id}
                     onClick={() => handleStatus(item, 'resolved')}
                   >
-                    {updatingId === item.feedback_id ? 'Saving...' : 'Mark resolved'}
+                    <CheckCircle2 size={15} aria-hidden="true" />
+                    <span>{updatingId === item.feedback_id ? 'Saving...' : 'Mark resolved'}</span>
                   </Button>
                 ) : (
                   <Button
@@ -179,7 +232,8 @@ export default function FeedbackInbox() {
                     disabled={updatingId === item.feedback_id}
                     onClick={() => handleStatus(item, 'new')}
                   >
-                    {updatingId === item.feedback_id ? 'Saving...' : 'Reopen'}
+                    <RotateCcw size={15} aria-hidden="true" />
+                    <span>{updatingId === item.feedback_id ? 'Saving...' : 'Reopen'}</span>
                   </Button>
                 )}
               </div>

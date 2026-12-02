@@ -1,6 +1,3 @@
-// Helpers for missing / incorrect item reports (issue #101).
-// The backend checks every rule; these only describe things for the pages.
-
 export const MAX_PHOTO_BYTES = 3 * 1024 * 1024
 export const MAX_PHOTOS = 3
 export const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp']
@@ -19,7 +16,6 @@ export const issueStatusLabels = {
   rejected: 'Rejected',
 }
 
-// Staff see the same statuses, worded for them.
 export const staffStatusLabels = {
   open: 'New',
   under_review: 'Under review',
@@ -32,7 +28,6 @@ export function isActive(issue) {
   return ['open', 'under_review', 'awaiting_customer'].includes(issue.status)
 }
 
-// What the customer is being offered, in plain words.
 export function describeOffer(issue) {
   if (issue.resolution_type === 'replacement') {
     return `The cafeteria will give you ${issue.item_name} again.`
@@ -43,7 +38,6 @@ export function describeOffer(issue) {
   return ''
 }
 
-// The final result, in plain words.
 export function describeOutcome(issue) {
   if (issue.status === 'rejected') {
     return `Rejected: ${issue.rejection_reason}`
@@ -58,7 +52,6 @@ export function describeOutcome(issue) {
   return `You accepted ${issue.item_name} again.`
 }
 
-// Which staff buttons to show. The backend checks the same rules again.
 export function getStaffActions(issue) {
   const refundPending = issue.refund_status === 'pending'
 
@@ -76,7 +69,6 @@ export function getStaffActions(issue) {
   }
 }
 
-// Client-side checks before sending a report. Returns an error message or ''.
 export function validateReport({ orderItemId, issueType, quantity, maxQuantity, description }) {
   if (!Number.isInteger(orderItemId) || orderItemId < 1) return 'Choose the item with the problem.'
   if (issueType !== 'missing' && issueType !== 'incorrect') return 'Choose whether the item was missing or incorrect.'
@@ -86,7 +78,6 @@ export function validateReport({ orderItemId, issueType, quantity, maxQuantity, 
   return ''
 }
 
-// Checks a chosen photo file. Returns an error message or ''.
 export function validatePhoto(file) {
   if (!file) return ''
   if (!PHOTO_TYPES.includes(file.type)) return 'The photo must be a JPG, PNG or WebP image.'
@@ -94,7 +85,6 @@ export function validatePhoto(file) {
   return ''
 }
 
-// Groups the customer's reports by order ID.
 export function groupIssuesByOrder(issues) {
   const byOrder = {}
   for (const issue of issues) {
@@ -104,7 +94,6 @@ export function groupIssuesByOrder(issues) {
   return byOrder
 }
 
-// "2026-11-29T14:05:00" -> "Nov 29, 2:05 PM" (the server sends Manila time).
 export function formatIssueTime(text) {
   if (!text) return ''
   const [date, time] = text.split('T')

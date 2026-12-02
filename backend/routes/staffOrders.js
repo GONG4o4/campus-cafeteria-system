@@ -11,7 +11,6 @@ const { runInTransaction } = require('../utils/transaction')
 
 const router = express.Router()
 
-// When the pickup timer starts for the orders alias `o` (see services/noShow.js).
 const timerStart = timerStartSql('o')
 
 const transitions = {
@@ -22,7 +21,6 @@ const transitions = {
 
 router.use(authenticateToken)
 
-// Super admins can view the staff dashboard, but only staff update orders.
 router.get('/orders', requireRole('cafeteria_staff', 'super_admin'), async (req, res) => {
   try {
     const result = await pool.query(`
@@ -30,19 +28,14 @@ router.get('/orders', requireRole('cafeteria_staff', 'super_admin'), async (req,
         o.order_id,
         o.queue_number,
         TO_CHAR(o.order_date, 'YYYY-MM-DD') AS order_date,
-        TO_CHAR(o.ordered_at, 'YYYY-MM-DD"T"HH24:MI:SS.MS') AS ordered_at,
+        TO_CHAR((o.ordered_at AT TIME ZONE current_setting('TimeZone')) AT TIME ZONE 'Asia/Manila', 'YYYY-MM-DD"T"HH24:MI:SS.MS') AS ordered_at,
         o.status,
         o.total_amount,
         'paid' AS payment_status,
-        TO_CHAR(o.ready_at, 'YYYY-MM-DD"T"HH24:MI:SS') AS ready_at,
-        -- Scheduled pickup (issue #96). Times are sent as Asia/Manila time.
+        TO_CHAR((o.ready_at AT TIME ZONE current_setting('TimeZone')) AT TIME ZONE 'Asia/Manila', 'YYYY-MM-DD"T"HH24:MI:SS') AS ready_at,
         o.pickup_type,
         TO_CHAR(o.scheduled_pickup_at AT TIME ZONE 'Asia/Manila', 'YYYY-MM-DD"T"HH24:MI:SS') AS scheduled_pickup_at,
         TO_CHAR((o.scheduled_pickup_at - make_interval(mins => ps.prep_lead_minutes)) AT TIME ZONE 'Asia/Manila', 'YYYY-MM-DD"T"HH24:MI:SS') AS prepare_from,
-        -- Decided by the server clock, not the tablet's clock:
-        --   upcoming    = not time to prepare yet
-        --   prepare_now = within the preparation lead time
-        --   late        = pickup time has passed and the order is not ready yet
         CASE
           WHEN o.pickup_type <> 'scheduled' OR o.status NOT IN ('pending', 'preparing') THEN NULL
           WHEN CURRENT_TIMESTAMP >= o.scheduled_pickup_at THEN 'late'
@@ -59,8 +52,6 @@ router.get('/orders', requireRole('cafeteria_staff', 'super_admin'), async (req,
           o.status = 'ready' AND CURRENT_TIMESTAMP >= ${timerStart} + make_interval(mins => policy.pickup_window_minutes + policy.grace_period_minutes),
           false
         ) AS can_mark_no_show,
-        -- No-show outcome, only for orders marked no-show. No customer
-        -- names or contact details are sent, only the penalty result.
         TO_CHAR(ns.recorded_at, 'YYYY-MM-DD"T"HH24:MI:SS') AS no_show_recorded_at,
         ns.offense_count AS no_show_offense_count,
         policy.offense_threshold AS no_show_offense_threshold,
@@ -88,11 +79,9 @@ router.get('/orders', requireRole('cafeteria_staff', 'super_admin'), async (req,
       LEFT JOIN no_show_records ns ON ns.order_id = o.order_id
       LEFT JOIN customer_restrictions cr ON cr.no_show_id = ns.no_show_id
       WHERE EXISTS (
-        SELECT 1 FROM payments p 
+        SELECT 1 FROM payments p
         WHERE p.order_id = o.order_id AND p.status = 'paid'
       )
-      -- A paid order that is waiting for a pickup decision is NOT in the
-      -- preparation queue. It is listed by GET /api/staff/resolutions instead.
       AND (o.resolution_status IS NULL OR o.resolution_status = 'resolved')
       ORDER BY o.order_date DESC, o.queue_number ASC
     `)
@@ -136,71 +125,87 @@ router.patch('/orders/:id/status', requireRole('cafeteria_staff'), async (req, r
   }
 
   try {
-    const existing = await pool.query(
-      `SELECT o.status, o.resolution_status, p.status AS payment_status
-       FROM orders o
-       LEFT JOIN payments p ON p.order_id = o.order_id AND p.status = 'paid'
-       WHERE o.order_id = $1
-       LIMIT 1`,
-      [orderId]
-    )
+    const outcome = await runInTransaction(pool, async (client) => {
+      const existing = await client.query(
+        `SELECT o.status,
+                o.resolution_status,
+                EXISTS (
+                  SELECT 1 FROM payments p
+                  WHERE p.order_id = o.order_id AND p.status = 'paid'
+                ) AS is_paid
+         FROM orders o
+         WHERE o.order_id = $1
+         FOR UPDATE`,
+        [orderId]
+      )
 
-    if (existing.rows.length === 0) {
-      return res.status(404).json({
-        message: 'Order not found.',
-      })
-    }
+      if (existing.rows.length === 0) {
+        return { commit: false, value: { error: { status: 404, message: 'Order not found.' } } }
+      }
 
-    const currentStatus = existing.rows[0].status
-    const paymentStatus = existing.rows[0].payment_status
+      const currentStatus = existing.rows[0].status
 
-    if (paymentStatus !== 'paid') {
-      return res.status(409).json({
-        message: 'Cannot update status. Payment has not been confirmed.',
-      })
-    }
+      if (!existing.rows[0].is_paid) {
+        return {
+          commit: false,
+          value: { error: { status: 409, message: 'Cannot update status. Payment has not been confirmed.' } },
+        }
+      }
 
-    // Not in the preparation queue until the customer or staff has decided.
-    if (['open', 'refund_requested'].includes(existing.rows[0].resolution_status)) {
-      return res.status(409).json({
-        message: 'This order is waiting for a pickup decision and is not in the preparation queue.',
-      })
-    }
+      if (['open', 'refund_requested'].includes(existing.rows[0].resolution_status)) {
+        return {
+          commit: false,
+          value: {
+            error: {
+              status: 409,
+              message: 'This order is waiting for a pickup decision and is not in the preparation queue.',
+            },
+          },
+        }
+      }
 
-    if (transitions[currentStatus] !== body.status) {
-      return res.status(409).json({
-        message: 'Invalid order status transition.',
-      })
-    }
+      if (transitions[currentStatus] !== body.status) {
+        return {
+          commit: false,
+          value: { error: { status: 409, message: 'Invalid order status transition.' } },
+        }
+      }
 
-    const updated = await pool.query(
-      `UPDATE orders
-       SET status = $1,
-           updated_at = CURRENT_TIMESTAMP,
-           ready_at = CASE WHEN $1::varchar = 'ready' THEN CURRENT_TIMESTAMP ELSE ready_at END,
-           -- Start of the missing/incorrect item report window (issue #101, migration 013).
-           picked_up_at = CASE WHEN $1::varchar = 'picked_up' THEN CURRENT_TIMESTAMP ELSE picked_up_at END
-       WHERE order_id = $2
-         AND status = $3
-         AND (resolution_status IS NULL OR resolution_status = 'resolved')
-       RETURNING
-         order_id,
-         queue_number,
-         status,
-         total_amount,
-         TO_CHAR(order_date, 'YYYY-MM-DD') AS order_date`,
-      [body.status, orderId, currentStatus]
-    )
+      const updated = await client.query(
+        `UPDATE orders
+         SET status = $1,
+             updated_at = CURRENT_TIMESTAMP,
+             ready_at = CASE WHEN $1::varchar = 'ready' THEN CURRENT_TIMESTAMP ELSE ready_at END,
+             picked_up_at = CASE WHEN $1::varchar = 'picked_up' THEN CURRENT_TIMESTAMP ELSE picked_up_at END
+         WHERE order_id = $2
+           AND status = $3
+           AND (resolution_status IS NULL OR resolution_status = 'resolved')
+         RETURNING
+           order_id,
+           queue_number,
+           status,
+           total_amount,
+           TO_CHAR(order_date, 'YYYY-MM-DD') AS order_date`,
+        [body.status, orderId, currentStatus]
+      )
 
-    if (updated.rows.length === 0) {
-      return res.status(409).json({
-        message: 'Order status changed. Refresh and try again.',
-      })
+      if (updated.rows.length === 0) {
+        return {
+          commit: false,
+          value: { error: { status: 409, message: 'Order status changed. Refresh and try again.' } },
+        }
+      }
+
+      return { commit: true, value: { order: updated.rows[0] } }
+    })
+
+    if (outcome.error) {
+      return res.status(outcome.error.status).json({ message: outcome.error.message })
     }
 
     return res.json({
       message: 'Order status updated successfully.',
-      order: updated.rows[0],
+      order: outcome.order,
     })
   } catch (error) {
     console.error('Staff status update failed:', error.message)
@@ -217,8 +222,6 @@ function isValidId(text) {
   return /^[1-9]\d*$/.test(text) && Number.isSafeInteger(id) && id <= 2147483647
 }
 
-// Staff marks a ready order as not collected. Only cafeteria staff can do this.
-// The backend checks the deadline and grace period itself.
 router.post('/orders/:id/no-show', requireRole('cafeteria_staff'), async (req, res) => {
   if (!isValidId(req.params.id)) {
     return res.status(400).json({
@@ -226,10 +229,6 @@ router.post('/orders/:id/no-show', requireRole('cafeteria_staff'), async (req, r
     })
   }
 
-  // Staff must confirm that the customer did not collect the order. The
-  // confirmation is checked here, not only in the browser. Anything else in
-  // the body is rejected. The food is NOT marked as discarded here: it is
-  // recorded as 'pending' and staff confirm the disposal later (issue #98).
   const body = req.body
 
   if (
@@ -305,9 +304,6 @@ router.post('/orders/:id/no-show', requireRole('cafeteria_staff'), async (req, r
   }
 })
 
-// Paid orders that are waiting for a pickup decision, and payments that arrived
-// with the wrong amount and wait for a manual review. These are NOT in the
-// preparation queue. Staff and super admins can view them.
 router.get('/resolutions', requireRole('cafeteria_staff', 'super_admin'), async (req, res) => {
   try {
     return res.json(await listPendingResolutions(pool))
@@ -320,11 +316,6 @@ router.get('/resolutions', requireRole('cafeteria_staff', 'super_admin'), async 
   }
 })
 
-// Staff resolve a flagged order for the customer.
-//   { "choice": "slot", "time": "10:30" }  another pickup time today
-//   { "choice": "asap" }                   normal queue
-//   { "choice": "refunded", "confirm_refund_done": true }
-//       the refund was already made by hand in the HitPay dashboard
 router.post('/orders/:id/resolution', requireRole('cafeteria_staff'), async (req, res) => {
   if (!isValidId(req.params.id)) {
     return res.status(400).json({ message: 'Invalid order ID.' })
@@ -372,8 +363,6 @@ router.post('/orders/:id/resolution', requireRole('cafeteria_staff'), async (req
   }
 })
 
-// Staff close a payment manual review after refunding the payment by hand in
-// HitPay: { "confirm_refund_done": true }
 router.post('/payments/:id/review-resolution', requireRole('cafeteria_staff'), async (req, res) => {
   if (!isValidId(req.params.id)) {
     return res.status(400).json({ message: 'Invalid payment ID.' })
@@ -412,7 +401,6 @@ router.post('/payments/:id/review-resolution', requireRole('cafeteria_staff'), a
   }
 })
 
-// Staff and super admins can look up one customer's no-show history.
 router.get('/customers/:id/no-shows', requireRole('cafeteria_staff', 'super_admin'), async (req, res) => {
   if (!isValidId(req.params.id)) {
     return res.status(400).json({
@@ -449,8 +437,6 @@ router.get('/customers/:id/no-shows', requireRole('cafeteria_staff', 'super_admi
   }
 })
 
-// GET /api/staff/stats?period=day|week|month|year
-// Sales numbers, trend and top meals. Staff and super admins can view it.
 router.get('/stats', requireRole('cafeteria_staff', 'super_admin'), async (req, res) => {
   const period = req.query.period || 'day'
 

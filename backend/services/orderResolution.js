@@ -1,30 +1,3 @@
-// Payment resolution workflow.
-//
-// A PAID order whose pickup cannot be honoured is flagged by
-// services/paymentConfirm.js instead of being changed silently:
-//
-//   slot_full          the scheduled slot filled up while the order was unpaid
-//   time_passed        payment arrived after (scheduled time - prep lead time)
-//   paid_after_cancel  the customer cancelled, then the payment still arrived
-//
-// While the flag is open (resolution_status 'open' or 'refund_requested'):
-//   * the order has NO queue number and is NOT in the kitchen queue
-//     (the staff order list leaves it out and the status update refuses it)
-//   * the original scheduled time is kept (scheduled_pickup_at and
-//     requested_pickup_at)
-//   * it does not count against any pickup slot
-//   * NOTHING moves it automatically. There is no timeout and it is never
-//     turned into an ASAP order on its own.
-//
-// The customer (or a staff member for them) then chooses:
-//   slot    another available pickup time today
-//   asap    normal queue
-//   refund  a refund request. Refunds are done BY HAND in the HitPay
-//           dashboard; staff then mark the order as refunded here.
-//
-// Locks are taken in the same order everywhere (see paymentConfirm.js):
-// orders row, payments row, slot lock, queue lock.
-
 const { checkScheduledPickup } = require('./pickupSchedule');
 const { placeOrderInTodaysQueue } = require('../utils/queue');
 
@@ -42,15 +15,6 @@ async function writeAudit(client, actorUserId, action, targetType, targetId, det
     );
 }
 
-// Resolves a flagged order. Must be called inside a transaction.
-//
-//   actor.role 'student'          the order's own customer. Choices: slot, asap,
-//                                 refund. Only while the status is 'open'.
-//   actor.role 'cafeteria_staff'  any flagged order, for the customer. Choices:
-//                                 slot, asap, refunded (after refunding in HitPay).
-//
-// input: { choice, time }   time ("HH:MM") is only used for choice 'slot'.
-// Returns { error: { status, message } } or { order_id, resolution_status, outcome }.
 async function resolveOrder(client, orderId, actor, input) {
     const isStaff = actor.role === 'cafeteria_staff';
     const allowed = isStaff ? ['slot', 'asap', 'refunded'] : ['slot', 'asap', 'refund'];
@@ -59,7 +23,6 @@ async function resolveOrder(client, orderId, actor, input) {
         return fail(400, `Choose one of: ${allowed.join(', ')}.`);
     }
 
-    // 1. The orders row first.
     const orderResult = await client.query(
         `SELECT order_id, user_id, status, pickup_type, resolution_reason, resolution_status
          FROM orders
@@ -70,7 +33,6 @@ async function resolveOrder(client, orderId, actor, input) {
 
     const order = orderResult.rows[0];
 
-    // A customer only ever sees their own orders.
     if (!order || (!isStaff && order.user_id !== actor.userId)) {
         return fail(404, 'Order not found.');
     }
@@ -83,9 +45,12 @@ async function resolveOrder(client, orderId, actor, input) {
         return fail(409, 'Your refund request has been sent. Please wait for the cafeteria staff.');
     }
 
+    if (isStaff && order.resolution_status === 'refund_requested' && input.choice !== 'refunded') {
+        return fail(409, 'The customer asked for a refund, so this order cannot be sent to the queue.');
+    }
+
     const audit = { reason: order.resolution_reason, by_role: actor.role };
 
-    // Customer asks for a refund. Nothing else changes.
     if (input.choice === 'refund') {
         await client.query(
             `UPDATE orders
@@ -99,9 +64,7 @@ async function resolveOrder(client, orderId, actor, input) {
         return { order_id: orderId, resolution_status: 'refund_requested', outcome: null };
     }
 
-    // Staff recorded that the refund was done by hand in HitPay.
     if (input.choice === 'refunded') {
-        // 2. The payments row.
         const payment = await client.query(
             `UPDATE payments
              SET status = 'refunded', updated_at = CURRENT_TIMESTAMP
@@ -135,10 +98,7 @@ async function resolveOrder(client, orderId, actor, input) {
         return { order_id: orderId, resolution_status: 'resolved', outcome: 'refunded' };
     }
 
-    // Another slot or ASAP: the order enters today's kitchen queue.
     if (input.choice === 'slot') {
-        // Validates the time, takes the slot lock and checks the capacity.
-        // This order does not count against the slot while it is flagged.
         const slot = await checkScheduledPickup(client, input.time);
 
         if (slot.error) {
@@ -181,8 +141,6 @@ async function resolveOrder(client, orderId, actor, input) {
     return { order_id: orderId, resolution_status: 'resolved', outcome: input.choice };
 }
 
-// Staff: a payment that arrived with the wrong amount was refunded by hand in
-// HitPay. Closes the manual review. Must be called inside a transaction.
 async function resolvePaymentReview(client, paymentId, staffUserId) {
     const link = await client.query(
         'SELECT order_id FROM payments WHERE payment_id = $1',
@@ -193,7 +151,6 @@ async function resolvePaymentReview(client, paymentId, staffUserId) {
         return fail(404, 'Payment not found.');
     }
 
-    // Same lock order as everywhere else: the orders row, then the payments row.
     await client.query(
         'SELECT order_id FROM orders WHERE order_id = $1 FOR UPDATE',
         [link.rows[0].order_id]
@@ -215,8 +172,6 @@ async function resolvePaymentReview(client, paymentId, staffUserId) {
         return fail(409, 'This payment is not waiting for a review.');
     }
 
-    // The order was never confirmed (no queue number). It is closed so it does
-    // not keep holding a pickup slot. A refunded order is a cancelled order.
     await client.query(
         `UPDATE orders
          SET status = 'cancelled', updated_at = CURRENT_TIMESTAMP
@@ -233,10 +188,6 @@ async function resolvePaymentReview(client, paymentId, staffUserId) {
     return { payment_id: paymentId, order_id: updated.rows[0].order_id, status: 'refunded' };
 }
 
-// Staff list: every order that still needs a decision and every payment that
-// is waiting for a manual review. No customer names or contact details.
-// checkout_session_id is the HitPay payment request ID, needed to find the
-// payment in the HitPay dashboard when refunding.
 async function listPendingResolutions(db) {
     const orders = await db.query(
         `SELECT o.order_id,

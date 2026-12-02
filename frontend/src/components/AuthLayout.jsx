@@ -1,8 +1,6 @@
 import { useState } from 'react'
 
-// Shared layout for the login and sign up pages.
-// Left side: brand panel with a food photo (hidden on phones).
-// Right side: the form card.
+import { Check, Eye, EyeOff } from 'lucide-react'
 const points = [
   'Browse the menu anytime',
   'Order ahead between classes',
@@ -31,7 +29,9 @@ export default function AuthLayout({ onNavigate, title, subtitle, children }) {
           <ul>
             {points.map((point) => (
               <li key={point}>
-                <span>✓</span>
+                <span>
+                  <Check size={13} strokeWidth={2.6} />
+                </span>
                 {point}
               </li>
             ))}
@@ -54,7 +54,6 @@ export default function AuthLayout({ onNavigate, title, subtitle, children }) {
   )
 }
 
-// Password input with a Show / Hide button.
 export function PasswordField({ id, label, value, onChange, autoComplete, placeholder }) {
   const [visible, setVisible] = useState(false)
 
@@ -77,6 +76,11 @@ export function PasswordField({ id, label, value, onChange, autoComplete, placeh
           onClick={() => setVisible(!visible)}
           aria-label={visible ? `Hide ${label.toLowerCase()}` : `Show ${label.toLowerCase()}`}
         >
+          {visible ? (
+            <EyeOff size={14} strokeWidth={2} aria-hidden="true" />
+          ) : (
+            <Eye size={14} strokeWidth={2} aria-hidden="true" />
+          )}
           {visible ? 'Hide' : 'Show'}
         </button>
       </div>

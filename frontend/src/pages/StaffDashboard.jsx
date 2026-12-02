@@ -1,15 +1,23 @@
 import { useCallback, useEffect, useState } from 'react'
+import {
+  BarChart3,
+  CheckCircle2,
+  ChefHat,
+  ClipboardList,
+  Clock,
+  RefreshCw,
+  UtensilsCrossed,
+} from 'lucide-react'
 import Button from '../components/ui/Button'
 import { Alert } from '../components/ui/Feedback'
 import StaffAnalytics from '../components/StaffAnalytics'
 import StaffTopPicks from '../components/StaffTopPicks'
-
+import './StaffDashboard.css'
 const statuses = [
-  { key: 'pending', label: 'Pending' },
-  { key: 'preparing', label: 'Preparing' },
-  { key: 'ready', label: 'Ready for pickup' },
+  { key: 'pending', label: 'Pending', Icon: Clock },
+  { key: 'preparing', label: 'Preparing', Icon: ChefHat },
+  { key: 'ready', label: 'Ready for pickup', Icon: CheckCircle2 },
 ]
-
 function getTodayInManila() {
   const parts = new Intl.DateTimeFormat('en-US', {
     timeZone: 'Asia/Manila',
@@ -17,37 +25,27 @@ function getTodayInManila() {
     month: '2-digit',
     day: '2-digit',
   }).formatToParts(new Date())
-
-  const date = Object.fromEntries(
-    parts.map(({ type, value }) => [type, value])
-  )
-
+  const date = Object.fromEntries(parts.map(({ type, value }) => [type, value]))
   return `${date.year}-${date.month}-${date.day}`
 }
-
 export default function StaffDashboard({ onNavigate, showTasks = true }) {
   const [orders, setOrders] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [refreshKey, setRefreshKey] = useState(0)
-
   const loadOrders = useCallback(async (signal) => {
     try {
       const token = localStorage.getItem('token')
-
       if (!token) {
         throw new Error('Please log in as cafeteria staff.')
       }
 
-      const response = await fetch(
-        'http://localhost:3000/api/staff/orders',
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-          signal,
-        }
-      )
+      const response = await fetch('http://localhost:3000/api/staff/orders', {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+        signal,
+      })
 
       const data = await response.json()
 
@@ -73,10 +71,8 @@ export default function StaffDashboard({ onNavigate, showTasks = true }) {
       }
     }
   }, [])
-
   useEffect(() => {
     const controller = new AbortController()
-    
     const timeoutId = setTimeout(() => {
       loadOrders(controller.signal)
     }, 0)
@@ -91,13 +87,8 @@ export default function StaffDashboard({ onNavigate, showTasks = true }) {
       controller.abort()
     }
   }, [loadOrders])
-
   const today = getTodayInManila()
-
-  const todaysOrders = orders.filter(
-    (order) => order.order_date === today
-  )
-
+  const todaysOrders = orders.filter((order) => order.order_date === today)
   const tasks = [
     {
       title: 'Order queue',
@@ -105,6 +96,7 @@ export default function StaffDashboard({ onNavigate, showTasks = true }) {
       page: 'staff-orders',
       path: '/staff/orders',
       label: 'Open order queue',
+      Icon: ClipboardList,
     },
     {
       title: 'Menu management',
@@ -112,6 +104,7 @@ export default function StaffDashboard({ onNavigate, showTasks = true }) {
       page: 'staff-menu',
       path: '/staff/menu',
       label: 'View menu',
+      Icon: UtensilsCrossed,
     },
     {
       title: 'Sales statistics',
@@ -119,20 +112,18 @@ export default function StaffDashboard({ onNavigate, showTasks = true }) {
       page: 'staff-summary',
       path: '/staff/summary',
       label: 'View sales statistics',
+      Icon: BarChart3,
     },
   ]
-
   return (
     <main className="student-page staff-page">
-      <div className="page-intro">
+      <div className="page-intro staff-page-intro">
         <div>
-          <h1>Staff dashboard</h1>
-          <p>
-            Welcome back. Here is where you can check
-            the cafeteria for the day.
-          </p>
+          <h1>
+            Staff <span className="staff-heading-accent">dashboard</span>
+          </h1>
+          <p>Welcome back. Here is where you can check the cafeteria for the day.</p>
         </div>
-
         <Button
           variant="secondary"
           onClick={() => {
@@ -140,26 +131,34 @@ export default function StaffDashboard({ onNavigate, showTasks = true }) {
             setRefreshKey((key) => key + 1)
           }}
         >
-          Refresh dashboard
+          <RefreshCw size={15} aria-hidden="true" />
+          <span>Refresh dashboard</span>
         </Button>
       </div>
 
       <section aria-labelledby="staff-orders-heading">
-        <h2 id="staff-orders-heading">Orders at a glance</h2>
+        <h2 id="staff-orders-heading">
+          Orders at a <span className="staff-heading-accent">glance</span>
+        </h2>
 
         <div className="staff-counts">
           {statuses.map((status) => {
-            const count = todaysOrders.filter(
-              (order) => order.status === status.key
-            ).length
+            const count = todaysOrders.filter((order) => order.status === status.key).length
+            const StatusIcon = status.Icon
 
             return (
-              <article className="staff-count" key={status.key}>
-                <h3>{status.label}</h3>
+              <article
+                className={`staff-count staff-stat-card staff-count--${status.key}`}
+                key={status.key}
+              >
+                <div className="staff-count-top">
+                  <h3>{status.label}</h3>
+                  <span className="staff-count-icon" aria-hidden="true">
+                    <StatusIcon size={16} />
+                  </span>
+                </div>
 
-                <p className="staff-count-value">
-                  {loading ? '...' : count}
-                </p>
+                <p className="staff-count-value">{loading ? '...' : count}</p>
 
                 <p>Orders today</p>
               </article>
@@ -171,40 +170,56 @@ export default function StaffDashboard({ onNavigate, showTasks = true }) {
           <Alert error>{error}</Alert>
         ) : (
           <Alert>
-            Showing cafeteria orders for {today}.
-            Counts refresh automatically every 10 seconds.
+            Showing cafeteria orders for {today}. Counts refresh automatically every 10 seconds.
           </Alert>
         )}
       </section>
 
+      <div className="staff-pass-divider" aria-hidden="true" />
+
       <StaffAnalytics today={today} refreshKey={refreshKey} />
+
+      <div className="staff-pass-divider" aria-hidden="true" />
 
       <StaffTopPicks refreshKey={refreshKey} onNavigate={onNavigate} />
 
       {showTasks && (
-      <section aria-labelledby="staff-tasks-heading">
-        <h2 id="staff-tasks-heading">What do you need to do?</h2>
+        <>
+          <div className="staff-pass-divider" aria-hidden="true" />
+          <section aria-labelledby="staff-tasks-heading">
+            <h2 id="staff-tasks-heading">
+              What do you <span className="staff-heading-accent">need</span> to do?
+            </h2>
 
-        <div className="staff-tasks">
-          {tasks.map((task) => (
-            <article className="staff-task" key={task.page}>
-              <h3>{task.title}</h3>
-              <p>{task.description}</p>
+            <div className="staff-tasks">
+              {tasks.map((task) => {
+                const TaskIcon = task.Icon
+                return (
+                  <article className="staff-task" key={task.page}>
+                    <div className="staff-count-top">
+                      <h3>{task.title}</h3>
+                      <span className="staff-count-icon" aria-hidden="true">
+                        <TaskIcon size={16} />
+                      </span>
+                    </div>
+                    <p>{task.description}</p>
 
-              <a
-                className="app-button app-button--secondary"
-                href={task.path}
-                onClick={(event) => {
-                  event.preventDefault()
-                  onNavigate(task.page)
-                }}
-              >
-                {task.label}
-              </a>
-            </article>
-          ))}
-        </div>
-      </section>
+                    <a
+                      className="app-button app-button--secondary"
+                      href={task.path}
+                      onClick={(event) => {
+                        event.preventDefault()
+                        onNavigate(task.page)
+                      }}
+                    >
+                      {task.label}
+                    </a>
+                  </article>
+                )
+              })}
+            </div>
+          </section>
+        </>
       )}
     </main>
   )

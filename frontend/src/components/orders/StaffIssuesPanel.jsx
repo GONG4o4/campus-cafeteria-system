@@ -1,4 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
+import {
+  AlertCircle,
+  CheckCircle2,
+  Clock,
+  RefreshCw,
+  XCircle,
+} from 'lucide-react'
 import Button from '../ui/Button'
 import { Alert, Loading } from '../ui/Feedback'
 import IssuePhotos from './IssuePhotos'
@@ -14,10 +21,14 @@ import {
 import './OrderIssues.css'
 import './FoodDisposalPanel.css'
 
-// Missing / incorrect item reports for staff (issue #101).
-// Staff investigate and decide; a replacement or a different meal must be
-// accepted by the customer, a refund is done by hand in HitPay and then
-// confirmed here, and a rejection always needs a reason.
+const issueStatusIcons = {
+  reported: AlertCircle,
+  under_review: Clock,
+  awaiting_customer: Clock,
+  resolved: CheckCircle2,
+  rejected: XCircle,
+}
+
 export default function StaffIssuesPanel({ canAct, refreshKey }) {
   const [view, setView] = useState('active')
   const [issues, setIssues] = useState(null)
@@ -55,9 +66,14 @@ export default function StaffIssuesPanel({ canAct, refreshKey }) {
   return (
     <section className="food-disposal staff-issues-panel" aria-labelledby="staff-issues-heading">
       <div className="food-disposal-top">
-        <div>
-          <h2 id="staff-issues-heading">Order issues</h2>
-          <p>Missing or incorrect items reported by customers after pickup.</p>
+        <div className="staff-issues-heading-group">
+          <span className="staff-issues-icon" aria-hidden="true">
+            <AlertCircle size={18} />
+          </span>
+          <div>
+            <h2 id="staff-issues-heading">Order issues</h2>
+            <p>Missing or incorrect items reported by customers after pickup.</p>
+          </div>
         </div>
         <div className="food-disposal-tabs" role="group" aria-label="Show order issues">
           <button type="button" aria-pressed={view === 'active'} onClick={() => setView('active')}>
@@ -76,7 +92,8 @@ export default function StaffIssuesPanel({ canAct, refreshKey }) {
         <Alert error>
           <p>{error}</p>
           <Button variant="secondary" onClick={() => setReloadKey((key) => key + 1)}>
-            Try again
+            <RefreshCw size={15} aria-hidden="true" />
+            <span>Try again</span>
           </Button>
         </Alert>
       )}
@@ -127,6 +144,7 @@ function StaffIssue({ issue, canAct, onDone }) {
 
   const actions = canAct ? getStaffActions(issue) : []
   const refundAmount = (Number(issue.unit_price) * issue.quantity).toFixed(2)
+  const StatusIcon = issueStatusIcons[issue.status] || AlertCircle
 
   async function openForm(action) {
     setError('')
@@ -188,7 +206,10 @@ function StaffIssue({ issue, canAct, onDone }) {
         <strong>
           #{issue.issue_id} · Queue #{issue.queue_number ?? '—'} · Order #{issue.order_id}
         </strong>
-        <span className="order-issue-status">{staffStatusLabels[issue.status]}</span>
+        <span className="order-issue-status staff-issue-status-badge">
+          <StatusIcon size={13} aria-hidden="true" />
+          <span>{staffStatusLabels[issue.status]}</span>
+        </span>
       </div>
 
       <p className="order-issue-text">

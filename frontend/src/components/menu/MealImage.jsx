@@ -1,12 +1,10 @@
 import { useState } from 'react'
+import { UtensilsCrossed } from 'lucide-react'
 
-// Shows a meal photo with its own loading placeholder and fallback.
-// If one image fails, only this box shows the fallback; the rest of the menu is not affected.
 export default function MealImage({ src, alt, small = false }) {
   const [loadedSrc, setLoadedSrc] = useState('')
   const [failedSrc, setFailedSrc] = useState('')
 
-  // Work out the status from the current src, so a new link starts loading again.
   let status = 'loading'
 
   if (!src) {
@@ -39,7 +37,9 @@ export default function MealImage({ src, alt, small = false }) {
     <div className={boxClass}>
       {status !== 'loaded' && (
         <div className="meal-image-placeholder" aria-hidden="true">
-          <span className="meal-image-icon">🍽️</span>
+          <span className="meal-image-icon">
+            <UtensilsCrossed size={small ? 20 : 28} strokeWidth={1.6} aria-hidden="true" />
+          </span>
           {!small && <span>{placeholderText}</span>}
         </div>
       )}

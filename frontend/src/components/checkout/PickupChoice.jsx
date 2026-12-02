@@ -1,10 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
+import { CalendarClock, Clock } from 'lucide-react'
 import { getPickupSlots } from '../../requestApi'
 import { formatPickupClock, isPickupTimeAvailable } from '../../utils/pickup'
 
-// Lets the customer choose ASAP or a pickup time later today.
-// pickup = { type: 'asap' } or { type: 'scheduled', time: '10:30' }
-// The backend checks the time again, so this list is only a helper.
 export default function PickupChoice({ pickup, onChange, disabled }) {
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -12,8 +10,6 @@ export default function PickupChoice({ pickup, onChange, disabled }) {
   const [reload, setReload] = useState(0)
   const [notice, setNotice] = useState('')
 
-  // The loader below runs after an await, so it must see the customer's
-  // CURRENT choice, not the one from when the request started.
   const latest = useRef({ pickup, onChange })
 
   useEffect(() => {
@@ -33,8 +29,6 @@ export default function PickupChoice({ pickup, onChange, disabled }) {
         if (!cancelled) {
           setData(result)
 
-          // The list changed. If the chosen time is no longer on it (it
-          // passed, or someone took the last place), do not keep sending it.
           const current = latest.current.pickup
 
           if (
@@ -66,7 +60,6 @@ export default function PickupChoice({ pickup, onChange, disabled }) {
     : null
 
   function chooseScheduled() {
-    // Pick the first open time so the order can be placed right away.
     setNotice('')
     onChange({ type: 'scheduled', time: openSlots.length > 0 ? openSlots[0].time : '' })
   }
@@ -93,8 +86,11 @@ export default function PickupChoice({ pickup, onChange, disabled }) {
               onChange({ type: 'asap' })
             }}
           />
-          <span>
-            <strong>ASAP</strong>
+          <span className="pickup-option-body">
+            <span className="pickup-option-head">
+              <Clock size={15} strokeWidth={2} aria-hidden="true" />
+              <strong>ASAP</strong>
+            </span>
             <small>Join the queue now and pick up when your order is Ready.</small>
           </span>
         </label>
@@ -107,8 +103,11 @@ export default function PickupChoice({ pickup, onChange, disabled }) {
             disabled={disabled || loading || openSlots.length === 0}
             onChange={chooseScheduled}
           />
-          <span>
-            <strong>Schedule for later today</strong>
+          <span className="pickup-option-body">
+            <span className="pickup-option-head">
+              <CalendarClock size={15} strokeWidth={2} aria-hidden="true" />
+              <strong>Schedule for later today</strong>
+            </span>
             <small>Order during class and pick up at the time you choose.</small>
           </span>
         </label>
@@ -151,8 +150,6 @@ export default function PickupChoice({ pickup, onChange, disabled }) {
               onChange({ type: 'scheduled', time: event.target.value })
             }}
           >
-            {/* Shown while no valid time is chosen, so the box never displays
-                a time that is not the one that would be sent. */}
             <option value="" disabled>Choose a time</option>
             {data.slots.map((slot) => (
               <option key={slot.time} value={slot.time} disabled={slot.full}>

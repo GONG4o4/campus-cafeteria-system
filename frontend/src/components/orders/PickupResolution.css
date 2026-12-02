@@ -1,38 +1,47 @@
 .pickup-resolution {
-  margin: 16px 0 0;
-  padding: 16px;
-  text-align: left;
-  background: #fff7e0;
-  border: 1px solid #e0b84a;
-  border-radius: 8px;
+margin: 14px 0 0;
+padding: 16px 18px;
+text-align: left;
+background: var(--queu-warning-bg);
+border: 1px solid var(--queu-warning-border);
+border-left: 4px solid var(--queu-warning);
+border-radius: var(--queu-radius-pass);
+color: var(--queu-warning-ink);
 }
-
 .pickup-resolution h3 {
-  margin: 0 0 8px;
-  font-size: 16px;
+margin: 0 0 6px;
+font-family: var(--queu-font-display);
+font-size: var(--queu-text-base);
 }
-
 .pickup-resolution p {
-  margin: 0 0 12px;
+margin: 0 0 12px;
+font-size: var(--queu-text-sm);
+line-height: 1.5;
 }
-
 .pickup-resolution-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin-top: 8px;
+display: flex;
+flex-wrap: wrap;
+gap: 8px;
+margin-top: 8px;
 }
-
 .pickup-resolution-form {
-  display: grid;
-  gap: 8px;
+display: grid;
+gap: 8px;
 }
-
+.pickup-resolution-form label {
+font-size: var(--queu-text-sm);
+font-weight: 700;
+}
 .pickup-resolution-form select {
-  max-width: 320px;
-  padding: 8px;
+max-width: 320px;
+min-height: 44px;
+padding: 8px 12px;
+border: 1px solid var(--queu-border-input);
+border-radius: var(--queu-radius-control);
+background: var(--queu-surface);
+color: var(--queu-ink);
+font-size: var(--queu-text-sm);
 }
-
 .pickup-resolution-note {
-  color: #686868;
+color: var(--queu-muted);
 }

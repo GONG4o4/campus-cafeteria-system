@@ -41,7 +41,6 @@ app.use("/api/payments", express.raw({ type: "application/json" }), payments);
 
 app.use(express.json());
 
-// Meal photos uploaded by staff (see POST /api/menu/upload-image).
 app.use("/uploads", express.static(path.join(__dirname, "uploads")));
 
 app.use("/api/auth", auth);
@@ -51,11 +50,9 @@ app.use("/api/orders", orders);
 app.use("/api/staff", staffOrders);
 app.use("/api/staff", staffAnalytics);
 app.use("/api/staff", foodDisposals);
-app.use("/api/admin", admin); // Added from main branch
+app.use("/api/admin", admin);
 app.use("/api/feedback", feedback);
 app.use("/api/ratings", ratings);
-// Missing / incorrect item reports: /api/order-issues/... and /api/staff/order-issues/...
-// Photos are served only through these routes, never from /uploads.
 app.use("/api", orderIssues);
 
 app.get("/api/health", (req, res) => {

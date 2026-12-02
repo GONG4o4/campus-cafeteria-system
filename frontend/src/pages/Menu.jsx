@@ -1,29 +1,59 @@
 import { useEffect, useState } from 'react'
+import { RefreshCw, Search } from 'lucide-react'
 import MenuCard, { MenuCardSkeleton } from '../components/menu/MenuCard'
 import Button from '../components/ui/Button'
 import { Alert, Loading } from '../components/ui/Feedback'
 import { getBestSellerIds, getRatingSummary, getTopPicks } from '../menuApi'
 import TopPicksCarousel from '../components/menu/TopPicksCarousel'
+import AddToCartModal from '../components/menu/AddToCartModal'
 import { categories } from '../utils/menu'
+import { planAddToCart } from '../utils/cart'
 import PenaltyNotice from '../components/PenaltyNotice'
 
-export default function Menu({ onAdd }) {
+function EmptyMenuIllustration() {
+  return (
+    <svg
+      className="customer-empty-svg"
+      width="64"
+      height="64"
+      viewBox="0 0 64 64"
+      fill="none"
+      aria-hidden="true"
+    >
+      <circle
+        cx="32"
+        cy="34"
+        r="20"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeDasharray="3 3"
+      />
+      <circle cx="32" cy="34" r="13" stroke="currentColor" strokeWidth="1.5" />
+      <path
+        d="M22 16v8M26 16v8M24 24v18M41 16v26M38 16c0 4 3 6 3 6"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+      />
+    </svg>
+  )
+}
+
+export default function Menu({ onAdd, isLoggedIn = true, cart = [] }) {
   const [items, setItems] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [reload, setReload] = useState(0)
   const [message, setMessage] = useState('')
+  const [messageIsError, setMessageIsError] = useState(false)
+  const [pendingItem, setPendingItem] = useState(null)
   const [searchTerm, setSearchTerm] = useState('')
   const [availabilityFilter, setAvailabilityFilter] = useState('all')
   const [categoryFilter, setCategoryFilter] = useState('all')
-  // Empty until the backend answers, so no badge shows while loading.
   const [bestSellerIds, setBestSellerIds] = useState([])
-  // Top Picks come ready-ranked from GET /api/menu/top-picks (same list as the staff dashboard).
   const [topPicks, setTopPicks] = useState([])
   const [picksLoading, setPicksLoading] = useState(true)
   const [picksError, setPicksError] = useState('')
-  // Average rating per menu item (issue #95). null = not loaded or failed,
-  // so no rating text is shown instead of a wrong "No ratings yet".
   const [ratingSummary, setRatingSummary] = useState(null)
 
   const search = searchTerm.trim().toLowerCase()
@@ -32,14 +62,10 @@ export default function Menu({ onAdd }) {
     .filter((item) => availabilityFilter === 'all' || item.is_available === true)
     .filter((item) => categoryFilter === 'all' || (item.category || 'rice_meals') === categoryFilter)
 
-  // A Top Pick is added to the cart as the same menu item the menu grid uses,
-  // so the cart, checkout and order checks stay exactly the same.
   function findMenuItem(pick) {
     return items.find((item) => item.menu_item_id === pick.menu_item_id)
   }
 
-  // Uses the live menu row, so a meal turned off since the picks loaded
-  // shows as unavailable and cannot be added.
   function isPickAvailable(pick) {
     const item = findMenuItem(pick)
     return item ? item.is_available === true : false
@@ -50,13 +76,38 @@ export default function Menu({ onAdd }) {
     if (item) handleAddItem(item)
   }
 
-  // First load = nothing to show yet. Later refreshes keep the current cards on screen.
   const firstLoad = loading && items.length === 0
+
+  const availableDrinks = items.filter(
+    (item) => item.is_available === true && (item.category || 'rice_meals') === 'drinks',
+  )
 
   function handleAddItem(item) {
     if (item.is_available !== true) return
-    onAdd(item)
-    setMessage(`${item.name} added to your cart.`)
+
+    if (!isLoggedIn) {
+      onAdd(item)
+      return
+    }
+
+    setPendingItem(item)
+  }
+
+  function handleConfirmAdd({ quantity, drink }) {
+    const item = pendingItem
+    setPendingItem(null)
+
+    if (!item) return
+
+    const plan = planAddToCart(cart, item, drink, quantity)
+
+    if (plan.added > 0) {
+      onAdd(item, plan.added)
+      if (drink) onAdd(drink, plan.added)
+    }
+
+    setMessageIsError(plan.error)
+    setMessage(plan.message)
   }
 
   function handleRetry() {
@@ -136,8 +187,6 @@ export default function Menu({ onAdd }) {
     return () => controller.abort()
   }, [reload])
 
-  // Best sellers load separately from the menu. If this request fails,
-  // the menu still works and simply shows no badges.
   useEffect(() => {
     const controller = new AbortController()
 
@@ -157,7 +206,6 @@ export default function Menu({ onAdd }) {
     return () => controller.abort()
   }, [reload])
 
-  // Ratings load separately too. If they fail, the menu still works without them.
   useEffect(() => {
     const controller = new AbortController()
 
@@ -177,8 +225,6 @@ export default function Menu({ onAdd }) {
     return () => controller.abort()
   }, [reload])
 
-  // Top Picks reload together with the menu (Refresh menu, focus, menu updates).
-  // On failure the old list is cleared, so outdated picks are never shown as current.
   useEffect(() => {
     const controller = new AbortController()
 
@@ -216,13 +262,23 @@ export default function Menu({ onAdd }) {
           <p>Choose your meals and add them to your cart.</p>
         </div>
         <Button variant="secondary" disabled={loading} onClick={handleRetry}>
+          <RefreshCw size={15} strokeWidth={2} aria-hidden="true" />
           Refresh menu
         </Button>
       </div>
 
       <PenaltyNotice />
 
-      {message && <Alert>{message}</Alert>}
+      {message && <Alert error={messageIsError}>{message}</Alert>}
+
+      {pendingItem && (
+        <AddToCartModal
+          item={pendingItem}
+          drinks={availableDrinks}
+          onConfirm={handleConfirmAdd}
+          onClose={() => setPendingItem(null)}
+        />
+      )}
 
       {!error && !search && (
         <TopPicksCarousel
@@ -238,13 +294,16 @@ export default function Menu({ onAdd }) {
       {!error && items.length > 0 && (
         <div className="menu-search">
           <label htmlFor="menu-search-input">Search meals</label>
-          <input
-            id="menu-search-input"
-            type="search"
-            placeholder="Type a meal name"
-            value={searchTerm}
-            onChange={(event) => setSearchTerm(event.target.value)}
-          />
+          <div className="menu-search-field">
+            <Search size={17} strokeWidth={2} className="menu-search-icon" aria-hidden="true" />
+            <input
+              id="menu-search-input"
+              type="search"
+              placeholder="Type a meal name"
+              value={searchTerm}
+              onChange={(event) => setSearchTerm(event.target.value)}
+            />
+          </div>
         </div>
       )}
 
@@ -313,6 +372,7 @@ export default function Menu({ onAdd }) {
 
       {!loading && !error && items.length === 0 && (
         <div className="student-empty">
+          <EmptyMenuIllustration />
           <h2>No meals yet</h2>
           <p>Check back when the cafeteria updates the menu.</p>
         </div>
@@ -320,13 +380,14 @@ export default function Menu({ onAdd }) {
 
       {!firstLoad && !error && items.length > 0 && filteredItems.length === 0 && (
         <div className="student-empty">
+          <EmptyMenuIllustration />
           <h2>No meals found</h2>
           <p>
             {search
               ? 'No meals match your search. Try a different term or clear the search.'
               : 'No meals match these filters. Try "All meals" or "All categories".'}
           </p>
-          <div style={{ display: 'flex', gap: '10px', justifyContent: 'center', marginTop: '16px' }}>
+          <div className="checkout-actions checkout-actions--center">
             {search && (
               <Button variant="secondary" onClick={() => setSearchTerm('')}>
                 Clear search

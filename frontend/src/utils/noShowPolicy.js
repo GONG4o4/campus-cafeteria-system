@@ -1,8 +1,3 @@
-// Builds the no-show warning shown at checkout.
-// The numbers come from the backend (GET /api/orders/no-show-policy),
-// so the text always matches the rules the backend enforces.
-// If the policy could not be loaded, a general version without numbers is used.
-
 function plural(count, word) {
   if (count === 1) {
     return `${count} ${word}`
@@ -53,7 +48,6 @@ export function getNoShowPolicyLines(policy) {
   return lines
 }
 
-// Place Order is only allowed when the box is ticked and nothing else blocks it.
 export function canPlaceOrder({ acknowledged, loading, orderStatusUnknown, itemCount }) {
   return acknowledged === true && !loading && !orderStatusUnknown && itemCount > 0
 }

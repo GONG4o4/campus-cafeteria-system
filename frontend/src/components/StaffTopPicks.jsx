@@ -1,23 +1,18 @@
 import { useEffect, useState } from 'react'
+import { RefreshCw, Sparkles } from 'lucide-react'
 import Button from './ui/Button'
 import { Alert, Loading } from './ui/Feedback'
 import MealImage from './menu/MealImage'
 import { getTopPicks } from '../menuApi'
 import { formatMoney } from '../utils/orders'
 import { getPickLabel } from '../utils/topPicks'
-
-// Read-only list of the Top Picks customers see on the menu.
-// It uses the same GET /api/menu/top-picks as the customer slideshow,
-// so staff always see exactly what customers see, in the same order.
 export default function StaffTopPicks({ refreshKey, onNavigate }) {
   const [picks, setPicks] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [retryKey, setRetryKey] = useState(0)
-
   useEffect(() => {
     const controller = new AbortController()
-
     async function load() {
       setLoading(true)
       setError('')
@@ -43,13 +38,19 @@ export default function StaffTopPicks({ refreshKey, onNavigate }) {
     load()
     return () => controller.abort()
   }, [refreshKey, retryKey])
-
   return (
-    <section aria-labelledby="staff-top-picks-heading">
-      <h2 id="staff-top-picks-heading">Top Picks on the customer menu</h2>
+    <section className="staff-top-picks-section" aria-labelledby="staff-top-picks-heading">
+      <div className="staff-section-head">
+        <h2 id="staff-top-picks-heading">
+          Top <span className="staff-heading-accent">Picks</span> on the customer menu
+        </h2>
+        <span className="staff-count-icon" aria-hidden="true">
+          <Sparkles size={16} />
+        </span>
+      </div>
       <p className="staff-top-picks-intro">
-        Featured meals first, then this month's best sellers. Only available meals are shown.
-        Change featured meals on{' '}
+        Featured meals first, then this month's best sellers. Only available meals are shown. Change
+        featured meals on{' '}
         <a
           href="/staff/menu"
           onClick={(event) => {
@@ -68,14 +69,16 @@ export default function StaffTopPicks({ refreshKey, onNavigate }) {
         <Alert error>
           <p>{error}</p>
           <Button variant="secondary" onClick={() => setRetryKey((key) => key + 1)}>
-            Try again
+            <RefreshCw size={15} aria-hidden="true" />
+            <span>Try again</span>
           </Button>
         </Alert>
       )}
 
       {!loading && !error && picks.length === 0 && (
         <p className="analytics-note">
-          No top picks right now. Feature a meal, or wait for picked-up orders to create best sellers.
+          No top picks right now. Feature a meal, or wait for picked-up orders to create best
+          sellers.
         </p>
       )}
 

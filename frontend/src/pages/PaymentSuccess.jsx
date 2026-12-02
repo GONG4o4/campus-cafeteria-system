@@ -1,18 +1,25 @@
 import { useEffect, useState, useRef } from 'react'
+import { CheckCircle2, Clock } from 'lucide-react'
 import Button from '../components/ui/Button'
 import { Alert, Loading } from '../components/ui/Feedback'
 import { getOrders, verifyPayment } from '../ordersApi'
-import { formatMoney } from '../utils/orders'
+import { formatMoney, isCancelledRedirectStatus } from '../utils/orders'
 import PickupReminder from '../components/checkout/PickupReminder'
 import { getPickupLabel } from '../utils/pickup'
 import { needsDecision } from '../utils/resolution'
 import PickupResolution from '../components/orders/PickupResolution'
+import PaymentCancelled from './PaymentCancelled'
 
-export default function PaymentSuccess({ onNavigate }) {
+import './OrderConfirmation.css'
+export default function PaymentSuccess({ onNavigate, onPaymentReceived }) {
   const queryParams = new URLSearchParams(window.location.search)
   const orderId = queryParams.get('order_id')
+  const redirectCancelled = isCancelledRedirectStatus(queryParams.get('status'))
 
-  const [status, setStatus] = useState(() => (orderId ? 'checking' : 'error'))
+  const [status, setStatus] = useState(() => {
+    if (redirectCancelled) return 'cancelled'
+    return orderId ? 'checking' : 'error'
+  })
   const [order, setOrder] = useState(null)
   const [errorMsg, setErrorMsg] = useState(() => (orderId ? '' : 'No order ID was provided.'))
   const isMounted = useRef(true)
@@ -20,7 +27,7 @@ export default function PaymentSuccess({ onNavigate }) {
   useEffect(() => {
     isMounted.current = true
 
-    if (!orderId) {
+    if (!orderId || redirectCancelled) {
       return
     }
 
@@ -32,8 +39,6 @@ export default function PaymentSuccess({ onNavigate }) {
       if (!isMounted.current) return
 
       try {
-        // Ask HitPay (through our backend) if the payment went through.
-        // If this fails we still keep polling, since the webhook may finish it.
         try {
           await verifyPayment(orderId)
         } catch (verifyError) {
@@ -41,7 +46,7 @@ export default function PaymentSuccess({ onNavigate }) {
         }
 
         const data = await getOrders(orderId)
-        
+
         if (!isMounted.current) return
 
         if (data.paymentStatus === 'paid') {
@@ -50,8 +55,6 @@ export default function PaymentSuccess({ onNavigate }) {
           return
         }
 
-        // The amount HitPay received did not match the order. The payment is
-        // recorded and the cafeteria staff review it by hand.
         if (data.paymentStatus === 'manual_review') {
           setOrder(data)
           setStatus('review')
@@ -80,9 +83,18 @@ export default function PaymentSuccess({ onNavigate }) {
       isMounted.current = false
       clearTimeout(timeoutId)
     }
-  }, [orderId])
+  }, [orderId, redirectCancelled])
 
-  // After the customer chose what to do, load the order again.
+  const paymentReceived = status === 'paid' || status === 'review'
+  const cartCleared = useRef(false)
+
+  useEffect(() => {
+    if (paymentReceived && onPaymentReceived && !cartCleared.current) {
+      cartCleared.current = true
+      onPaymentReceived()
+    }
+  }, [paymentReceived, onPaymentReceived])
+
   async function reloadOrder() {
     try {
       setOrder(await getOrders(orderId))
@@ -92,19 +104,26 @@ export default function PaymentSuccess({ onNavigate }) {
     }
   }
 
+  if (status === 'cancelled') {
+    return <PaymentCancelled onNavigate={onNavigate} />
+  }
+
   return (
-    <main className="student-page" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '60vh' }}>
+    <main className="student-page payment-status-page">
       {status === 'checking' && (
-        <div style={{ textAlign: 'center' }}>
+        <div className="payment-status-card">
+          <span className="payment-status-icon" aria-hidden="true">
+            <Clock size={22} strokeWidth={2} />
+          </span>
           <Loading>Confirming your payment...</Loading>
-          <p style={{ color: '#686868', marginTop: '12px' }}>Please wait while we verify this with HitPay.</p>
+          <p className="payment-status-lead">Please wait while we verify this with HitPay.</p>
         </div>
       )}
 
       {status === 'error' && (
-        <div style={{ textAlign: 'center', maxWidth: '500px' }}>
+        <div className="payment-status-card">
           <Alert error>{errorMsg}</Alert>
-          <div style={{ display: 'flex', gap: '10px', justifyContent: 'center', marginTop: '20px' }}>
+          <div className="payment-status-actions">
             <Button onClick={() => onNavigate('orders')}>Check Order History</Button>
             <Button variant="secondary" onClick={() => onNavigate('menu')}>Back to Menu</Button>
           </div>
@@ -112,14 +131,14 @@ export default function PaymentSuccess({ onNavigate }) {
       )}
 
       {status === 'review' && (
-        <div style={{ textAlign: 'center', maxWidth: '500px' }}>
+        <div className="payment-status-card">
           <h1>Payment Received</h1>
-          <p style={{ color: '#686868', marginBottom: '20px' }}>
-            We received a payment for this order, but the amount did not match the order total,
-            so your order has not been confirmed yet. The cafeteria staff will check it and
-            handle the payment. Please keep your payment receipt.
+          <p className="payment-status-lead">
+            We received a payment for this order, but the amount did not match the order total, so
+            your order has not been confirmed yet. The cafeteria staff will check it and handle the
+            payment. Please keep your payment receipt.
           </p>
-          <div style={{ display: 'flex', gap: '10px', justifyContent: 'center' }}>
+          <div className="payment-status-actions">
             <Button onClick={() => onNavigate('orders')}>Check Order History</Button>
             <Button variant="secondary" onClick={() => onNavigate('menu')}>Back to Menu</Button>
           </div>
@@ -127,13 +146,13 @@ export default function PaymentSuccess({ onNavigate }) {
       )}
 
       {status === 'timeout' && (
-        <div style={{ textAlign: 'center', maxWidth: '500px' }}>
+        <div className="payment-status-card">
           <h1>Payment Processing</h1>
-          <p style={{ color: '#686868', marginBottom: '20px' }}>
-            Your payment is taking a bit longer than usual to confirm. 
-            If you completed the payment, it will appear in your order history shortly.
+          <p className="payment-status-lead">
+            Your payment is taking a bit longer than usual to confirm. If you completed the payment,
+            it will appear in your order history shortly.
           </p>
-          <div style={{ display: 'flex', gap: '10px', justifyContent: 'center' }}>
+          <div className="payment-status-actions">
             <Button onClick={() => onNavigate('orders')}>Check Order History</Button>
             <Button variant="secondary" onClick={() => onNavigate('menu')}>Back to Menu</Button>
           </div>
@@ -141,13 +160,15 @@ export default function PaymentSuccess({ onNavigate }) {
       )}
 
       {status === 'paid' && order && needsDecision(order) && (
-        <div style={{ textAlign: 'center', maxWidth: '500px' }}>
-          <h1 style={{ color: '#547409', marginBottom: '16px' }}>Payment Received</h1>
-          <p>Total Paid: <strong>{formatMoney(order.total)}</strong></p>
+        <div className="payment-status-card">
+          <h1 className="payment-status-title--success">Payment Received</h1>
+          <p className="payment-status-meta">
+            Total Paid: <strong>{formatMoney(order.total)}</strong>
+          </p>
 
           <PickupResolution order={order} onResolved={reloadOrder} />
 
-          <div style={{ display: 'flex', gap: '10px', justifyContent: 'center', marginTop: '24px' }}>
+          <div className="payment-status-actions">
             <Button onClick={() => onNavigate('orders')}>View Order</Button>
             <Button variant="secondary" onClick={() => onNavigate('menu')}>Back to Menu</Button>
           </div>
@@ -155,25 +176,30 @@ export default function PaymentSuccess({ onNavigate }) {
       )}
 
       {status === 'paid' && order && !needsDecision(order) && (
-        <div style={{ textAlign: 'center', maxWidth: '500px' }}>
-          <h1 style={{ color: '#547409', marginBottom: '16px' }}>Payment Successful!</h1>
-          <p style={{ fontSize: '18px', marginBottom: '24px' }}>
+        <div className="payment-status-card">
+          <span className="payment-status-icon payment-status-icon--success" aria-hidden="true">
+            <CheckCircle2 size={24} strokeWidth={2} />
+          </span>
+          <h1 className="payment-status-title--success">Payment Successful!</h1>
+          <p className="payment-status-lead">
             Your order has been confirmed and sent to the kitchen.
           </p>
-          
-          <div style={{ padding: '24px', backgroundColor: '#f8f2e5', border: '1px solid #e4e4e4', borderRadius: '8px', marginBottom: '24px' }}>
-            <h2 style={{ margin: '0 0 12px 0', fontSize: '16px' }}>Your Queue Number</h2>
-            <strong style={{ display: 'block', fontSize: '48px', color: '#ac080c' }}>
-              {order.queueNumber}
-            </strong>
+
+          <div className="payment-ticket">
+            <h2>Your Queue Number</h2>
+            <strong>{order.queueNumber}</strong>
           </div>
 
-          <p>Total Paid: <strong>{formatMoney(order.total)}</strong></p>
-          <p>Pickup: <strong>{getPickupLabel(order.pickupType, order.scheduledPickupAt)}</strong></p>
+          <p className="payment-status-meta">
+            Total Paid: <strong>{formatMoney(order.total)}</strong>
+          </p>
+          <p className="payment-status-meta">
+            Pickup: <strong>{getPickupLabel(order.pickupType, order.scheduledPickupAt)}</strong>
+          </p>
 
           <PickupReminder compact queueNumber={order.queueNumber} />
 
-          <div style={{ display: 'flex', gap: '10px', justifyContent: 'center', marginTop: '24px' }}>
+          <div className="payment-status-actions">
             <Button onClick={() => onNavigate('orders')}>View Order</Button>
             <Button variant="secondary" onClick={() => onNavigate('menu')}>Back to Menu</Button>
           </div>

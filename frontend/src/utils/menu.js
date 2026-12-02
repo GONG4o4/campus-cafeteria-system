@@ -1,4 +1,3 @@
-// Menu categories. Keep in sync with backend/routes/menu.js and migration 007.
 export const categories = [
   { value: 'rice_meals', label: 'Rice Meals' },
   { value: 'snacks', label: 'Snacks' },
@@ -11,7 +10,6 @@ export function getCategoryLabel(value) {
   return category ? category.label : 'Rice Meals'
 }
 
-// Checks that the text is a full http:// or https:// link (max 500 characters).
 export function isValidImageUrl(value) {
   if (typeof value !== 'string' || !value || value.length > 500) {
     return false
@@ -54,7 +52,6 @@ export function getMealErrors(meal) {
     errors.available = 'Choose whether the meal is available.'
   }
 
-  // The image is optional, so only check it when something was typed.
   if (meal.imageUrl != null && typeof meal.imageUrl !== 'string') {
     errors.imageUrl = 'Enter the image link as text.'
   } else if (meal.imageUrl?.trim() && !isValidImageUrl(meal.imageUrl.trim())) {

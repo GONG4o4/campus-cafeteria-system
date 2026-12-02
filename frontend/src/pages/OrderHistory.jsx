@@ -1,3 +1,4 @@
+import { RefreshCw } from 'lucide-react'
 import OrderCard from '../components/orders/OrderCard'
 import OrderFilters from '../components/orders/OrderFilters'
 import { useOrderHistory } from '../hooks/useOrderHistory'
@@ -9,6 +10,26 @@ import { cancelOrder } from '../ordersApi'
 import { getIssueDeadlines, getMyIssues, getMyRatings, removeFoodRating, saveFoodRating } from '../requestApi'
 import { indexMyRatings, ratingKey } from '../utils/ratings'
 import { groupIssuesByOrder } from '../utils/orderIssues'
+function EmptyOrdersIllustration() {
+  return (
+    <svg
+      className="customer-empty-svg"
+      width="64"
+      height="64"
+      viewBox="0 0 64 64"
+      fill="none"
+      aria-hidden="true"
+    >
+      <path d="M18 14h28v36H18z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+      <path
+        d="M24 24h16M24 32h16M24 40h10"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+      />
+    </svg>
+  )
+}
 
 export default function OrderHistory() {
   const {
@@ -25,12 +46,10 @@ export default function OrderHistory() {
   } = useOrderHistory()
 const [cancellingId, setCancellingId] = useState(null)
 const [cancelError, setCancelError] = useState('')
-  // The customer's own food ratings, keyed by order and menu item (issue #95).
   const [ratings, setRatings] = useState({})
   const [ratingsError, setRatingsError] = useState('')
 
   useEffect(() => {
-    // Ratings load with the page and again whenever the orders are refreshed.
     if (!lastUpdated) return
 
     let active = true
@@ -55,7 +74,6 @@ const [cancelError, setCancelError] = useState('')
     }
   }, [lastUpdated])
 
-  // Missing / incorrect item reports and the report window per order (issue #101).
   const [issuesByOrder, setIssuesByOrder] = useState({})
   const [issueDeadlines, setIssueDeadlines] = useState({ minutes: 30, byOrder: {} })
   const [issuesError, setIssuesError] = useState('')
@@ -109,7 +127,12 @@ const [cancelError, setCancelError] = useState('')
   }
 
 async function handleCancel(order) {
-  if (!window.confirm(`Are you sure you want to cancel ${order.reference}?`)) {
+  const promptText =
+    order.paymentStatus === 'paid'
+      ? `Request cancellation for ${order.reference}? Your order will be removed from the kitchen queue and sent to cafeteria staff for a manual refund through HitPay.`
+      : `Are you sure you want to cancel ${order.reference}?`
+
+  if (!window.confirm(promptText)) {
     return
   }
 
@@ -147,6 +170,7 @@ async function handleCancel(order) {
           <p>View your orders and pickup status.</p>
         </div>
         <Button variant="secondary" onClick={refreshOrders} disabled={loading}>
+          <RefreshCw size={15} strokeWidth={2} aria-hidden="true" />
           {loading ? 'Refreshing...' : 'Refresh orders'}
         </Button>
       </div>
@@ -206,9 +230,8 @@ async function handleCancel(order) {
             </div>
           ) : (
             <div className="orders-empty">
-              <h2>
-                No {activeFilter === 'all' ? '' : `${activeFilter} `}orders yet
-              </h2>
+              <EmptyOrdersIllustration />
+              <h2>No {activeFilter === 'all' ? '' : `${activeFilter} `}orders yet</h2>
               <p>
                 {activeFilter === 'all'
                   ? 'Your orders will appear here once you place one.'

@@ -1,12 +1,3 @@
-// Food ratings (issue #95). Table: food_ratings (migration 011).
-//
-// A customer may rate a menu item only if:
-//   - the order is theirs (userId always comes from the JWT, never the request body),
-//   - the order status is picked_up,
-//   - the menu item is part of that order.
-// One rating per customer, order and menu item. Changing the stars sets edited_at,
-// so the app can show an "Edited" label. Removing deletes the row.
-
 const MIN_RATING = 1;
 const MAX_RATING = 5;
 
@@ -14,7 +5,6 @@ function isValidRating(value) {
     return Number.isInteger(value) && value >= MIN_RATING && value <= MAX_RATING;
 }
 
-// Same ID rules as the rest of the API: a positive whole number that fits in an integer column.
 function parseId(value) {
     if (typeof value !== "string" || !/^[1-9]\d*$/.test(value)) {
         return null;
@@ -43,9 +33,6 @@ const ratingColumns = `
     TO_CHAR(created_at, 'YYYY-MM-DD"T"HH24:MI:SS') AS created_at,
     TO_CHAR(updated_at, 'YYYY-MM-DD"T"HH24:MI:SS') AS updated_at`;
 
-// Explains why a rating is not allowed, or returns null when it is.
-// Someone else's order is reported as "not found", so order IDs of other
-// customers cannot be discovered.
 async function checkEligibility(db, userId, orderId, menuItemId) {
     const order = await db.query(
         `SELECT o.status,
@@ -73,10 +60,6 @@ async function checkEligibility(db, userId, orderId, menuItemId) {
     return null;
 }
 
-// Creates the rating, or updates it if the customer already rated this item
-// for this order. The eligibility rules are repeated inside the INSERT, so the
-// row is only written while they still hold.
-// Returns { rating } or { error: { status, message } }.
 async function saveRating(db, userId, orderId, menuItemId, rating) {
     const problem = await checkEligibility(db, userId, orderId, menuItemId);
 
@@ -111,7 +94,6 @@ async function saveRating(db, userId, orderId, menuItemId, rating) {
     return { rating: toRating(result.rows[0]) };
 }
 
-// Removes the customer's own rating. Returns true if a rating was removed.
 async function removeRating(db, userId, orderId, menuItemId) {
     const result = await db.query(
         `DELETE FROM food_ratings
@@ -123,7 +105,6 @@ async function removeRating(db, userId, orderId, menuItemId) {
     return result.rows.length > 0;
 }
 
-// The logged-in customer's own ratings, for the order history page.
 async function getMyRatings(db, userId) {
     const result = await db.query(
         `SELECT ${ratingColumns}
@@ -136,8 +117,6 @@ async function getMyRatings(db, userId) {
     return result.rows.map(toRating);
 }
 
-// Public averages for the menu. Only numbers per menu item, never who rated.
-// Items with no ratings are not listed (the menu shows "No ratings yet").
 async function getRatingSummary(db) {
     const result = await db.query(
         `SELECT menu_item_id,

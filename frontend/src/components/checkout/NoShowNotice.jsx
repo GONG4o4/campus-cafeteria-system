@@ -1,3 +1,4 @@
+import { AlertTriangle } from 'lucide-react'
 import { getNoShowPolicyLines } from '../../utils/noShowPolicy'
 
 export default function NoShowNotice({ policy, loading, acknowledged, onAcknowledge, disabled }) {
@@ -5,7 +6,10 @@ export default function NoShowNotice({ policy, loading, acknowledged, onAcknowle
 
   return (
     <section className="no-show-notice" aria-labelledby="no-show-notice-title">
-      <h2 id="no-show-notice-title">Pickup and no-show policy</h2>
+      <div className="no-show-notice-head">
+        <AlertTriangle size={18} strokeWidth={2} aria-hidden="true" />
+        <h2 id="no-show-notice-title">Pickup and no-show policy</h2>
+      </div>
 
       {loading ? (
         <p className="no-show-notice__loading">Loading the pickup policy...</p>

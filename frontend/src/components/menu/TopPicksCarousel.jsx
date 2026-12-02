@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { ChevronLeft, ChevronRight, Star } from 'lucide-react'
 import Button from '../ui/Button'
 import { Alert } from '../ui/Feedback'
 import MealImage from './MealImage'
@@ -6,15 +7,6 @@ import { formatMoney } from '../../utils/orders'
 import { getPickLabel } from '../../utils/topPicks'
 import './TopPicksCarousel.css'
 
-// Slideshow of the Top Picks from GET /api/menu/top-picks.
-// It shows the meals in the order the backend sends them and never ranks them itself.
-//
-// picks       - list from getTopPicks(), already in rank order
-// loading     - true while the list is loading
-// error       - message to show with a retry button
-// onRetry     - called by the retry button
-// onAdd(pick) - adds the meal to the cart through the normal cart flow
-// isAvailable(pick) - optional live availability check (defaults to pick.is_available)
 export default function TopPicksCarousel({
   picks,
   loading,
@@ -24,8 +16,6 @@ export default function TopPicksCarousel({
   isAvailable = (pick) => pick.is_available === true,
 }) {
   const trackRef = useRef(null)
-  // The slide asked for by a button, dot or arrow key. On wide screens the
-  // last slides cannot scroll to the left edge, so this keeps the right dot active.
   const requestedRef = useRef(null)
   const [activeIndex, setActiveIndex] = useState(0)
   const [atStart, setAtStart] = useState(true)
@@ -33,7 +23,6 @@ export default function TopPicksCarousel({
 
   const count = picks.length
 
-  // Work out which slide is in view, and whether the ends are reached.
   function updatePosition() {
     const track = trackRef.current
 
@@ -78,8 +67,6 @@ export default function TopPicksCarousel({
     const target = Math.max(0, Math.min(index, count - 1))
     const slide = track.children[target]
 
-    // Jump straight to the slide. Smooth scrolling inside a snapping list
-    // does not run in every browser, and an instant move always works.
     requestedRef.current = target
     track.scrollLeft = slide.offsetLeft
     updatePosition()
@@ -154,7 +141,10 @@ export default function TopPicksCarousel({
               >
                 <MealImage src={pick.image_url || ''} alt={`Photo of ${pick.name}`} />
                 <div className="top-pick-labels">
-                  <span className="top-pick-rank">★ Top Pick #{pick.rank}</span>
+                  <span className="top-pick-rank">
+                    <Star size={11} strokeWidth={2.4} aria-hidden="true" />
+                    Top Pick #{pick.rank}
+                  </span>
                   <span className="top-pick-reason">{getPickLabel(pick)}</span>
                 </div>
                 <h3>{pick.name}</h3>
@@ -163,6 +153,7 @@ export default function TopPicksCarousel({
                 </p>
                 <div className="top-pick-footer">
                   <strong>{formatMoney(pick.price)}</strong>
+                  <span className="top-pick-leader" aria-hidden="true" />
                   <Button
                     disabled={!available}
                     onClick={() => onAdd(pick)}
@@ -185,7 +176,7 @@ export default function TopPicksCarousel({
               disabled={atStart}
               aria-label="Previous top pick"
             >
-              ‹
+              <ChevronLeft size={20} strokeWidth={2.2} aria-hidden="true" />
             </button>
 
             <div className="top-picks-dots" role="group" aria-label="Choose a top pick">
@@ -208,7 +199,7 @@ export default function TopPicksCarousel({
               disabled={atEnd}
               aria-label="Next top pick"
             >
-              ›
+              <ChevronRight size={20} strokeWidth={2.2} aria-hidden="true" />
             </button>
           </div>
         )}

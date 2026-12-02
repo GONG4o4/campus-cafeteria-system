@@ -12,10 +12,6 @@ import {
 } from '../../utils/orderIssues'
 import './OrderIssues.css'
 
-// "Report an issue" section on a picked-up order (issue #101).
-//   deadline - { can_report, report_until } for this order, or undefined if no pickup time is saved
-//   issues   - the customer's reports for this order
-//   onChanged() - reloads reports after a change
 export default function OrderIssues({ order, deadline, issues, windowMinutes, onChanged }) {
   const [showForm, setShowForm] = useState(false)
   const [message, setMessage] = useState('')

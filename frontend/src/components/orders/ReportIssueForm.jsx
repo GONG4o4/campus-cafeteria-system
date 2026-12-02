@@ -3,9 +3,6 @@ import Button from '../ui/Button'
 import { reportOrderIssue, uploadIssuePhoto } from '../../requestApi'
 import { MAX_TEXT, validatePhoto, validateReport } from '../../utils/orderIssues'
 
-// Form to report a missing or incorrect item from a picked-up order (issue #101).
-// The backend checks again that the order is yours, the item is in it and the
-// report window is still open.
 export default function ReportIssueForm({ order, onSubmitted, onCancel }) {
   const [orderItemId, setOrderItemId] = useState(order.items.length === 1 ? order.items[0].id : '')
   const [issueType, setIssueType] = useState('')
@@ -14,7 +11,6 @@ export default function ReportIssueForm({ order, onSubmitted, onCancel }) {
   const [photo, setPhoto] = useState(null)
   const [error, setError] = useState('')
   const [sending, setSending] = useState(false)
-  // Blocks a second click right away, before React re-renders the disabled button.
   const inFlight = useRef(false)
 
   const item = order.items.find((line) => line.id === Number(orderItemId))

@@ -1,6 +1,7 @@
 const jwt = require("jsonwebtoken");
+const pool = require("../db");
 
-const authenticateToken = (req, res, next) => {
+const authenticateToken = async (req, res, next) => {
     const authHeader = req.get("Authorization");
 
     if (!authHeader) {
@@ -28,8 +29,9 @@ const authenticateToken = (req, res, next) => {
         });
     }
 
+    let decoded;
     try {
-        const decoded = jwt.verify(token, process.env.JWT_SECRET, {
+        decoded = jwt.verify(token, process.env.JWT_SECRET, {
             algorithms: ["HS256"]
         });
 
@@ -45,17 +47,42 @@ const authenticateToken = (req, res, next) => {
                 message: "Unauthorized"
             });
         }
-
-        req.user = {
-            user_id: decoded.user_id,
-            role: decoded.role
-        };
-
-        next();
-
     } catch (error) {
         return res.status(401).json({
             message: "Unauthorized"
+        });
+    }
+
+    try {
+        const userResult = await pool.query(
+            "SELECT user_id, role, is_active FROM users WHERE user_id = $1",
+            [decoded.user_id]
+        );
+
+        const dbUser = userResult.rows[0];
+
+        if (!dbUser) {
+            return res.status(401).json({
+                message: "Unauthorized"
+            });
+        }
+
+        if (dbUser.is_active === false) {
+            return res.status(403).json({
+                message: "This account has been deactivated. Please contact the administrator."
+            });
+        }
+
+        req.user = {
+            user_id: dbUser.user_id,
+            role: dbUser.role
+        };
+
+        next();
+    } catch (dbError) {
+        console.error("Auth account check failed:", dbError.message);
+        return res.status(500).json({
+            message: "Internal server error"
         });
     }
 };
@@ -81,7 +108,6 @@ const requireRole = (...allowedRoles) => {
 module.exports = {
     authenticateToken,
     requireRole,
-
 
     authenticate: authenticateToken,
     authorizeRoles: requireRole

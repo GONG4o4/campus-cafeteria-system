@@ -9,13 +9,11 @@ router.post("/login", async (req, res) => {
   try {
     const { email, password } = req.body;
 
-
     if (!email || !password) {
       return res.status(400).json({
         message: "Email and password are required",
       });
     }
-
 
     const result = await pool.query(
       `SELECT user_id, fname, lname, email, password, role, is_active
@@ -26,7 +24,6 @@ router.post("/login", async (req, res) => {
 
     const user = result.rows[0];
 
-    
     if (!user || !(await bcrypt.compare(password, user.password))) {
       return res.status(401).json({
         message: "Invalid email or password",
@@ -39,14 +36,12 @@ router.post("/login", async (req, res) => {
       });
     }
 
-
     const token = jwt.sign(
       { user_id: user.user_id, role: user.role },
       process.env.JWT_SECRET,
       { expiresIn: "1h" }
     );
 
-   
     return res.status(200).json({
       message: "Login successful",
       token,
@@ -73,6 +68,12 @@ router.post("/register", async (req, res) => {
 if (!fname || !lname || !email || !password) {
   return res.status(400).json({
     message: "First name, last name, email, and password are required",
+  });
+}
+
+if (typeof password !== "string" || password.length < 8 || password.length > 72) {
+  return res.status(400).json({
+    message: "Password must be 8 to 72 characters.",
   });
 }
 
@@ -116,7 +117,7 @@ return res.status(201).json({
       message: "Internal server error",
     });
   }
-  
+
 });
 
 module.exports = router;

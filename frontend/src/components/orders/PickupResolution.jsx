@@ -5,11 +5,8 @@ import { chooseOrderResolution, getPickupSlots } from '../../requestApi'
 import { getResolutionMessage } from '../../utils/resolution'
 import './PickupResolution.css'
 
-// Shown to the customer for a PAID order whose pickup could not be honoured.
-// The pickup time is never changed for them: they choose another time, ASAP,
-// or ask for a refund (staff refund it by hand in HitPay).
 export default function PickupResolution({ order, onResolved }) {
-  const [mode, setMode] = useState('') // '', 'slot', 'refund'
+  const [mode, setMode] = useState('')
   const [slots, setSlots] = useState([])
   const [time, setTime] = useState('')
   const [busy, setBusy] = useState(false)

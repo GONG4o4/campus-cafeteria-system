@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import Login from './pages/login.jsx'
 import Register from './pages/register.jsx'
+import NotFound from './pages/NotFound.jsx'
 import OrderHistory from './pages/OrderHistory.jsx'
 import Menu from './pages/Menu.jsx'
 import Cart from './pages/Cart.jsx'
@@ -18,7 +19,6 @@ import StaffDailySummary from './pages/StaffDailySummary.jsx'
 import Feedback from './pages/Feedback.jsx'
 import FeedbackInbox from './pages/FeedbackInbox.jsx'
 
-// New Admin Imports from main branch
 import AdminNavigation from './components/AdminNavigation.jsx'
 import AdminOverview from './pages/AdminOverview.jsx'
 import AdminUsers from './pages/AdminUsers.jsx'
@@ -29,6 +29,8 @@ import AdminAuditLogs from './pages/AdminAuditLogs.jsx'
 
 import { useCart } from './hooks/useCart'
 import { getSessionUser } from './authApi.js'
+import { getOrders } from './ordersApi.js'
+import { needsDecision } from './utils/resolution.js'
 import './App.css'
 import './student.css'
 import './pages/StaffDashboard.css'
@@ -60,7 +62,6 @@ const studentPages = [
   'menu', 'cart', 'checkout', 'orders', 'feedback', 'confirmation', 'payment-success', 'payment-cancelled',
 ]
 
-// The landing page is not checked against the backend, so use the saved user.
 function getSavedUser() {
   if (!localStorage.getItem('token')) return null
 
@@ -75,7 +76,7 @@ function getAllowedPage(page, user) {
   if (page.startsWith('staff-') && user?.role !== 'cafeteria_staff') {
     return 'menu'
   }
-  
+
   if (page.startsWith('admin-') && !isAdminRole(user?.role)) {
     return 'menu'
   }
@@ -107,11 +108,12 @@ function getPage(path) {
   if (isAdminPath(path)) {
     return pages[path] || 'admin-overview'
   }
-  return pages[path] || 'login'
+  return pages[path] || 'not-found'
 }
 
 const pages = {
   '/': 'landing',
+  '/login': 'login',
   '/home': 'menu',
   '/menu': 'menu',
   '/cart': 'cart',
@@ -168,6 +170,10 @@ function App() {
     changeQuantity,
     removeItem,
     clearCart,
+    syncCartWithMenu,
+    rememberCheckoutOrder,
+    getPendingCheckoutOrderId,
+    clearPendingCheckoutOrder,
     itemCount,
     total,
     checkoutItems,
@@ -175,17 +181,17 @@ function App() {
 
   const [sessionUser, setSessionUser] = useState(null)
   const [sessionError, setSessionError] = useState('')
-  // Shown on the login page right after signing up.
   const [loginNotice, setLoginNotice] = useState('')
   const [loginEmail, setLoginEmail] = useState('')
 
+  const [, setSessionVersion] = useState(0)
+
   const [page, setPage] = useState(() => {
     const path = window.location.pathname
-    if (path === '/') return 'landing'
-    if (path === '/menu') return 'menu'
-    if (path === '/register') return 'register'
-    if (needsAuthentication(path) && localStorage.getItem('token')) return 'checking'
-    return 'login'
+    if (needsAuthentication(path)) {
+      return localStorage.getItem('token') ? 'checking' : 'login'
+    }
+    return pages[path] || 'not-found'
   })
 
   const [checkingToken, setCheckingToken] = useState(
@@ -193,15 +199,38 @@ function App() {
   )
 
   useEffect(() => {
-    if (!needsAuthentication(window.location.pathname)) return
-
     const token = localStorage.getItem('token')
+
+    if (!needsAuthentication(window.location.pathname)) {
+      if (!token) return
+
+      let cancelled = false
+
+      getSessionUser(token)
+        .then((user) => {
+          if (cancelled) return
+
+          if (user) {
+            setSessionUser(user)
+          } else {
+            localStorage.removeItem('token')
+            localStorage.removeItem('user')
+            clearCart()
+            setSessionUser(null)
+            setSessionVersion((version) => version + 1)
+          }
+        })
+        .catch(() => {})
+
+      return () => { cancelled = true }
+    }
+
     if (!token) {
       localStorage.removeItem('user')
       window.history.replaceState({}, '', '/login')
       return
     }
- 
+
     let cancelled = false
 
     async function checkToken() {
@@ -220,6 +249,8 @@ function App() {
         } else {
           localStorage.removeItem('token')
           localStorage.removeItem('user')
+          clearCart()
+          setSessionError('Your session has expired. Please sign in again.')
           setPage('login')
           window.history.replaceState({}, '', '/login')
         }
@@ -235,7 +266,7 @@ function App() {
 
     checkToken()
     return () => { cancelled = true }
-  }, [])
+  }, [clearCart])
 
   useEffect(() => {
     function handleBack() {
@@ -256,6 +287,48 @@ function App() {
     window.addEventListener('popstate', handleBack)
     return () => window.removeEventListener('popstate', handleBack)
   }, [sessionUser])
+
+  useEffect(() => {
+    if (cart.length === 0 || page === 'payment-success') return
+
+    let active = true
+
+    async function syncPendingOrderCart() {
+      if (!localStorage.getItem('token')) return
+      const pendingOrderId = getPendingCheckoutOrderId()
+      if (!pendingOrderId) return
+
+      try {
+        const order = await getOrders(pendingOrderId)
+        if (!active) return
+
+        if (order.paymentStatus === 'paid' || order.paymentStatus === 'manual_review') {
+          clearCart()
+        } else if (order.status === 'cancelled' && !needsDecision(order)) {
+          clearPendingCheckoutOrder()
+        }
+      } catch {
+        return
+      }
+    }
+
+    syncPendingOrderCart()
+
+    function handleVisibility() {
+      if (document.visibilityState === 'visible') {
+        syncPendingOrderCart()
+      }
+    }
+
+    window.addEventListener('focus', syncPendingOrderCart)
+    document.addEventListener('visibilitychange', handleVisibility)
+
+    return () => {
+      active = false
+      window.removeEventListener('focus', syncPendingOrderCart)
+      document.removeEventListener('visibilitychange', handleVisibility)
+    }
+  }, [cart.length, page, getPendingCheckoutOrderId, clearCart, clearPendingCheckoutOrder])
 
   const handleNavigate = (nextPage, signedInUser) => {
     const user = signedInUser || sessionUser
@@ -297,12 +370,12 @@ function App() {
     window.scrollTo(0, 0)
   }
 
-  function handleAddToCart(item) {
+  function handleAddToCart(item, quantity = 1) {
     if (!localStorage.getItem('token')) {
       handleNavigate('login')
       return
     }
-    addItem(item)
+    addItem(item, quantity)
   }
 
   if (checkingToken) {
@@ -355,6 +428,10 @@ function App() {
     )
   }
 
+  if (page === 'not-found') {
+    return <NotFound onNavigate={handleNavigate} />
+  }
+
   if (!studentPages.includes(page)) {
     return (
       <Login
@@ -375,8 +452,11 @@ function App() {
       itemCount={itemCount}
       onNavigate={handleNavigate}
       authenticated={Boolean(localStorage.getItem('token'))}
+      user={sessionUser || getSavedUser()}
     >
-      {page === 'menu' && <Menu onAdd={handleAddToCart} />}
+      {page === 'menu' && (
+        <Menu onAdd={handleAddToCart} isLoggedIn={Boolean(localStorage.getItem('token'))} cart={cart} />
+      )}
       {page === 'cart' && (
         <Cart
           cart={cart}
@@ -393,6 +473,8 @@ function App() {
           checkoutItems={checkoutItems}
           total={total}
           onNavigate={handleNavigate}
+          onSyncMenu={syncCartWithMenu}
+          onOrderCreated={rememberCheckoutOrder}
         />
       )}
       {page === 'orders' && <OrderHistory />}
@@ -404,7 +486,9 @@ function App() {
           onNavigate={handleNavigate}
         />
       )}
-      {page === 'payment-success' && <PaymentSuccess onNavigate={handleNavigate} />}
+      {page === 'payment-success' && (
+        <PaymentSuccess onNavigate={handleNavigate} onPaymentReceived={clearCart} />
+      )}
       {page === 'payment-cancelled' && <PaymentCancelled onNavigate={handleNavigate} />}
     </CafeteriaLayout>
   )

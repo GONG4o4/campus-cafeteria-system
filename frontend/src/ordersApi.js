@@ -14,7 +14,6 @@ function formatOrder(order) {
     total: Number(order.total_amount),
     pickupType: order.pickup_type || 'asap',
     scheduledPickupAt: order.scheduled_pickup_at || null,
-    // Paid orders whose pickup could not be honoured (see utils/resolution.js).
     resolutionReason: order.resolution_reason || null,
     resolutionStatus: order.resolution_status || null,
     resolutionOutcome: order.resolution_outcome || null,
@@ -103,7 +102,6 @@ export async function getOrders(id, signal) {
   return data.map(formatOrder)
 }
 
-// Asks the backend to check with HitPay if this order has been paid.
 export async function verifyPayment(id) {
   const token = localStorage.getItem('token')
 

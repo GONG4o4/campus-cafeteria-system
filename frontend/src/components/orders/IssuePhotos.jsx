@@ -1,8 +1,6 @@
 import { useEffect, useState } from 'react'
 import { loadIssuePhoto } from '../../requestApi'
 
-// Shows the private photos of a report. Each photo is loaded with the login
-// token (there is no public link) and removed from memory when hidden.
 export default function IssuePhotos({ issueId, photoIds }) {
   const [urls, setUrls] = useState({})
   const [failed, setFailed] = useState(false)
