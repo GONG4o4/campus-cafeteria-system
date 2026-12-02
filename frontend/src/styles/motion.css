@@ -1,0 +1,586 @@
+@keyframes queu-page-enter {
+  0% {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes queu-card-enter {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes queu-aura-breathe {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.85;
+    transform: scale(1.06);
+  }
+}
+
+@keyframes queu-shimmer {
+  0% {
+    background-position: -220% 0;
+  }
+  100% {
+    background-position: 220% 0;
+  }
+}
+
+@keyframes queu-live-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(165, 28, 48, 0.38);
+  }
+  60% {
+    box-shadow: 0 0 0 7px rgba(165, 28, 48, 0);
+  }
+}
+
+@keyframes queu-ready-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(22, 163, 74, 0.36);
+  }
+  60% {
+    box-shadow: 0 0 0 7px rgba(22, 163, 74, 0);
+  }
+}
+
+@keyframes queu-sheen {
+  0% {
+    transform: translateX(-140%) skewX(-22deg);
+  }
+  100% {
+    transform: translateX(260%) skewX(-22deg);
+  }
+}
+
+@keyframes queu-auth-float {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-10px);
+  }
+}
+
+@keyframes queu-auth-zoom {
+  0% {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.customer-layout > .student-page,
+.customer-layout > .order-history,
+.customer-layout > main,
+.staff-content-shell > main,
+.auth-card {
+  animation: queu-page-enter 0.42s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.landing-hero {
+  position: relative;
+  overflow: hidden;
+}
+
+.landing-hero::before {
+  content: '';
+  position: absolute;
+  top: -120px;
+  right: -80px;
+  width: 520px;
+  height: 520px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgba(165, 28, 48, 0.1) 0%,
+    rgba(244, 180, 190, 0.08) 42%,
+    transparent 72%
+  );
+  pointer-events: none;
+  animation: queu-aura-breathe 8s ease-in-out infinite;
+}
+
+.landing-plate {
+  position: relative;
+}
+
+.landing-plate::before {
+  content: '';
+  position: absolute;
+  inset: -14px;
+  border-radius: 50%;
+  border: 1px dashed rgba(165, 28, 48, 0.22);
+  pointer-events: none;
+  animation: queu-aura-breathe 7s ease-in-out infinite;
+}
+
+.landing-plate-badge {
+  backdrop-filter: blur(10px);
+  box-shadow:
+    0 12px 28px rgba(24, 23, 28, 0.14),
+    0 0 0 1px rgba(255, 255, 255, 0.7) inset;
+  transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.28s ease;
+}
+
+.landing-plate:hover .landing-plate-badge {
+  transform: translateY(-4px) scale(1.04);
+  box-shadow: 0 18px 34px rgba(165, 28, 48, 0.2);
+}
+
+.landing-nav a {
+  position: relative;
+  border-bottom-color: transparent !important;
+}
+
+.landing-nav a::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  border-radius: 999px;
+  background: var(--queu-crimson, #a51c30);
+  transform: scaleX(0);
+  transform-origin: center;
+  transition: transform 0.26s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.landing-nav a:hover::after,
+.landing-nav a[aria-current='page']::after {
+  transform: scaleX(1);
+}
+
+.app-button,
+.landing-button,
+.landing-pill,
+.landing-cart,
+.landing-logout {
+  transition:
+    transform 0.16s cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 0.22s ease,
+    background 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease;
+}
+
+.app-button:not(.app-button--secondary):not(.app-button--text):not(:disabled):hover,
+.landing-button:not(.landing-button--outline):hover {
+  box-shadow: 0 10px 22px -8px rgba(165, 28, 48, 0.45);
+}
+
+.app-button--secondary:not(:disabled):hover,
+.landing-cart:hover,
+.landing-logout:hover {
+  box-shadow: 0 8px 18px -10px rgba(24, 23, 28, 0.22);
+}
+
+.app-button:active:not(:disabled),
+.landing-button:active,
+.landing-pill:active,
+.landing-cart:active,
+.landing-logout:active {
+  transform: scale(0.98);
+}
+
+.menu-card,
+.top-pick-card,
+.order-card,
+.cart-item,
+.staff-count,
+.staff-task,
+.staff-queue-card,
+.feedback-card {
+  animation: queu-card-enter 0.44s cubic-bezier(0.16, 1, 0.3, 1) both;
+  transition:
+    transform 0.26s cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 0.26s ease,
+    border-color 0.22s ease;
+}
+
+.menu-card:nth-child(1),
+.top-pick-card:nth-child(1),
+.order-card:nth-child(1),
+.staff-count:nth-child(1),
+.staff-task:nth-child(1),
+.staff-queue-card:nth-child(1) {
+  animation-delay: 0.03s;
+}
+
+.menu-card:nth-child(2),
+.top-pick-card:nth-child(2),
+.order-card:nth-child(2),
+.staff-count:nth-child(2),
+.staff-task:nth-child(2),
+.staff-queue-card:nth-child(2) {
+  animation-delay: 0.07s;
+}
+
+.menu-card:nth-child(3),
+.top-pick-card:nth-child(3),
+.order-card:nth-child(3),
+.staff-count:nth-child(3),
+.staff-task:nth-child(3),
+.staff-queue-card:nth-child(3) {
+  animation-delay: 0.11s;
+}
+
+.menu-card:nth-child(4),
+.top-pick-card:nth-child(4),
+.order-card:nth-child(4),
+.staff-count:nth-child(4),
+.staff-task:nth-child(4),
+.staff-queue-card:nth-child(4) {
+  animation-delay: 0.15s;
+}
+
+.menu-card:nth-child(5),
+.order-card:nth-child(5),
+.staff-count:nth-child(5),
+.staff-queue-card:nth-child(5) {
+  animation-delay: 0.19s;
+}
+
+.menu-card:nth-child(6),
+.order-card:nth-child(6),
+.staff-count:nth-child(6),
+.staff-queue-card:nth-child(6) {
+  animation-delay: 0.23s;
+}
+
+.menu-card:hover,
+.top-pick-card:hover {
+  transform: translateY(-5px);
+  border-color: rgba(165, 28, 48, 0.26);
+  box-shadow:
+    0 18px 36px -12px rgba(24, 23, 28, 0.14),
+    0 8px 18px -8px rgba(165, 28, 48, 0.12);
+}
+
+.menu-card:hover .meal-image-photo,
+.top-pick-card:hover .meal-image-photo {
+  transform: scale(1.06);
+}
+
+.meal-image-photo {
+  transition: transform 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.order-card:hover,
+.staff-queue-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 14px 30px -12px rgba(24, 23, 28, 0.13);
+}
+
+.staff-count,
+.staff-task {
+  position: relative;
+  overflow: hidden;
+}
+
+.staff-count::before,
+.staff-task::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: linear-gradient(90deg, var(--queu-crimson, #a51c30), #e11d48);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.staff-count:hover,
+.staff-task:hover {
+  transform: translateY(-3px);
+  border-color: rgba(165, 28, 48, 0.24);
+  box-shadow: 0 16px 32px -14px rgba(24, 23, 28, 0.16);
+}
+
+.staff-count:hover::before,
+.staff-task:hover::before {
+  transform: scaleX(1);
+}
+
+.staff-sidebar {
+  position: relative;
+}
+
+.staff-sidebar::before {
+  content: '';
+  position: absolute;
+  top: -70px;
+  left: -50px;
+  width: 220px;
+  height: 220px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(165, 28, 48, 0.28) 0%, transparent 70%);
+  pointer-events: none;
+}
+
+.staff-nav-link {
+  transition:
+    background 0.2s ease,
+    color 0.2s ease,
+    transform 0.2s cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 0.2s ease;
+}
+
+.staff-nav-link:hover .staff-nav-icon {
+  transform: translateX(2px) scale(1.06);
+}
+
+.staff-nav-icon {
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.staff-nav-link.is-active {
+  box-shadow: 0 6px 18px -6px rgba(165, 28, 48, 0.45);
+}
+
+.order-status--ready,
+.staff-status-badge--ready {
+  animation: queu-ready-pulse 2.4s ease-in-out infinite;
+}
+
+.order-status--preparing,
+.order-status--needs_decision,
+.staff-attention-badge {
+  animation: queu-live-pulse 2.6s ease-in-out infinite;
+}
+
+.staff-menu-table tbody tr {
+  transition: background 0.16s ease, box-shadow 0.16s ease;
+}
+
+.staff-menu-table tbody tr:hover {
+  background: rgba(165, 28, 48, 0.035);
+}
+
+.auth-showcase {
+  position: relative;
+  overflow: hidden;
+}
+
+.auth-showcase::before {
+  content: '';
+  position: absolute;
+  top: -120px;
+  right: -90px;
+  width: 340px;
+  height: 340px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(244, 180, 190, 0.14) 0%, transparent 70%);
+  pointer-events: none;
+  animation: queu-aura-breathe 10s ease-in-out infinite reverse;
+}
+
+.auth-showcase::after {
+  content: '';
+  position: absolute;
+  bottom: -110px;
+  left: -90px;
+  width: 380px;
+  height: 380px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(165, 28, 48, 0.3) 0%, transparent 70%);
+  pointer-events: none;
+  animation: queu-aura-breathe 9s ease-in-out infinite;
+}
+
+.auth-showcase-brand {
+  position: relative;
+  z-index: 1;
+  animation: queu-page-enter 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.auth-showcase-photo {
+  position: relative;
+  z-index: 1;
+  animation:
+    queu-auth-zoom 0.65s cubic-bezier(0.16, 1, 0.3, 1) both 0.08s,
+    queu-auth-float 6.5s ease-in-out infinite 0.75s;
+  box-shadow:
+    0 24px 50px -12px rgba(0, 0, 0, 0.55),
+    0 0 0 1px rgba(255, 255, 255, 0.08);
+  transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.35s ease;
+}
+
+.auth-showcase-photo:hover {
+  box-shadow:
+    0 28px 58px -10px rgba(165, 28, 48, 0.35),
+    0 0 0 1px rgba(244, 180, 190, 0.28);
+}
+
+.auth-showcase-photo img {
+  transition: transform 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.auth-showcase-photo:hover img {
+  transform: scale(1.06);
+}
+
+.auth-showcase-text {
+  position: relative;
+  z-index: 1;
+}
+
+.auth-showcase-text h2 {
+  animation: queu-page-enter 0.5s cubic-bezier(0.16, 1, 0.3, 1) both 0.16s;
+}
+
+.auth-showcase-text li {
+  animation: queu-page-enter 0.48s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.auth-showcase-text li:nth-child(1) {
+  animation-delay: 0.24s;
+}
+
+.auth-showcase-text li:nth-child(2) {
+  animation-delay: 0.32s;
+}
+
+.auth-showcase-text li:nth-child(3) {
+  animation-delay: 0.4s;
+}
+
+.auth-card {
+  animation: queu-card-enter 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+  transition: box-shadow 0.3s ease;
+}
+
+.auth-card:hover {
+  box-shadow: 0 24px 54px -18px rgba(24, 23, 28, 0.16);
+}
+
+.account-form > * {
+  animation: queu-page-enter 0.42s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.account-form > *:nth-child(1) {
+  animation-delay: 0.06s;
+}
+
+.account-form > *:nth-child(2) {
+  animation-delay: 0.12s;
+}
+
+.account-form > *:nth-child(3) {
+  animation-delay: 0.18s;
+}
+
+.account-form > *:nth-child(4) {
+  animation-delay: 0.24s;
+}
+
+.account-form > *:nth-child(5) {
+  animation-delay: 0.3s;
+}
+
+.account-form button[type='submit'] {
+  transition:
+    transform 0.16s cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 0.22s ease,
+    background 0.2s ease;
+}
+
+.account-form button[type='submit']:not(:disabled):hover {
+  box-shadow: 0 12px 24px -8px rgba(165, 28, 48, 0.42);
+}
+
+.account-form button[type='submit']:not(:disabled):active {
+  transform: scale(0.98);
+}
+
+.password-toggle {
+  transition: background 0.18s ease, color 0.18s ease, transform 0.16s ease;
+}
+
+.password-toggle:active {
+  transform: scale(0.94);
+}
+
+.app-loading {
+  display: inline-block;
+  background: linear-gradient(
+    90deg,
+    var(--queu-muted, #6b7280) 0%,
+    var(--queu-crimson, #a51c30) 50%,
+    var(--queu-muted, #6b7280) 100%
+  );
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  font-weight: 600;
+  animation: queu-shimmer 2.2s linear infinite;
+}
+
+.app-alert {
+  animation: queu-card-enter 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .customer-layout > .student-page,
+  .customer-layout > .order-history,
+  .customer-layout > main,
+  .staff-content-shell > main,
+  .auth-card,
+  .landing-hero::before,
+  .landing-plate::before,
+  .menu-card,
+  .top-pick-card,
+  .order-card,
+  .cart-item,
+  .staff-count,
+  .staff-task,
+  .staff-queue-card,
+  .feedback-card,
+  .order-status--ready,
+  .staff-status-badge--ready,
+  .order-status--preparing,
+  .order-status--needs_decision,
+  .staff-attention-badge,
+  .auth-showcase::before,
+  .auth-showcase::after,
+  .auth-showcase-brand,
+  .auth-showcase-photo,
+  .auth-showcase-text h2,
+  .auth-showcase-text li,
+  .account-form > *,
+  .app-loading,
+  .app-alert {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .app-loading {
+    background: none;
+    color: var(--queu-muted, #6b7280);
+  }
+}

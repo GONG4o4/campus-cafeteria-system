@@ -32,7 +32,7 @@ export default function AdminOverview({ onNavigate }) {
       { label: 'Students', value: report.users.students },
       { label: 'Cafeteria staff', value: report.users.staff },
       { label: 'Total orders', value: report.orders.total_orders },
-      { label: 'Sales (excluding cancelled)', value: formatMoney(report.orders.total_sales) },
+      { label: 'Paid sales (excluding cancelled)', value: formatMoney(report.orders.total_sales) },
       { label: 'Completed sales', value: formatMoney(report.orders.completed_sales) },
     ]
   }
@@ -40,7 +40,7 @@ export default function AdminOverview({ onNavigate }) {
   const tasks = [
     { page: 'admin-users', path: '/admin/users', title: 'User management', text: 'Search users, change roles, and activate or deactivate accounts.' },
     { page: 'admin-staff', path: '/admin/staff', title: 'Staff management', text: 'Create new cafeteria staff accounts.' },
-    { page: 'admin-audit', path: '/admin/audit-logs', title: 'Audit logs', text: 'Review important administrative actions.' },
+    { page: 'admin-logs', path: '/admin/logs', title: 'Audit logs', text: 'Review important administrative actions.' },
   ]
 
   return (

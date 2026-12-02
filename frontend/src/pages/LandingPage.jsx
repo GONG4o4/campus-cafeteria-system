@@ -16,7 +16,6 @@ import {
 } from 'lucide-react'
 import MealImage from '../components/menu/MealImage'
 import CustomerHeader from '../components/CustomerHeader'
-import PenaltyNotice from '../components/PenaltyNotice'
 import { formatMoney } from '../utils/orders'
 import { getTopPicks } from '../menuApi'
 import './LandingPage.css'
@@ -157,12 +156,6 @@ export default function LandingPage({ onNavigate, user = null, itemCount = 0 }) 
       />
 
       <main id="landing-main">
-        {loggedIn && !isStaff && (
-          <div className="landing-container landing-penalty">
-            <PenaltyNotice />
-          </div>
-        )}
-
         <section className="landing-hero" aria-labelledby="landing-title">
           <div className="landing-container landing-hero-content">
             <div>

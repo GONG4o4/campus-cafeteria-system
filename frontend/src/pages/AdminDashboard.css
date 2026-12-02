@@ -1,7 +1,18 @@
+.staff-page section + section {
+  margin-top: 28px;
+}
+
+.staff-page section > h2 {
+  margin: 0 0 14px;
+  font-size: 1.08rem;
+  font-weight: 700;
+  color: var(--queu-ink, #18171c);
+}
+
 .admin-cards {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 20px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
 }
 
 .admin-cards .staff-count {
@@ -15,8 +26,9 @@
 .admin-search label {
   display: block;
   margin-bottom: 8px;
-  font-weight: bold;
-  font-size: 14px;
+  font-weight: 700;
+  font-size: 0.85rem;
+  color: var(--queu-ink, #18171c);
 }
 
 .admin-search div {
@@ -27,34 +39,52 @@
 .admin-search input {
   flex: 1;
   min-width: 0;
-  padding: 12px 14px;
-  border: 1px solid #e9dcc3;
-  border-radius: 12px;
-  background: #fffcf5;
+  min-height: 44px;
+  padding: 10px 14px;
+  border: 1px solid var(--queu-border-input, #d4d4d8);
+  border-radius: var(--queu-radius-control, 12px);
+  background: var(--queu-surface, #ffffff);
+  color: var(--queu-ink, #18171c);
   font: inherit;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.admin-search input:focus {
+  outline: none;
+  border-color: var(--queu-crimson, #a51c30);
+  box-shadow: 0 0 0 3px rgba(165, 28, 48, 0.14);
 }
 
 .staff-menu-table select {
-  padding: 8px 10px;
-  border: 1px solid #e9dcc3;
+  min-height: 38px;
+  padding: 6px 10px;
+  border: 1px solid var(--queu-border-input, #d4d4d8);
   border-radius: 10px;
-  background: #fffcf5;
+  background: var(--queu-surface, #ffffff);
+  color: var(--queu-ink, #18171c);
   font: inherit;
 }
 
+.staff-menu-table select:focus {
+  outline: none;
+  border-color: var(--queu-crimson, #a51c30);
+  box-shadow: 0 0 0 3px rgba(165, 28, 48, 0.14);
+}
+
 .admin-badge {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
   padding: 4px 10px;
   border-radius: 999px;
-  background: #e3f1e5;
-  color: #2f6b3a;
-  font-size: 13px;
-  font-weight: bold;
+  background: #dcfce7;
+  color: #166534;
+  font-size: 0.78rem;
+  font-weight: 700;
 }
 
 .admin-badge--off {
-  background: #f6dcdf;
-  color: #a51c30;
+  background: #ffe4e6;
+  color: var(--queu-crimson, #a51c30);
 }
 
 .admin-empty {
@@ -70,12 +100,13 @@
   align-items: center;
   gap: 10px;
   margin-bottom: 8px;
-  font-weight: bold;
+  font-weight: 700;
+  color: var(--queu-ink, #18171c);
 }
 
 @media (max-width: 1000px) {
   .admin-cards {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 

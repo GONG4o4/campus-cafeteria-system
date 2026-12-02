@@ -1191,7 +1191,9 @@ animation: none !important;
 padding: 24px 16px 56px;
 }
 }
-.customer-header {
+.customer-header,
+.landing-page.customer-header {
 position: relative;
-z-index: 10;
+z-index: 80;
+overflow: visible;
 }
