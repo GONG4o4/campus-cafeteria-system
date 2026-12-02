@@ -1,14 +1,3 @@
-// Sales statistics for the staff summary page and the admin reports page.
-//
-// period can be "day", "week", "month" or "year".
-// All dates use Asia/Manila time, the same as orders.order_date.
-// Cancelled orders are never counted as sales.
-// Items that staff confirmed as missing or incorrect (resolved reports,
-// issue #101) are taken off: order_issue_adjustments for order totals and
-// order_item_sales for item quantities (both from migration 013).
-
-// unit  = the PostgreSQL date_trunc unit
-// count = how many bars to show in the trend chart
 const PERIODS = {
     day: { unit: "day", count: 14 },
     week: { unit: "week", count: 12 },
@@ -18,6 +7,11 @@ const PERIODS = {
 
 const TOP_ITEMS_LIMIT = 5;
 
+const PAID_CONFIRMED_ORDER = `EXISTS (
+    SELECT 1 FROM payments p
+    WHERE p.order_id = o.order_id AND p.status = 'paid'
+) AND (o.resolution_status IS NULL OR o.resolution_status = 'resolved')`;
+
 function isValidPeriod(period) {
     return Object.prototype.hasOwnProperty.call(PERIODS, period);
 }
@@ -25,8 +19,6 @@ function isValidPeriod(period) {
 async function getSalesStats(db, period) {
     const { unit, count } = PERIODS[period];
 
-    // One row per day / week / month / year, oldest first.
-    // generate_series makes sure empty periods still show up as 0.
     const trend = await db.query(
         `WITH today AS (
             SELECT (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Manila')::date AS d
@@ -46,6 +38,7 @@ async function getSalesStats(db, period) {
          FROM buckets b
          LEFT JOIN orders o
             ON o.status <> 'cancelled'
+           AND ${PAID_CONFIRMED_ORDER}
            AND o.order_date >= b.start_date
            AND o.order_date < (b.start_date + ('1 ' || $1)::interval)::date
          LEFT JOIN order_issue_adjustments adj ON adj.order_id = o.order_id
@@ -54,7 +47,6 @@ async function getSalesStats(db, period) {
         [unit, count]
     );
 
-    // Top meals in the current day / week / month / year.
     const topItems = await db.query(
         `SELECT
             mi.menu_item_id,
@@ -65,6 +57,7 @@ async function getSalesStats(db, period) {
          JOIN orders o ON o.order_id = oi.order_id
          JOIN menu_items mi ON mi.menu_item_id = oi.menu_item_id
          WHERE o.status <> 'cancelled'
+           AND ${PAID_CONFIRMED_ORDER}
            AND o.order_date >= date_trunc($1, (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Manila')::date::timestamp)::date
          GROUP BY mi.menu_item_id, mi.name
          HAVING SUM(oi.quantity) > 0
@@ -80,7 +73,6 @@ async function getSalesStats(db, period) {
         sales: Number(row.sales)
     }));
 
-    // The last row is the current period, the one before it is the previous one.
     const empty = { start_date: null, orders: 0, completed: 0, sales: 0 };
     const current = rows[rows.length - 1] || empty;
     const previous = rows[rows.length - 2] || empty;

@@ -9,7 +9,6 @@ const ROLES = ["student", "cafeteria_staff", "super_admin"];
 const SETTINGS = ["allow_registration"];
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-// Columns that are safe to send back. Never include the password hash.
 const USER_COLUMNS = "user_id, fname, lname, email, role, is_active, created_at";
 
 function parseId(value) {
@@ -62,7 +61,6 @@ async function addAuditLog(client, actorId, action, targetType, targetId, detail
     );
 }
 
-// Sensitive changes need the admin to type their password again.
 async function checkPassword(client, userId, password) {
     if (typeof password !== "string" || password.length === 0 || password.length > 72) {
         return false;
@@ -80,8 +78,6 @@ async function checkPassword(client, userId, password) {
     return bcrypt.compare(password, result.rows[0].password);
 }
 
-// The JWT can be up to 1 hour old, so check the database to make sure
-// the admin is still an active super admin.
 async function requireActiveSuperAdmin(req, res, next) {
     try {
         const result = await pool.query(
@@ -105,7 +101,6 @@ async function requireActiveSuperAdmin(req, res, next) {
 
 router.use(authenticateToken, requireRole("super_admin"), requireActiveSuperAdmin);
 
-// GET /api/admin/users?search=
 router.get("/users", async (req, res) => {
     let search = req.query.search;
 
@@ -137,7 +132,6 @@ router.get("/users", async (req, res) => {
     }
 });
 
-// POST /api/admin/staff
 router.post("/staff", async (req, res) => {
     const body = req.body;
 
@@ -215,8 +209,6 @@ router.post("/staff", async (req, res) => {
     }
 });
 
-// Shared code for changing a user's role or status.
-// "change" is { role } or { is_active }.
 async function updateUser(req, res, change) {
     const targetId = parseId(req.params.id);
 
@@ -240,8 +232,6 @@ async function updateUser(req, res, change) {
             return res.status(403).json({ message: "Password confirmation failed." });
         }
 
-        // Lock every active super admin row so two admins cannot
-        // remove the last super admin at the same time.
         const admins = await client.query(
             `SELECT user_id FROM users
              WHERE role = 'super_admin' AND is_active = true
@@ -315,7 +305,6 @@ async function updateUser(req, res, change) {
     }
 }
 
-// PATCH /api/admin/users/:id/role
 router.patch("/users/:id/role", async (req, res) => {
     const body = req.body;
 
@@ -330,7 +319,6 @@ router.patch("/users/:id/role", async (req, res) => {
     return updateUser(req, res, { role: body.role });
 });
 
-// PATCH /api/admin/users/:id/status
 router.patch("/users/:id/status", async (req, res) => {
     const body = req.body;
 
@@ -345,7 +333,6 @@ router.patch("/users/:id/status", async (req, res) => {
     return updateUser(req, res, { is_active: body.is_active });
 });
 
-// GET /api/admin/reports
 router.get("/reports", async (req, res) => {
     try {
         const users = await pool.query(
@@ -358,31 +345,48 @@ router.get("/reports", async (req, res) => {
              FROM users`
         );
 
+        const paidConfirmed = `EXISTS (
+            SELECT 1 FROM payments p
+            WHERE p.order_id = o.order_id AND p.status = 'paid'
+        ) AND (o.resolution_status IS NULL OR o.resolution_status = 'resolved')`;
+
         const orders = await pool.query(
             `SELECT
-                COUNT(*)::int AS total_orders,
-                COUNT(*) FILTER (WHERE status = 'pending')::int AS pending,
-                COUNT(*) FILTER (WHERE status = 'preparing')::int AS preparing,
-                COUNT(*) FILTER (WHERE status = 'ready')::int AS ready,
-                COUNT(*) FILTER (WHERE status = 'picked_up')::int AS picked_up,
-                COUNT(*) FILTER (WHERE status = 'cancelled')::int AS cancelled,
-                -- Items confirmed as missing or incorrect (issue #101) are taken off sales.
-                COALESCE(SUM(total_amount - COALESCE(adj.issue_value, 0)) FILTER (WHERE status <> 'cancelled'), 0) AS total_sales,
-                COALESCE(SUM(total_amount - COALESCE(adj.issue_value, 0)) FILTER (WHERE status = 'picked_up'), 0) AS completed_sales
-             FROM orders
-             LEFT JOIN order_issue_adjustments adj USING (order_id)`
+                COUNT(*) FILTER (
+                    WHERE ${paidConfirmed}
+                       OR (o.status = 'cancelled' AND EXISTS (
+                           SELECT 1 FROM payments p WHERE p.order_id = o.order_id AND p.status IN ('paid', 'refunded')
+                       ))
+                )::int AS total_orders,
+                COUNT(*) FILTER (WHERE o.status = 'pending' AND ${paidConfirmed})::int AS pending,
+                COUNT(*) FILTER (WHERE o.status = 'preparing' AND ${paidConfirmed})::int AS preparing,
+                COUNT(*) FILTER (WHERE o.status = 'ready' AND ${paidConfirmed})::int AS ready,
+                COUNT(*) FILTER (WHERE o.status = 'picked_up' AND ${paidConfirmed})::int AS picked_up,
+                COUNT(*) FILTER (WHERE o.status = 'no_show' AND ${paidConfirmed})::int AS no_show,
+                COUNT(*) FILTER (
+                    WHERE o.status = 'cancelled'
+                      AND EXISTS (
+                          SELECT 1 FROM payments p WHERE p.order_id = o.order_id AND p.status IN ('paid', 'refunded')
+                      )
+                )::int AS cancelled,
+                COALESCE(SUM(o.total_amount - COALESCE(adj.issue_value, 0)) FILTER (WHERE o.status <> 'cancelled' AND ${paidConfirmed}), 0) AS total_sales,
+                COALESCE(SUM(o.total_amount - COALESCE(adj.issue_value, 0)) FILTER (WHERE o.status = 'picked_up' AND ${paidConfirmed}), 0) AS completed_sales
+             FROM orders o
+             LEFT JOIN order_issue_adjustments adj ON adj.order_id = o.order_id`
         );
 
         const daily = await pool.query(
             `SELECT
-                TO_CHAR(order_date, 'YYYY-MM-DD') AS date,
+                TO_CHAR(o.order_date, 'YYYY-MM-DD') AS date,
                 COUNT(*)::int AS orders,
-                COALESCE(SUM(total_amount - COALESCE(adj.issue_value, 0)) FILTER (WHERE status <> 'cancelled'), 0) AS sales
-             FROM orders
-             LEFT JOIN order_issue_adjustments adj USING (order_id)
-             WHERE order_date > (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Manila')::date - 7
-             GROUP BY order_date
-             ORDER BY order_date DESC`
+                COALESCE(SUM(o.total_amount - COALESCE(adj.issue_value, 0)), 0) AS sales
+             FROM orders o
+             LEFT JOIN order_issue_adjustments adj ON adj.order_id = o.order_id
+             WHERE o.order_date > (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Manila')::date - 7
+               AND o.status <> 'cancelled'
+               AND ${paidConfirmed}
+             GROUP BY o.order_date
+             ORDER BY o.order_date DESC`
         );
 
         const topItems = await pool.query(
@@ -394,6 +398,7 @@ router.get("/reports", async (req, res) => {
              JOIN orders o ON o.order_id = oi.order_id
              JOIN menu_items mi ON mi.menu_item_id = oi.menu_item_id
              WHERE o.status <> 'cancelled'
+               AND ${paidConfirmed}
                AND oi.quantity > 0
              GROUP BY mi.menu_item_id, mi.name
              ORDER BY quantity DESC, mi.name ASC
@@ -413,7 +418,6 @@ router.get("/reports", async (req, res) => {
     }
 });
 
-// GET /api/admin/audit-logs?limit=
 router.get("/audit-logs", async (req, res) => {
     let limit = 50;
 
@@ -450,7 +454,6 @@ router.get("/audit-logs", async (req, res) => {
     }
 });
 
-// GET /api/admin/settings
 router.get("/settings", async (req, res) => {
     try {
         const result = await pool.query(
@@ -474,7 +477,6 @@ router.get("/settings", async (req, res) => {
     }
 });
 
-// PUT /api/admin/settings  body: { allow_registration: true }
 router.put("/settings", async (req, res) => {
     const body = req.body;
 

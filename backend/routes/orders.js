@@ -10,29 +10,22 @@ const { UNPAID_WINDOW_MINUTES, getTodaySlots, checkScheduledPickup } = require("
 
 const router = express.Router();
 
-// Anti-spam limit: how many unpaid orders a customer can have at once.
-// Only orders placed in the last UNPAID_WINDOW_MINUTES count (set in
-// services/pickupSchedule.js), so an old abandoned checkout does not
-// block the customer forever.
 const MAX_UNPAID_ORDERS = 2;
 
 const orderSelect = `
     SELECT o.order_id, o.queue_number, o.status, o.total_amount, o.order_date,
-           TO_CHAR(o.ordered_at, 'YYYY-MM-DD"T"HH24:MI:SS.MS') AS ordered_at,
+           TO_CHAR((o.ordered_at AT TIME ZONE current_setting('TimeZone')) AT TIME ZONE 'Asia/Manila', 'YYYY-MM-DD"T"HH24:MI:SS.MS') AS ordered_at,
            o.pickup_type,
            TO_CHAR(o.scheduled_pickup_at AT TIME ZONE 'Asia/Manila', 'YYYY-MM-DD"T"HH24:MI:SS') AS scheduled_pickup_at,
-           -- Payment resolution (migration 010). resolution_status is NULL for
-           -- an ordinary order, 'open' / 'refund_requested' while the customer
-           -- or staff still has to decide, and 'resolved' afterwards.
            o.resolution_reason,
            o.resolution_status,
            o.resolution_outcome,
            TO_CHAR(o.requested_pickup_at AT TIME ZONE 'Asia/Manila', 'YYYY-MM-DD"T"HH24:MI:SS') AS requested_pickup_at,
            COALESCE((
-               SELECT p.status 
-               FROM payments p 
-               WHERE p.order_id = o.order_id 
-               ORDER BY p.payment_id DESC 
+               SELECT p.status
+               FROM payments p
+               WHERE p.order_id = o.order_id
+               ORDER BY p.payment_id DESC
                LIMIT 1
            ), 'unpaid') AS payment_status,
            COALESCE((
@@ -67,8 +60,6 @@ router.get("/", authenticateToken, requireRole("student"), async (req, res) => {
     }
 });
 
-// The no-show policy shown at checkout. The numbers come from the
-// database so the checkout warning always matches what the backend enforces.
 router.get("/no-show-policy", authenticateToken, requireRole("student"), async (req, res) => {
     try {
         const policy = await getPolicy(pool);
@@ -81,10 +72,6 @@ router.get("/no-show-policy", authenticateToken, requireRole("student"), async (
     }
 });
 
-// Pickup times the customer can choose for scheduled pickup TODAY,
-// with how many places are left in each. Times that are too soon,
-// already passed, or outside cafeteria hours are not listed.
-// Must stay above "/:id" so "pickup-slots" is not read as an order ID.
 router.get("/pickup-slots", authenticateToken, requireRole("student"), async (req, res) => {
     try {
         const data = await getTodaySlots(pool);
@@ -97,8 +84,6 @@ router.get("/pickup-slots", authenticateToken, requireRole("student"), async (re
     }
 });
 
-// The logged-in student's own no-show history and restriction status.
-// Must stay above "/:id" so "penalty-status" is not read as an order ID.
 router.get("/penalty-status", authenticateToken, requireRole("student"), async (req, res) => {
     try {
         const summary = await getPenaltySummary(pool, req.user.user_id);
@@ -137,9 +122,6 @@ router.get("/:id", authenticateToken, requireRole("student"), async (req, res) =
     }
 });
 
-// Called by the payment success page. Asks HitPay directly if the order
-// was paid, and if so assigns the queue number. This works even when HitPay
-// cannot reach our webhook (for example when the backend runs on localhost).
 router.post("/:id/verify-payment", authenticateToken, requireRole("student"), async (req, res) => {
     const id = Number(req.params.id);
 
@@ -148,7 +130,6 @@ router.post("/:id/verify-payment", authenticateToken, requireRole("student"), as
     }
 
     try {
-        // Only look at the student's own order.
         const paymentResult = await pool.query(
             `SELECT p.checkout_session_id, p.status
              FROM payments p
@@ -165,8 +146,6 @@ router.post("/:id/verify-payment", authenticateToken, requireRole("student"), as
 
         const payment = paymentResult.rows[0];
 
-        // Already paid, cancelled, in manual review or refunded: nothing to
-        // check with HitPay.
         if (payment.status !== "pending") {
             return res.json({ payment_status: payment.status });
         }
@@ -182,7 +161,8 @@ router.post("/:id/verify-payment", authenticateToken, requireRole("student"), as
                 client,
                 payment.checkout_session_id,
                 hitpayPayment.amount,
-                `verify_${payment.checkout_session_id}_${Date.now()}`
+                `verify_${payment.checkout_session_id}`.slice(0, 150),
+                hitpayPayment.currency ?? null
             );
 
             return { commit: COMMITTED_RESULTS.includes(outcome), value: outcome };
@@ -192,12 +172,10 @@ router.post("/:id/verify-payment", authenticateToken, requireRole("student"), as
             return res.json({ payment_status: "paid" });
         }
 
-        // Paid, but the pickup needs a decision (see services/orderResolution.js).
         if (result === "paid_needs_resolution") {
             return res.json({ payment_status: "paid", resolution_status: "open" });
         }
 
-        // The amount did not match. It is recorded and staff will review it.
         if (result === "manual_review" || result === "already_handled") {
             return res.json({ payment_status: "manual_review" });
         }
@@ -209,10 +187,6 @@ router.post("/:id/verify-payment", authenticateToken, requireRole("student"), as
     }
 });
 
-// The customer's decision for a paid order whose pickup could not be honoured.
-//   { "choice": "slot", "time": "10:30" }  another pickup time today
-//   { "choice": "asap" }                   normal queue
-//   { "choice": "refund" }                 refund request (staff refund it by hand in HitPay)
 router.post("/:id/resolution", authenticateToken, requireRole("student"), async (req, res) => {
     const id = Number(req.params.id);
 
@@ -252,8 +226,8 @@ router.post("/:id/resolution", authenticateToken, requireRole("student"), async 
 });
 
 const toCents = (price) => {
-     const [whole, fraction = ""] = String(price).split(".");
-     return BigInt(whole) * 100n + BigInt(fraction.padEnd(2, "0"));
+     const [whole, fraction = ""] = String(price).trim().split(".");
+     return BigInt(whole) * 100n + BigInt(fraction.slice(0, 2).padEnd(2, "0"));
 };
 
 const toAmount = (cents) => {
@@ -269,8 +243,6 @@ router.post("/", authenticateToken, requireRole("student"), async (req, res) => 
             });
         }
 
-        // The customer must tick the no-show policy checkbox at checkout.
-        // Checked here too, so calling the API directly cannot skip it.
         if (req.body?.acknowledge_no_show_policy !== true) {
             return res.status(400).json({
                 message: "Please confirm that you have read the pickup and no-show policy before placing your order.",
@@ -278,14 +250,23 @@ router.post("/", authenticateToken, requireRole("student"), async (req, res) => 
             });
         }
 
-        // Pickup choice. Leaving it out means ASAP, so older clients still work.
-        // { "type": "asap" } or { "type": "scheduled", "time": "10:30" }
         const pickup = req.body?.pickup === undefined ? { type: "asap" } : req.body.pickup;
 
         if (!pickup || typeof pickup !== "object" || !["asap", "scheduled"].includes(pickup.type)) {
             return res.status(400).json({
                 message: "Choose ASAP or a scheduled pickup time.",
                 code: "INVALID_PICKUP"
+            });
+        }
+
+        const expectedTotalRaw = req.body?.expected_total;
+        if (
+            expectedTotalRaw !== undefined &&
+            !/^\d{1,10}(\.\d{1,2})?$/.test(String(expectedTotalRaw).trim())
+        ) {
+            return res.status(400).json({
+                message: "Invalid expected order total",
+                code: "INVALID_EXPECTED_TOTAL"
             });
         }
 
@@ -301,27 +282,28 @@ router.post("/", authenticateToken, requireRole("student"), async (req, res) => 
                 seenIds.add(item.menu_item_id);
             }
 
-            let client;
+        let createdOrder = null;
 
-            try {
-                client = await pool.connect();
-                await client.query("BEGIN");
-
-                // Customers with an active no-show restriction cannot order.
+        try {
+            const txOutcome = await runInTransaction(pool, async (client) => {
                 const restriction = await findActiveRestriction(client, req.user.user_id);
 
                 if (restriction) {
-                    await client.query("ROLLBACK");
-                    return res.status(403).json({
-                        message: `Your account cannot place orders until ${restriction.ends_at} because of uncollected orders.`,
-                        code: "ORDERING_RESTRICTED",
-                        restriction: restriction
-                    });
+                    return {
+                        commit: false,
+                        value: {
+                            error: {
+                                status: 403,
+                                body: {
+                                    message: `Your account cannot place orders until ${restriction.ends_at} because of uncollected orders.`,
+                                    code: "ORDERING_RESTRICTED",
+                                    restriction: restriction
+                                }
+                            }
+                        }
+                    };
                 }
 
-                // Anti-spam: a customer can only have a few unpaid orders at
-                // a time. Locking the user's row first makes two quick clicks
-                // wait for each other, so both cannot slip past the count.
                 await client.query(
                     "SELECT user_id FROM users WHERE user_id = $1 FOR UPDATE",
                     [req.user.user_id]
@@ -341,33 +323,44 @@ router.post("/", authenticateToken, requireRole("student"), async (req, res) => 
                 );
 
                 if (unpaidResult.rows[0].count >= MAX_UNPAID_ORDERS) {
-                    await client.query("ROLLBACK");
-                    return res.status(429).json({
-                        message: `You already have ${MAX_UNPAID_ORDERS} unpaid orders. Please pay for or cancel one in your Order history before placing a new order.`,
-                        code: "TOO_MANY_UNPAID_ORDERS"
-                    });
+                    return {
+                        commit: false,
+                        value: {
+                            error: {
+                                status: 429,
+                                body: {
+                                    message: `You already have ${MAX_UNPAID_ORDERS} unpaid orders. Please complete payment in your open HitPay tab or cancel an unpaid order in Order History before placing a new order.`,
+                                    code: "TOO_MANY_UNPAID_ORDERS"
+                                }
+                            }
+                        }
+                    };
                 }
 
-                // Scheduled pickup: check the time and reserve a place in
-                // its slot. Done inside this transaction so the slot count
-                // and the new order are saved together.
                 let scheduledAt = null;
 
                 if (pickup.type === "scheduled") {
                     const check = await checkScheduledPickup(client, pickup.time);
 
                     if (check.error) {
-                        await client.query("ROLLBACK");
-                        return res.status(check.full ? 409 : 400).json({
-                            message: check.error,
-                            code: check.full ? "PICKUP_SLOT_FULL" : "INVALID_PICKUP_TIME"
-                        });
+                        return {
+                            commit: false,
+                            value: {
+                                error: {
+                                    status: check.full ? 409 : 400,
+                                    body: {
+                                        message: check.error,
+                                        code: check.full ? "PICKUP_SLOT_FULL" : "INVALID_PICKUP_TIME"
+                                    }
+                                }
+                            }
+                        };
                     }
 
                     scheduledAt = check.scheduledAt;
                 }
 
-                const ids = items.map(item => item.menu_item_id);
+                const ids = items.map((item) => item.menu_item_id);
                 const menuResult = await client.query(
                     `SELECT menu_item_id, price, is_available, name
                     FROM menu_items
@@ -377,17 +370,22 @@ router.post("/", authenticateToken, requireRole("student"), async (req, res) => 
                     [ids]
                 );
                 const menuMap = new Map(
-                    menuResult.rows.map(item => [item.menu_item_id, item])
+                    menuResult.rows.map((item) => [item.menu_item_id, item])
                 );
                 let totalCents = 0n;
                 const orderItems = [];
+                const unavailableNames = [];
+                let missingItem = false;
+
                 for (const item of items) {
                     const menuItem = menuMap.get(item.menu_item_id);
-                    if (!menuItem || !menuItem.is_available) {
-                        await client.query("ROLLBACK");
-                        return res.status(400).json({
-                            message: "Menu item does not exist or is unavailable"
-                        });
+                    if (!menuItem) {
+                        missingItem = true;
+                        continue;
+                    }
+                    if (!menuItem.is_available) {
+                        unavailableNames.push(menuItem.name);
+                        continue;
                     }
 
                     const unitCents = toCents(menuItem.price);
@@ -404,11 +402,59 @@ router.post("/", authenticateToken, requireRole("student"), async (req, res) => 
                     });
                 }
 
+                if (missingItem || unavailableNames.length > 0) {
+                    const message = unavailableNames.length > 0
+                        ? `${unavailableNames.join(", ")} ${unavailableNames.length === 1 ? "is" : "are"} currently unavailable.`
+                        : "Menu item does not exist or is unavailable";
+                    return {
+                        commit: false,
+                        value: {
+                            error: {
+                                status: 400,
+                                body: { message, code: "ITEM_UNAVAILABLE" }
+                            }
+                        }
+                    };
+                }
+
+                if (totalCents <= 0n) {
+                    return {
+                        commit: false,
+                        value: {
+                            error: {
+                                status: 400,
+                                body: { message: "Order total must be greater than zero" }
+                            }
+                        }
+                    };
+                }
+
                 if (totalCents > 9999999999n) {
-                    await client.query("ROLLBACK");
-                    return res.status(400).json({
-                        message: "Order total exceeds the allowed amount"
-                    });
+                    return {
+                        commit: false,
+                        value: {
+                            error: {
+                                status: 400,
+                                body: { message: "Order total exceeds the allowed amount" }
+                            }
+                        }
+                    };
+                }
+
+                if (expectedTotalRaw !== undefined && toCents(expectedTotalRaw) !== totalCents) {
+                    return {
+                        commit: false,
+                        value: {
+                            error: {
+                                status: 409,
+                                body: {
+                                    message: `Menu prices were updated. Your new order total is ₱${toAmount(totalCents)}. Please review the updated total and try again.`,
+                                    code: "PRICE_CHANGED",
+                                    total_amount: toAmount(totalCents)
+                                }
+                            }
+                        }
+                    };
                 }
 
                 const dateResult = await client.query(
@@ -418,8 +464,6 @@ router.post("/", authenticateToken, requireRole("student"), async (req, res) => 
 
                 const orderDate = dateResult.rows[0].order_date;
 
-                // Save which policy version the customer accepted.
-                // The time is the server's time, not the browser's.
                 const policy = await getPolicy(client);
 
                 const orderResult = await client.query(
@@ -444,50 +488,62 @@ router.post("/", authenticateToken, requireRole("student"), async (req, res) => 
                     );
                 }
 
-                const clientUrl = process.env.CLIENT_URL || 'http://localhost:5173';
-                const redirectUrl = `${clientUrl}/payment/success?order_id=${order.order_id}`;
+                return { commit: true, value: { order } };
+            });
 
-                const hitpayData = await createPaymentRequest(
-                    order.order_id,
-                    order.total_amount,
-                    redirectUrl
-                );
+            if (txOutcome.error) {
+                return res.status(txOutcome.error.status).json(txOutcome.error.body);
+            }
 
-                await client.query(
-                    `INSERT INTO payments (order_id, checkout_session_id, reference_number, amount, status) VALUES ($1, $2, $3, $4, 'pending')`,
-                    [order.order_id, hitpayData.paymentRequestId, hitpayData.referenceNumber, order.total_amount]
-                );
+            createdOrder = txOutcome.order;
 
-                await client.query("COMMIT");
+            const clientUrl = process.env.CLIENT_URL || 'http://localhost:5173';
+            const redirectUrl = `${clientUrl}/payment/success?order_id=${createdOrder.order_id}`;
 
-                return res.status(201).json({
-                    message: "Order created. Please complete payment.",
-                    order_id: order.order_id,
-                    checkout_url: hitpayData.checkoutUrl,
-                    total_amount: order.total_amount
-                });
+            const hitpayData = await createPaymentRequest(
+                createdOrder.order_id,
+                createdOrder.total_amount,
+                redirectUrl
+            );
 
-} catch (error){
-    if (client) {
-        try {
-            await client.query("ROLLBACK");
-        } catch (rollbackError){
-            console.error("Order rollback failed:", rollbackError.message);
+            await pool.query(
+                `INSERT INTO payments (order_id, checkout_session_id, reference_number, amount, currency, status)
+                 VALUES ($1, $2, $3, $4, $5, 'pending')`,
+                [
+                    createdOrder.order_id,
+                    hitpayData.paymentRequestId,
+                    hitpayData.referenceNumber,
+                    createdOrder.total_amount,
+                    hitpayData.currency || process.env.HITPAY_CURRENCY || 'PHP'
+                ]
+            );
+
+            return res.status(201).json({
+                message: "Order created. Please complete payment.",
+                order_id: createdOrder.order_id,
+                checkout_url: hitpayData.checkoutUrl,
+                total_amount: createdOrder.total_amount
+            });
+        } catch (error) {
+            if (createdOrder) {
+                try {
+                    await pool.query(
+                        `UPDATE orders
+                         SET status = 'cancelled', updated_at = CURRENT_TIMESTAMP
+                         WHERE order_id = $1 AND status = 'pending'`,
+                        [createdOrder.order_id]
+                    );
+                } catch (cancelError) {
+                    console.error("Compensating order cancel failed:", cancelError.message);
+                }
+            }
+
+            console.error("Order creation failed: ", error.message);
+
+            return res.status(500).json({
+                message: "Failed to create order"
+            });
         }
-    }
-
-    console.error("Order creation failed: ", error.message);
-
-    return res.status(500).json({
-        message: "Failed to create order",
-        details: error.message
-    });
-
-    } finally {
-        if (client) {
-            client.release();
-        }
-    }
 });
 
 router.patch("/:id/cancel", authenticateToken, requireRole("student"), async (req, res) => {
@@ -501,24 +557,119 @@ router.patch("/:id/cancel", authenticateToken, requireRole("student"), async (re
     return res.status(400).json({ message: "Invalid order ID" });
   }
 
-  let client;
   try {
-    client = await pool.connect();
-    await client.query("BEGIN");
+    const outcome = await runInTransaction(pool, async (client) => {
+      const existing = await client.query(
+        `SELECT order_id, status, pickup_type, scheduled_pickup_at, resolution_status
+         FROM orders
+         WHERE order_id = $1 AND user_id = $2
+         FOR UPDATE`,
+        [id, req.user.user_id]
+      );
 
-    const updated = await client.query(
-      `UPDATE orders
-       SET status = 'cancelled',
-           updated_at = CURRENT_TIMESTAMP
-       WHERE order_id = $1
-         AND user_id = $2
-         AND status = 'pending'
-         AND (resolution_status IS NULL OR resolution_status = 'resolved')
-       RETURNING order_id, status`,
-      [id, req.user.user_id]
-    );
+      if (existing.rows.length === 0) {
+        return { commit: false, value: { error: { status: 404, message: "Order not found" } } };
+      }
 
-    if (updated.rows.length > 0) {
+      const order = existing.rows[0];
+
+      if (order.resolution_status === "refund_requested") {
+        return {
+          commit: false,
+          value: {
+            error: {
+              status: 409,
+              message: "Your refund request has already been sent. Please wait for the cafeteria staff."
+            }
+          }
+        };
+      }
+
+      if (order.resolution_status === "open") {
+        return {
+          commit: false,
+          value: {
+            error: {
+              status: 409,
+              message: "This order needs a pickup decision. Choose another time, ASAP or a refund."
+            }
+          }
+        };
+      }
+
+      if (order.status !== "pending") {
+        return {
+          commit: false,
+          value: { error: { status: 409, message: "Only pending orders can be cancelled" } }
+        };
+      }
+
+      const paymentsResult = await client.query(
+        `SELECT payment_id, status
+         FROM payments
+         WHERE order_id = $1
+         ORDER BY payment_id DESC
+         FOR UPDATE`,
+        [id]
+      );
+
+      const hasManualReview = paymentsResult.rows.some((row) => row.status === "manual_review");
+      if (hasManualReview) {
+        return {
+          commit: false,
+          value: {
+            error: {
+              status: 409,
+              message: "This order's payment is being reviewed by cafeteria staff and cannot be cancelled here."
+            }
+          }
+        };
+      }
+
+      const paidPayment = paymentsResult.rows.find((row) => row.status === "paid");
+
+      if (paidPayment) {
+        const flagged = await client.query(
+          `UPDATE orders
+           SET resolution_reason = 'customer_cancelled',
+               resolution_status = 'refund_requested',
+               resolution_opened_at = CURRENT_TIMESTAMP,
+               requested_pickup_at = CASE WHEN pickup_type = 'scheduled' THEN scheduled_pickup_at END,
+               updated_at = CURRENT_TIMESTAMP
+           WHERE order_id = $1
+           RETURNING order_id, status, resolution_status, resolution_reason`,
+          [id]
+        );
+
+        await client.query(
+          `INSERT INTO audit_logs (actor_user_id, action, target_type, target_id, details)
+           VALUES ($1, 'order_cancellation_refund_requested', 'order', $2, $3)`,
+          [
+            req.user.user_id,
+            id,
+            JSON.stringify({ payment_id: paidPayment.payment_id, pickup_type: order.pickup_type })
+          ]
+        );
+
+        return {
+          commit: true,
+          value: {
+            message: "Cancellation requested. Your order was removed from the kitchen queue and sent to cafeteria staff for a manual refund.",
+            refund_requested: true,
+            order: flagged.rows[0]
+          }
+        };
+      }
+
+      const updated = await client.query(
+        `UPDATE orders
+         SET status = 'cancelled',
+             updated_at = CURRENT_TIMESTAMP
+         WHERE order_id = $1
+         RETURNING order_id, status`,
+        [id]
+      );
+
       await client.query(
         `UPDATE payments
          SET status = 'cancelled',
@@ -527,63 +678,29 @@ router.patch("/:id/cancel", authenticateToken, requireRole("student"), async (re
            AND status IN ('unpaid', 'pending')`,
         [id]
       );
-      await client.query("COMMIT");
-      return res.json({
-        message: "Order cancelled successfully",
-        order: updated.rows[0]
-      });
-    }
 
-    const existing = await client.query(
-      "SELECT status FROM orders WHERE order_id = $1 AND user_id = $2",
-      [id, req.user.user_id]
-    );
-
-    const waiting = await client.query(
-      `SELECT 1 FROM orders
-       WHERE order_id = $1 AND user_id = $2
-         AND resolution_status IN ('open', 'refund_requested')`,
-      [id, req.user.user_id]
-    );
-
-    await client.query("ROLLBACK");
-
-    if (existing.rows.length === 0) {
-      return res.status(404).json({ message: "Order not found" });
-    }
-
-    // A paid order that is waiting for a pickup decision is not cancelled here:
-    // the customer chooses a slot, ASAP or a refund instead.
-    if (waiting.rows.length > 0) {
-      return res.status(409).json({
-        message: "This order needs a pickup decision. Choose another time, ASAP or a refund."
-      });
-    }
-
-    return res.status(409).json({
-      message: "Only pending orders can be cancelled"
-    });
-} catch (error){
-    if (client) {
-        try {
-            await client.query("ROLLBACK");
-        } catch (rollbackError){
-            console.error("Order rollback failed:", rollbackError.message);
+      return {
+        commit: true,
+        value: {
+          message: "Order cancelled successfully",
+          refund_requested: false,
+          order: updated.rows[0]
         }
+      };
+    });
+
+    if (outcome.error) {
+      return res.status(outcome.error.status).json({ message: outcome.error.message });
     }
 
-    console.error("Order creation failed: ", error.message);
+    return res.json(outcome);
+  } catch (error) {
+    console.error("Order cancellation failed:", error.message);
 
     return res.status(500).json({
-        message: "Failed to create order",
-        details: error.message || "Unknown error"
+      message: "Failed to cancel order"
     });
-
-    } finally {
-        if (client) {
-            client.release();
-        }
-    }
+  }
 });
 
 module.exports = router;

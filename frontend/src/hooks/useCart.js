@@ -1,7 +1,15 @@
 import { useCallback, useEffect, useState } from 'react'
-import { MAX_ITEM_QUANTITY, getCartTotal, getCheckoutItems, parseSavedCart } from '../utils/cart'
+import {
+  MAX_ITEM_QUANTITY,
+  getCartTotal,
+  getCheckoutItems,
+  parsePendingCheckoutOrder,
+  parseSavedCart,
+  reconcileCartWithMenu,
+} from '../utils/cart'
 
 const CART_KEY = 'cart'
+const PENDING_ORDER_KEY = 'pending_checkout_order'
 const MAX_QUANTITY = MAX_ITEM_QUANTITY
 
 function getCartOwner() {
@@ -88,6 +96,46 @@ export function useCart() {
 
   const clearCart = useCallback(() => {
     setCart([])
+    try {
+      sessionStorage.removeItem(PENDING_ORDER_KEY)
+    } catch {
+      return
+    }
+  }, [])
+
+  const syncCartWithMenu = useCallback((menuItems) => {
+    setCart((previous) => {
+      const { nextCart, changed } = reconcileCartWithMenu(previous, menuItems)
+      return changed ? nextCart : previous
+    })
+  }, [])
+
+  const rememberCheckoutOrder = useCallback((orderId) => {
+    if (!Number.isSafeInteger(orderId) || orderId < 1) return
+    try {
+      sessionStorage.setItem(
+        PENDING_ORDER_KEY,
+        JSON.stringify({ owner: getCartOwner(), orderId }),
+      )
+    } catch {
+      return
+    }
+  }, [])
+
+  const getPendingCheckoutOrderId = useCallback(() => {
+    try {
+      return parsePendingCheckoutOrder(sessionStorage.getItem(PENDING_ORDER_KEY), getCartOwner())
+    } catch {
+      return null
+    }
+  }, [])
+
+  const clearPendingCheckoutOrder = useCallback(() => {
+    try {
+      sessionStorage.removeItem(PENDING_ORDER_KEY)
+    } catch {
+      return
+    }
   }, [])
 
   function removeOrderedItems(selections) {
@@ -112,6 +160,10 @@ export function useCart() {
     changeQuantity,
     removeItem,
     clearCart,
+    syncCartWithMenu,
+    rememberCheckoutOrder,
+    getPendingCheckoutOrderId,
+    clearPendingCheckoutOrder,
     removeOrderedItems,
     itemCount: cart.reduce((count, item) => count + item.quantity, 0),
     total: getCartTotal(cart),

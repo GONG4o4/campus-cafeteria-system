@@ -221,7 +221,11 @@ export default function StaffResolutionPanel({ data, canAct, onChanged }) {
             <div className="staff-resolution-heading">
               <div>
                 <h3>Payment for order #{review.order_id}</h3>
-                <p>Wrong amount received</p>
+                <p>
+                  {review.review_reason === 'currency_mismatch'
+                    ? 'Wrong currency received'
+                    : 'Wrong amount received'}
+                </p>
               </div>
               <span className="staff-resolution-tag staff-resolution-tag--refund">
                 <AlertTriangle size={13} aria-hidden="true" />
@@ -229,11 +233,20 @@ export default function StaffResolutionPanel({ data, canAct, onChanged }) {
               </span>
             </div>
             <p className="staff-resolution-summary">
-              Expected {formatMoney(review.expected_amount)}
-              {review.received_amount !== null && review.received_amount !== undefined
-                ? `, HitPay reported ${formatMoney(review.received_amount)}`
-                : ', HitPay reported an amount that could not be read'}
-              . The order was not confirmed.
+              {review.review_reason === 'currency_mismatch' ? (
+                <>
+                  Payment currency did not match the expected order currency (expected{' '}
+                  {formatMoney(review.expected_amount)}). The order was not confirmed.
+                </>
+              ) : (
+                <>
+                  Expected {formatMoney(review.expected_amount)}
+                  {review.received_amount !== null && review.received_amount !== undefined
+                    ? `, HitPay reported ${formatMoney(review.received_amount)}`
+                    : ', HitPay reported an amount that could not be read'}
+                  . The order was not confirmed.
+                </>
+              )}
             </p>
             <p className="staff-resolution-small">HitPay payment request: {review.checkout_session_id}</p>
 

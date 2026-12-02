@@ -29,6 +29,8 @@ import AdminAuditLogs from './pages/AdminAuditLogs.jsx'
 
 import { useCart } from './hooks/useCart'
 import { getSessionUser } from './authApi.js'
+import { getOrders } from './ordersApi.js'
+import { needsDecision } from './utils/resolution.js'
 import './App.css'
 import './student.css'
 import './pages/StaffDashboard.css'
@@ -168,6 +170,10 @@ function App() {
     changeQuantity,
     removeItem,
     clearCart,
+    syncCartWithMenu,
+    rememberCheckoutOrder,
+    getPendingCheckoutOrderId,
+    clearPendingCheckoutOrder,
     itemCount,
     total,
     checkoutItems,
@@ -281,6 +287,48 @@ function App() {
     window.addEventListener('popstate', handleBack)
     return () => window.removeEventListener('popstate', handleBack)
   }, [sessionUser])
+
+  useEffect(() => {
+    if (cart.length === 0 || page === 'payment-success') return
+
+    let active = true
+
+    async function syncPendingOrderCart() {
+      if (!localStorage.getItem('token')) return
+      const pendingOrderId = getPendingCheckoutOrderId()
+      if (!pendingOrderId) return
+
+      try {
+        const order = await getOrders(pendingOrderId)
+        if (!active) return
+
+        if (order.paymentStatus === 'paid' || order.paymentStatus === 'manual_review') {
+          clearCart()
+        } else if (order.status === 'cancelled' && !needsDecision(order)) {
+          clearPendingCheckoutOrder()
+        }
+      } catch {
+        return
+      }
+    }
+
+    syncPendingOrderCart()
+
+    function handleVisibility() {
+      if (document.visibilityState === 'visible') {
+        syncPendingOrderCart()
+      }
+    }
+
+    window.addEventListener('focus', syncPendingOrderCart)
+    document.addEventListener('visibilitychange', handleVisibility)
+
+    return () => {
+      active = false
+      window.removeEventListener('focus', syncPendingOrderCart)
+      document.removeEventListener('visibilitychange', handleVisibility)
+    }
+  }, [cart.length, page, getPendingCheckoutOrderId, clearCart, clearPendingCheckoutOrder])
 
   const handleNavigate = (nextPage, signedInUser) => {
     const user = signedInUser || sessionUser
@@ -425,6 +473,8 @@ function App() {
           checkoutItems={checkoutItems}
           total={total}
           onNavigate={handleNavigate}
+          onSyncMenu={syncCartWithMenu}
+          onOrderCreated={rememberCheckoutOrder}
         />
       )}
       {page === 'orders' && <OrderHistory />}

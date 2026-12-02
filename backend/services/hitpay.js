@@ -8,13 +8,18 @@ async function createPaymentRequest(orderId, totalAmount, redirectUrl) {
     const apiKey = process.env.HITPAY_API_KEY ? process.env.HITPAY_API_KEY.trim() : '';
     const currency = process.env.HITPAY_CURRENCY || 'PHP';
     const paymentMethod = process.env.HITPAY_PAYMENT_METHOD || 'paynow_online';
-    
+
     if (!apiKey) {
         throw new Error('HITPAY_API_KEY is missing in .env');
     }
 
+    const amountText = String(totalAmount).trim();
+    if (!/^\d+\.\d{2}$/.test(amountText) || Number(amountText) <= 0) {
+        throw new Error('Invalid order total amount for payment request');
+    }
+
     const formData = new URLSearchParams();
-    formData.append('amount', Number(totalAmount).toFixed(2));
+    formData.append('amount', amountText);
     formData.append('currency', currency);
     formData.append('redirect_url', redirectUrl);
     formData.append('reference_number', `ORDER-${orderId}-${Date.now()}`);
@@ -37,7 +42,7 @@ async function createPaymentRequest(orderId, totalAmount, redirectUrl) {
 
         clearTimeout(timeoutId);
         const text = await response.text();
-        
+
         let data;
         try {
             data = JSON.parse(text);
@@ -58,10 +63,21 @@ async function createPaymentRequest(orderId, totalAmount, redirectUrl) {
             throw new Error(errorMessage);
         }
 
+        if (
+            !data ||
+            typeof data.id !== 'string' ||
+            !data.id.trim() ||
+            typeof data.url !== 'string' ||
+            !/^https?:\/\//i.test(data.url)
+        ) {
+            throw new Error('HitPay returned an incomplete payment session.');
+        }
+
         return {
             checkoutUrl: data.url,
             paymentRequestId: data.id,
-            referenceNumber: data.reference_number
+            referenceNumber: data.reference_number,
+            currency
         };
 
     } catch (error) {
@@ -73,8 +89,6 @@ async function createPaymentRequest(orderId, totalAmount, redirectUrl) {
     }
 }
 
-// Asks HitPay for the current status of a payment request.
-// HitPay returns status "completed" once the customer has paid.
 async function getPaymentRequest(paymentRequestId) {
     const apiKey = process.env.HITPAY_API_KEY ? process.env.HITPAY_API_KEY.trim() : '';
 

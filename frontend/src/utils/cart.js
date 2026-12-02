@@ -104,3 +104,57 @@ export function getCheckoutItems(cart) {
     quantity: item.quantity,
   }))
 }
+
+export function reconcileCartWithMenu(cart, menuItems) {
+  if (!Array.isArray(menuItems)) {
+    return { nextCart: cart, changed: false, priceChangedNames: [], unavailableNames: [] }
+  }
+
+  const byId = new Map(menuItems.map((item) => [item.menu_item_id, item]))
+  const priceChangedNames = []
+  const unavailableNames = []
+  let changed = false
+
+  const nextCart = cart.map((entry) => {
+    const live = byId.get(entry.menu_item_id)
+    if (!live || live.is_available !== true) {
+      unavailableNames.push(live?.name || entry.name)
+      return entry
+    }
+
+    const oldCents = Math.round(Number(entry.price) * 100)
+    const newCents = Math.round(Number(live.price) * 100)
+
+    if (oldCents !== newCents || entry.name !== live.name) {
+      changed = true
+      if (oldCents !== newCents) {
+        priceChangedNames.push(live.name)
+      }
+      return { ...entry, name: live.name, price: live.price }
+    }
+
+    return entry
+  })
+
+  return { nextCart, changed, priceChangedNames, unavailableNames }
+}
+
+export function parsePendingCheckoutOrder(text, owner) {
+  if (!owner || !text) return null
+
+  try {
+    const saved = JSON.parse(text)
+    if (
+      saved &&
+      saved.owner === owner &&
+      Number.isSafeInteger(saved.orderId) &&
+      saved.orderId > 0
+    ) {
+      return saved.orderId
+    }
+  } catch {
+    return null
+  }
+
+  return null
+}

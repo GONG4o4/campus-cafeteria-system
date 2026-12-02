@@ -3,7 +3,7 @@ import Button from '../ui/Button'
 import {
   formatMoney,
   formatOrderDate,
-  orderStatuses,
+  getOrderDisplayStatus,
 } from '../../utils/orders'
 import { getPickupLabel } from '../../utils/pickup'
 import { needsDecision } from '../../utils/resolution'
@@ -30,7 +30,8 @@ export default function OrderCard({
   onIssuesChanged,
 }) {
   const waiting = needsDecision(order)
-  const status = waiting ? orderStatuses.needs_decision : orderStatuses[order.status]
+  const status = getOrderDisplayStatus(order)
+  const awaitingPayment = order.status === 'pending' && !waiting && order.paymentStatus !== 'paid' && order.paymentStatus !== 'manual_review'
   const itemCount = order.items.reduce(
     (count, item) => count + item.quantity,
     0,
@@ -44,7 +45,7 @@ export default function OrderCard({
 
   return (
     <article
-      className={`order-card order-card--${waiting ? 'pending' : order.status}`}
+      className={`order-card order-card--${status.badgeKey}`}
       aria-labelledby={`title-${order.id}`}
     >
       <div className="order-card-heading">
@@ -54,19 +55,23 @@ export default function OrderCard({
             {formatOrderDate(order.createdAt)}
           </time>
         </div>
-        <span className={`order-status order-status--${waiting ? 'pending' : order.status}`}>
+        <span className={`order-status order-status--${status.badgeKey}`}>
           {status.label}
         </span>
       </div>
       <div className="order-card-overview">
         <div className="queue-number">
           <span>Queue no.</span>
-          <strong>{order.queueNumber ?? '—'}</strong>
+          <strong>{waiting ? '—' : (order.queueNumber ?? '—')}</strong>
         </div>
         <div className="order-summary">
           <p>{order.items.map((item) => item.name).join(', ')}</p>
           <span className={order.pickupType === 'scheduled' ? 'pickup-tag pickup-tag--scheduled' : 'pickup-tag'}>
-            Pickup: {waiting ? 'waiting for your decision' : getPickupLabel(order.pickupType, order.scheduledPickupAt)}
+            Pickup: {waiting
+              ? 'waiting for your decision'
+              : awaitingPayment
+                ? `${getPickupLabel(order.pickupType, order.scheduledPickupAt)} (after payment)`
+                : getPickupLabel(order.pickupType, order.scheduledPickupAt)}
           </span>
           <span>
             {itemCount} {itemCount === 1 ? 'item' : 'items'}
@@ -101,7 +106,7 @@ export default function OrderCard({
           {!detailState.loading && !detailState.error && (
             <>
               <p className="tracking-message">{status.message}</p>
-              {order.status !== 'cancelled' && !waiting && (
+              {status.showKitchenSteps && (
                 <ol className="order-progress" aria-label="Order progress">
                   {steps.map((step, index) => {
                     let stepDescription = ', upcoming'
@@ -169,14 +174,16 @@ export default function OrderCard({
           onChanged={onIssuesChanged}
         />
       )}
-      {order.status === 'pending' && !waiting && (
+      {order.status === 'pending' && !waiting && order.paymentStatus !== 'manual_review' && (
   <div className="order-cancel-actions">
     <Button
       variant="secondary"
       onClick={onCancel}
       disabled={cancelling}
     >
-      {cancelling ? 'Cancelling...' : 'Cancel order'}
+      {order.paymentStatus === 'paid'
+        ? (cancelling ? 'Submitting...' : 'Request cancellation')
+        : (cancelling ? 'Cancelling...' : 'Cancel order')}
     </Button>
   </div>
 )}

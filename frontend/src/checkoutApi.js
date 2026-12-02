@@ -1,5 +1,21 @@
-// pickup is { type: 'asap' } or { type: 'scheduled', time: '10:30' }
-export async function createCheckoutSession(items, acknowledgedNoShowPolicy, pickup = { type: 'asap' }) {
+function isSafeCheckoutUrl(value) {
+  if (typeof value !== 'string' || !value) return false
+
+  try {
+    const url = new URL(value)
+    if (url.protocol === 'https:') return true
+    return url.protocol === 'http:' && (url.hostname === 'localhost' || url.hostname === '127.0.0.1')
+  } catch {
+    return false
+  }
+}
+
+export async function createCheckoutSession(
+  items,
+  acknowledgedNoShowPolicy,
+  pickup = { type: 'asap' },
+  expectedTotal,
+) {
   if (acknowledgedNoShowPolicy !== true) {
     throw new Error('Please confirm the pickup and no-show policy before placing your order.')
   }
@@ -8,6 +24,19 @@ export async function createCheckoutSession(items, acknowledgedNoShowPolicy, pic
 
   if (!token) {
     throw new Error('Please log in before placing your order.')
+  }
+
+  const payload = {
+    items: items.map((item) => ({
+      menu_item_id: item.menu_item_id,
+      quantity: item.quantity,
+    })),
+    acknowledge_no_show_policy: true,
+    pickup,
+  }
+
+  if (Number.isFinite(expectedTotal)) {
+    payload.expected_total = Number(expectedTotal).toFixed(2)
   }
 
   let response
@@ -19,14 +48,7 @@ export async function createCheckoutSession(items, acknowledgedNoShowPolicy, pic
         'Content-Type': 'application/json',
         Authorization: `Bearer ${token}`,
       },
-      body: JSON.stringify({
-        items: items.map((item) => ({
-          menu_item_id: item.menu_item_id,
-          quantity: item.quantity,
-        })),
-        acknowledge_no_show_policy: true,
-        pickup,
-      }),
+      body: JSON.stringify(payload),
     })
   } catch (cause) {
     const error = new Error(
@@ -55,16 +77,14 @@ export async function createCheckoutSession(items, acknowledgedNoShowPolicy, pic
   }
 
   if (!response.ok) {
-    const errorDetails = data?.details ? ` (${data.details})` : '';
-    throw new Error((data?.message || 'Failed to initialize payment.') + errorDetails)
+    throw new Error(data?.message || 'Failed to initialize payment.')
   }
 
   if (
     response.status !== 201 ||
     !Number.isInteger(data?.order_id) ||
     data.order_id < 1 ||
-    typeof data?.checkout_url !== 'string' ||
-    !data.checkout_url.startsWith('http')
+    !isSafeCheckoutUrl(data?.checkout_url)
   ) {
     const error = new Error(
       'Your checkout session could not be confirmed. Check order history before placing another order.',

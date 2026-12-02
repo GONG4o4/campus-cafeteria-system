@@ -127,7 +127,12 @@ const [cancelError, setCancelError] = useState('')
   }
 
 async function handleCancel(order) {
-  if (!window.confirm(`Are you sure you want to cancel ${order.reference}?`)) {
+  const promptText =
+    order.paymentStatus === 'paid'
+      ? `Request cancellation for ${order.reference}? Your order will be removed from the kitchen queue and sent to cafeteria staff for a manual refund through HitPay.`
+      : `Are you sure you want to cancel ${order.reference}?`
+
+  if (!window.confirm(promptText)) {
     return
   }
 

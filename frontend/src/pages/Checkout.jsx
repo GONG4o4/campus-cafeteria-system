@@ -2,13 +2,14 @@ import { useEffect, useRef, useState } from 'react'
 import Button from '../components/ui/Button'
 import { Alert } from '../components/ui/Feedback'
 import { formatMoney } from '../utils/orders'
-import { getSubtotal } from '../utils/cart'
+import { getSubtotal, reconcileCartWithMenu } from '../utils/cart'
 import { createCheckoutSession } from '../checkoutApi'
 import { getNoShowPolicy } from '../noShowPolicyApi'
 import { canPlaceOrder } from '../utils/noShowPolicy'
 import NoShowNotice from '../components/checkout/NoShowNotice'
 import PickupReminder from '../components/checkout/PickupReminder'
 import PickupChoice from '../components/checkout/PickupChoice'
+import PenaltyNotice from '../components/PenaltyNotice'
 
 function EmptyCheckoutIllustration() {
   return (
@@ -37,15 +38,50 @@ export default function Checkout({
   checkoutItems,
   total,
   onNavigate,
+  onSyncMenu,
+  onOrderCreated,
 }) {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  const [priceNotice, setPriceNotice] = useState('')
+  const [unavailableItems, setUnavailableItems] = useState([])
   const [orderStatusUnknown, setOrderStatusUnknown] = useState(false)
   const submitting = useRef(false)
+  const latestCart = useRef(cart)
   const [acknowledged, setAcknowledged] = useState(false)
   const [policy, setPolicy] = useState(null)
   const [policyLoading, setPolicyLoading] = useState(true)
   const [pickup, setPickup] = useState({ type: 'asap' })
+
+  useEffect(() => {
+    latestCart.current = cart
+  })
+
+  useEffect(() => {
+    const controller = new AbortController()
+
+    fetch('http://localhost:3000/api/menu', { signal: controller.signal })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((menuItems) => {
+        if (!Array.isArray(menuItems) || controller.signal.aborted) return
+
+        const { priceChangedNames, unavailableNames } = reconcileCartWithMenu(
+          latestCart.current,
+          menuItems,
+        )
+
+        setUnavailableItems(unavailableNames)
+        if (priceChangedNames.length > 0) {
+          setPriceNotice(
+            `Menu prices were updated (${priceChangedNames.join(', ')}). Please review your updated total below.`,
+          )
+        }
+        onSyncMenu?.(menuItems)
+      })
+      .catch(() => {})
+
+    return () => controller.abort()
+  }, [onSyncMenu])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -68,7 +104,7 @@ export default function Checkout({
 
   const pickupReady = pickup.type === 'asap' || Boolean(pickup.time)
 
-  const orderAllowed = pickupReady && canPlaceOrder({
+  const orderAllowed = pickupReady && unavailableItems.length === 0 && canPlaceOrder({
     acknowledged,
     loading,
     orderStatusUnknown,
@@ -85,7 +121,8 @@ export default function Checkout({
     setError('')
 
     try {
-      const result = await createCheckoutSession(checkoutItems, acknowledged, pickup)
+      const result = await createCheckoutSession(checkoutItems, acknowledged, pickup, total)
+      onOrderCreated?.(result.order_id)
       window.location.href = result.checkout_url
     } catch (requestError) {
       setError(requestError.message || 'Unable to place your order.')
@@ -103,6 +140,8 @@ export default function Checkout({
             <p>Check your meals, then continue to payment.</p>
         </div>
       </div>
+
+      <PenaltyNotice />
 
       {checkoutItems.length === 0 ? (
         <div className="student-empty">
@@ -122,6 +161,10 @@ export default function Checkout({
                   return meal.menu_item_id === selection.menu_item_id
                 })
 
+                if (!item) {
+                  return null
+                }
+
                 return (
                   <li key={selection.menu_item_id}>
                     <span className="checkout-item-name">{selection.quantity} × {item.name}</span>
@@ -138,6 +181,16 @@ export default function Checkout({
               </div>
             </div>
           </div>
+
+          {priceNotice && <Alert>{priceNotice}</Alert>}
+
+          {unavailableItems.length > 0 && (
+            <Alert error>
+              {unavailableItems.join(', ')}{' '}
+              {unavailableItems.length === 1 ? 'is' : 'are'} no longer available. Remove{' '}
+              {unavailableItems.length === 1 ? 'it' : 'them'} in your cart to continue.
+            </Alert>
+          )}
 
           {error && <Alert error>{error}</Alert>}
 

@@ -3,18 +3,23 @@ import { CheckCircle2, Clock } from 'lucide-react'
 import Button from '../components/ui/Button'
 import { Alert, Loading } from '../components/ui/Feedback'
 import { getOrders, verifyPayment } from '../ordersApi'
-import { formatMoney } from '../utils/orders'
+import { formatMoney, isCancelledRedirectStatus } from '../utils/orders'
 import PickupReminder from '../components/checkout/PickupReminder'
 import { getPickupLabel } from '../utils/pickup'
 import { needsDecision } from '../utils/resolution'
 import PickupResolution from '../components/orders/PickupResolution'
+import PaymentCancelled from './PaymentCancelled'
 
 import './OrderConfirmation.css'
 export default function PaymentSuccess({ onNavigate, onPaymentReceived }) {
   const queryParams = new URLSearchParams(window.location.search)
   const orderId = queryParams.get('order_id')
+  const redirectCancelled = isCancelledRedirectStatus(queryParams.get('status'))
 
-  const [status, setStatus] = useState(() => (orderId ? 'checking' : 'error'))
+  const [status, setStatus] = useState(() => {
+    if (redirectCancelled) return 'cancelled'
+    return orderId ? 'checking' : 'error'
+  })
   const [order, setOrder] = useState(null)
   const [errorMsg, setErrorMsg] = useState(() => (orderId ? '' : 'No order ID was provided.'))
   const isMounted = useRef(true)
@@ -22,7 +27,7 @@ export default function PaymentSuccess({ onNavigate, onPaymentReceived }) {
   useEffect(() => {
     isMounted.current = true
 
-    if (!orderId) {
+    if (!orderId || redirectCancelled) {
       return
     }
 
@@ -78,7 +83,7 @@ export default function PaymentSuccess({ onNavigate, onPaymentReceived }) {
       isMounted.current = false
       clearTimeout(timeoutId)
     }
-  }, [orderId])
+  }, [orderId, redirectCancelled])
 
   const paymentReceived = status === 'paid' || status === 'review'
   const cartCleared = useRef(false)
@@ -97,6 +102,10 @@ export default function PaymentSuccess({ onNavigate, onPaymentReceived }) {
       setErrorMsg(error.message || 'Unable to reload your order.')
       setStatus('error')
     }
+  }
+
+  if (status === 'cancelled') {
+    return <PaymentCancelled onNavigate={onNavigate} />
   }
 
   return (
