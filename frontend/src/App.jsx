@@ -35,6 +35,7 @@ import './App.css'
 import './student.css'
 import './pages/StaffDashboard.css'
 import './pages/AdminDashboard.css'
+import './styles/motion.css'
 
 const protectedPaths = ['/home', '/cart', '/checkout', '/orders', '/feedback', '/payment/success', '/payment/cancelled', '/admin', '/staff']
 
@@ -406,7 +407,7 @@ function App() {
     return (
       <AdminNavigation page={page} onNavigate={handleNavigate}>
         {page === 'admin-overview' && <AdminOverview onNavigate={handleNavigate} />}
-        {page === 'admin-users' && <AdminUsers />}
+        {page === 'admin-users' && <AdminUsers currentUserId={sessionUser?.user_id} />}
         {page === 'admin-staff' && <AdminStaff />}
         {page === 'admin-reports' && <AdminReports />}
         {page === 'admin-settings' && <AdminSettings />}

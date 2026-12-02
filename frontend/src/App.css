@@ -1,7 +1,7 @@
 body {
   font-family: 'Open Sans', Arial, sans-serif;
-  color: #2e1a1c;
-  background: #fffcf5;
+  color: var(--queu-ink, #18171c);
+  background: var(--queu-bg-outer, #f5f5f7);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;

@@ -11,6 +11,7 @@ const statusLabels = {
   preparing: 'Preparing',
   ready: 'Ready for pickup',
   picked_up: 'Picked up',
+  no_show: 'No-show',
   cancelled: 'Cancelled',
 }
 
@@ -66,7 +67,7 @@ export default function AdminReports() {
             <h2 id="sales-heading">Sales</h2>
             <div className="admin-cards">
               <article className="staff-count">
-                <h3>All orders (excluding cancelled)</h3>
+                <h3>Paid orders (excluding cancelled)</h3>
                 <p className="staff-count-value">{formatMoney(report.orders.total_sales)}</p>
               </article>
               <article className="staff-count">

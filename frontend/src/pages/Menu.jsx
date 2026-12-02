@@ -8,7 +8,6 @@ import TopPicksCarousel from '../components/menu/TopPicksCarousel'
 import AddToCartModal from '../components/menu/AddToCartModal'
 import { categories } from '../utils/menu'
 import { planAddToCart } from '../utils/cart'
-import PenaltyNotice from '../components/PenaltyNotice'
 
 function EmptyMenuIllustration() {
   return (
@@ -266,8 +265,6 @@ export default function Menu({ onAdd, isLoggedIn = true, cart = [] }) {
           Refresh menu
         </Button>
       </div>
-
-      <PenaltyNotice />
 
       {message && <Alert error={messageIsError}>{message}</Alert>}
 

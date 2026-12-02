@@ -9,7 +9,6 @@ import { canPlaceOrder } from '../utils/noShowPolicy'
 import NoShowNotice from '../components/checkout/NoShowNotice'
 import PickupReminder from '../components/checkout/PickupReminder'
 import PickupChoice from '../components/checkout/PickupChoice'
-import PenaltyNotice from '../components/PenaltyNotice'
 
 function EmptyCheckoutIllustration() {
   return (
@@ -140,8 +139,6 @@ export default function Checkout({
             <p>Check your meals, then continue to payment.</p>
         </div>
       </div>
-
-      <PenaltyNotice />
 
       {checkoutItems.length === 0 ? (
         <div className="student-empty">

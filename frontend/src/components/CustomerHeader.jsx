@@ -1,4 +1,5 @@
 import { ArrowRight, ShoppingBag } from 'lucide-react'
+import NotificationBell from './NotificationBell'
 import '../pages/LandingPage.css'
 
 const ACTIVE_LINK = {
@@ -112,6 +113,7 @@ export default function CustomerHeader({ page = 'landing', user = null, itemCoun
             <span className="landing-user-name">
               Hi, <strong>{user.fname || 'there'}</strong>
             </span>
+            {!isStaff && <NotificationBell user={user} onNavigate={onNavigate} />}
             {!isStaff && (
               <a
                 className="landing-cart"
