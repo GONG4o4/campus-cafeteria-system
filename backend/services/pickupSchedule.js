@@ -1,19 +1,5 @@
-// Same-day scheduled pickup (issue #96).
-//
-// All time math is done by PostgreSQL in the Asia/Manila time zone, so the
-// result is the same no matter what time zone the server computer uses.
-// The browser only sends a time like "10:30"; the backend turns it into
-// an exact moment for TODAY in Manila and checks every rule here.
-
-// Unpaid orders older than this stop counting (for the unpaid-order limit
-// and for slot bookings), so an abandoned checkout does not hold a slot.
 const UNPAID_WINDOW_MINUTES = 60;
 
-// "Booked" = not cancelled, and either paid or still waiting for payment.
-// A paid order that is waiting for a resolution (slot_full, time_passed,
-// paid_after_cancel, see services/orderResolution.js) has given up its place:
-// it is not in the kitchen queue and must not count against the slot.
-// $1 in the outer query must be the slot time (timestamptz).
 const ACTIVE_BOOKING = `
     o.status <> 'cancelled'
     AND (o.resolution_status IS NULL OR o.resolution_status = 'resolved')
@@ -38,7 +24,6 @@ async function getPickupSettings(db) {
     return result.rows[0];
 }
 
-// "14:30" -> "2:30 PM"
 function formatTime(value) {
     const [hourText, minute] = value.split(":");
     const hour = Number(hourText);
@@ -48,8 +33,6 @@ function formatTime(value) {
     return `${shownHour}:${minute} ${suffix}`;
 }
 
-// Every pickup time for today, from opening time to the last slot
-// before closing, with how many places are left.
 async function getTodaySlots(db) {
     const settings = await getPickupSettings(db);
 
@@ -105,12 +88,6 @@ async function getTodaySlots(db) {
     };
 }
 
-// Checks a requested pickup time ("HH:MM") for TODAY and reserves the slot.
-// Must be called inside the order transaction. The advisory lock makes two
-// customers booking the same slot at the same moment wait for each other,
-// so the capacity can never be exceeded.
-//
-// Returns { error: "message" } or { scheduledAt } (an ISO timestamp string).
 async function checkScheduledPickup(client, time) {
     if (typeof time !== "string" || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) {
         return { error: "Choose a pickup time from the list." };
@@ -159,7 +136,6 @@ async function checkScheduledPickup(client, time) {
         };
     }
 
-    // One lock per slot. Other slots are not blocked.
     await client.query("SELECT pg_advisory_xact_lock(34035, $1)", [row.lock_key]);
 
     const booked = await client.query(
@@ -180,30 +156,6 @@ async function checkScheduledPickup(client, time) {
     return { scheduledAt: row.scheduled_at };
 }
 
-// Called when a payment is confirmed (services/paymentConfirm.js), inside
-// the confirmation transaction, with the order row already locked.
-//
-// It answers one question: can this scheduled pickup still be honoured?
-// The money is already taken, so the order is never rejected. If the pickup
-// cannot be honoured the caller flags the order for resolution (the customer
-// chooses another slot, ASAP or a refund) and nothing is changed silently.
-//
-//   time_passed  the preparation cut-off (scheduled time minus the existing
-//                prep_lead_minutes) is already behind us. The kitchen can no
-//                longer start on time, so the time is not kept.
-//   slot_full    an unpaid order only holds its slot for UNPAID_WINDOW_MINUTES.
-//                After that the place can be given to someone else, but the
-//                first customer can still pay (HitPay accepts it). Capacity is
-//                therefore checked again here so the slot is never over
-//                capacity.
-//
-// The per-slot advisory lock is the same one checkScheduledPickup() uses, so
-// confirmations and new bookings for one slot wait for each other and the
-// count cannot be out of date by the time this transaction commits.
-// "Others" = every other order in the slot that is paid, or still holding its
-// place (not cancelled, not expired, not waiting for a resolution).
-//
-// ASAP orders always pass. Returns { reason: null } or { reason: "..." }.
 async function checkPickupAtPayment(client, orderId) {
     const orderResult = await client.query(
         `SELECT o.pickup_type,
@@ -227,7 +179,6 @@ async function checkPickupAtPayment(client, orderId) {
         return { reason: "time_passed" };
     }
 
-    // Same lock as checkScheduledPickup(): one lock per slot.
     await client.query("SELECT pg_advisory_xact_lock(34035, $1)", [order.lock_key]);
 
     const settings = await getPickupSettings(client);

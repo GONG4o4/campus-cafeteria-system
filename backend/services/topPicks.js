@@ -1,16 +1,3 @@
-// Top Picks: the single list shown on the customer menu, the landing page
-// and the staff dashboard. Every page reads it from GET /api/menu/top-picks,
-// so no page works out its own ranking.
-//
-// Rules (same as the old menu page logic, now in one place):
-//   1. Featured meals (set by staff on Menu management), in menu order.
-//   2. Then the best sellers from services/bestSellers.js, in their rank.
-//   3. Only meals that are available right now, and each meal only once.
-//   4. At most TOP_PICKS_LIMIT meals.
-//
-// The menu is read once with SELECT *, so a database without the
-// is_featured column (migration 006 not applied yet) still works:
-// it simply has no featured meals.
 const { getBestSellers } = require("./bestSellers");
 
 const TOP_PICKS_LIMIT = 8;

@@ -12,10 +12,6 @@ function formatMoney(amount) {
   })}`
 }
 
-// Step 2 of the no-show food workflow (issue #98).
-// No-show orders appear here as "pending" until staff throw the food away and
-// confirm it. A confirmed record shows who and when, and cannot be changed here.
-// There is deliberately no way to resell, give away or restore no-show meals.
 export default function FoodDisposalPanel({ canAct, refreshKey }) {
   const [view, setView] = useState('pending')
   const [data, setData] = useState(null)
@@ -26,7 +22,6 @@ export default function FoodDisposalPanel({ canAct, refreshKey }) {
   const [busyId, setBusyId] = useState(null)
   const [message, setMessage] = useState('')
   const [actionError, setActionError] = useState('')
-  // Blocks a second click right away, before React re-renders the disabled button.
   const inFlight = useRef(false)
 
   useEffect(() => {
@@ -70,7 +65,6 @@ export default function FoodDisposalPanel({ canAct, refreshKey }) {
       setRetryKey((key) => key + 1)
     } catch (requestError) {
       setActionError(requestError.message || 'Unable to record the food disposal.')
-      // Reload in case someone else already confirmed it.
       setRetryKey((key) => key + 1)
     } finally {
       inFlight.current = false

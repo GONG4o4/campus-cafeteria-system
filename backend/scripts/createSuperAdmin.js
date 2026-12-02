@@ -1,11 +1,3 @@
-// Creates the first Super Admin account.
-//
-// The details are read from environment variables so no password is ever
-// saved in the code or in git. See docs/super-admin.md for the steps.
-//
-// It only works when there is no active super admin yet. After that,
-// use the Super Admin dashboard to manage roles.
-
 const bcrypt = require("bcrypt");
 const pool = require("../db");
 

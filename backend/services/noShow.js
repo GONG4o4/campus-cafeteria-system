@@ -1,29 +1,12 @@
-// No-show tracking and ordering restrictions.
-// All time checks use the database clock (CURRENT_TIMESTAMP), never the
-// browser's clock, so the frontend cannot fake a deadline.
-
 const { createPendingDisposal } = require("./foodDisposal");
 
 const TIME_FORMAT = `'YYYY-MM-DD"T"HH24:MI:SS'`;
 
-// The moment the pickup timer starts, as an exact instant (timestamptz).
-//
-// RULE (unchanged from PR #99): the later of "marked ready" and the customer's
-// chosen pickup time. For an ASAP order scheduled_pickup_at is NULL, and
-// GREATEST ignores NULL, so it is just the ready time.
-//
-// ready_at / updated_at are "timestamp without time zone" values written by
-// CURRENT_TIMESTAMP, so they are in the database session time zone; casting to
-// timestamptz reads them back in that same zone. Everything after this is an
-// exact instant, so the comparisons below never depend on a server time zone.
-// `alias` is the orders table alias ("" when the query has none).
 function timerStartSql(alias = "") {
     const p = alias ? `${alias}.` : "";
     return `GREATEST(COALESCE(${p}ready_at, ${p}updated_at)::timestamptz, ${p}scheduled_pickup_at)`;
 }
 
-// Formats an instant for the staff screens: Asia/Manila wall-clock time with
-// no zone suffix, the same as scheduled_pickup_at and prepare_from.
 function manilaTimeSql(instantSql, format = TIME_FORMAT) {
     return `TO_CHAR((${instantSql}) AT TIME ZONE 'Asia/Manila', ${format})`;
 }
@@ -43,9 +26,6 @@ async function getPolicy(db) {
     return result.rows[0];
 }
 
-// Returns the active restriction for a customer, or null.
-// Expired restrictions (ends_at in the past) are ignored here,
-// so they stop blocking orders automatically.
 async function findActiveRestriction(db, userId) {
     const result = await db.query(
         `SELECT restriction_id, reason,
@@ -67,7 +47,6 @@ async function findActiveRestriction(db, userId) {
     return result.rows[0];
 }
 
-// Warning until the customer reaches the threshold, then a restriction.
 function decidePolicyResult(offenseCount, policy) {
     if (offenseCount >= policy.offense_threshold) {
         return "restricted";
@@ -76,19 +55,11 @@ function decidePolicyResult(offenseCount, policy) {
     return "warning";
 }
 
-// Marks a ready order as not collected. Must be called inside a transaction.
-// Returns { error: { status, message } } when the order cannot be marked,
-// or { order, no_show, restriction } when it worked.
 async function markOrderNoShow(client, orderId, staffUserId, options = {}) {
     const policy = await getPolicy(client);
     const deadlineMinutes = policy.pickup_window_minutes;
     const graceEndMinutes = policy.pickup_window_minutes + policy.grace_period_minutes;
 
-    // The pickup timer starts when the order is marked ready. For a
-    // scheduled order that was finished early, it starts at the customer's
-    // chosen pickup time instead, so they are not penalised while in class.
-    // FOR UPDATE locks the order so two staff clicking at the same time
-    // cannot both record a no-show.
     const timerStart = timerStartSql();
     const orderResult = await client.query(
         `SELECT order_id, user_id, queue_number, status,
@@ -141,8 +112,6 @@ async function markOrderNoShow(client, orderId, staffUserId, options = {}) {
         };
     }
 
-    // Lock the customer row so two no-shows for the same customer
-    // are counted one after the other (keeps the offense count correct).
     await client.query(
         "SELECT user_id FROM users WHERE user_id = $1 FOR UPDATE",
         [order.user_id]
@@ -173,8 +142,6 @@ async function markOrderNoShow(client, orderId, staffUserId, options = {}) {
     const offenseCount = countResult.rows[0].total + 1;
     const policyResult = decidePolicyResult(offenseCount, policy);
 
-    // ON CONFLICT is a second safety net: the UNIQUE (order_id) rule means
-    // one order can never get two no-show records.
     const recordResult = await client.query(
         `INSERT INTO no_show_records (order_id, user_id, recorded_by, offense_count, policy_result)
          VALUES ($1, $2, $3, $4, $5)
@@ -216,9 +183,6 @@ async function markOrderNoShow(client, orderId, staffUserId, options = {}) {
         restriction = restrictionResult.rows[0];
     }
 
-    // Step 1 of the food disposal workflow (issue #98): the uncollected food
-    // is now waiting to be thrown away. It is NOT marked discarded here;
-    // staff confirm that separately after doing it (services/foodDisposal.js).
     await createPendingDisposal(client, orderId);
 
     await client.query(
@@ -234,7 +198,6 @@ async function markOrderNoShow(client, orderId, staffUserId, options = {}) {
                 policy_result: policyResult,
                 restriction_id: restriction ? restriction.restriction_id : null,
                 restriction_ends_at: restriction ? restriction.ends_at : null,
-                // Staff confirmed the customer did not collect the order.
                 no_show_confirmed: options.noShowConfirmed === true,
                 food_disposition: "pending"
             })
@@ -248,8 +211,6 @@ async function markOrderNoShow(client, orderId, staffUserId, options = {}) {
     };
 }
 
-// No-show history and restriction status for ONE customer.
-// Callers must make sure the user is allowed to see this customer.
 async function getPenaltySummary(db, userId) {
     const policy = await getPolicy(db);
 

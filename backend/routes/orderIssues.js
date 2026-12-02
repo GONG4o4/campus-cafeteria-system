@@ -1,18 +1,3 @@
-// Missing and incorrect item reports (issue #101). Rules: services/orderIssues.js.
-//
-// Customer (student):
-//   GET  /api/order-issues/mine                         my reports
-//   GET  /api/order-issues/deadlines                    report window per picked-up order
-//   POST /api/order-issues/orders/:orderId              report an item { order_item_id, issue_type, quantity, description? }
-//   GET  /api/order-issues/:issueId                     one of my reports, with its history
-//   POST /api/order-issues/:issueId/response            { "answer": "accept" | "decline" }
-//   POST /api/order-issues/:issueId/photos              optional photo (JPG/PNG/WebP body, max 3 MB)
-//   GET  /api/order-issues/:issueId/photos/:photoId     photo (the customer who reported, or staff)
-//
-// Staff:
-//   GET  /api/staff/order-issues?view=active|closed     cafeteria staff, super admin
-//   GET  /api/staff/order-issues/:issueId               cafeteria staff, super admin
-//   POST /api/staff/order-issues/:issueId/actions       cafeteria staff only
 const express = require("express");
 const fs = require("fs");
 const pool = require("../db");
@@ -45,8 +30,6 @@ function sendError(res, result) {
 const student = [authenticateToken, requireRole("student")];
 const staffView = [authenticateToken, requireRole("cafeteria_staff", "super_admin")];
 const staffAct = [authenticateToken, requireRole("cafeteria_staff")];
-
-// ---------------- customer ----------------
 
 router.get("/order-issues/mine", ...student, async (req, res) => {
     try {
@@ -187,8 +170,6 @@ router.get(
         }
     }
 );
-
-// ---------------- staff ----------------
 
 router.get("/staff/order-issues", ...staffView, async (req, res) => {
     const view = req.query.view === undefined ? "active" : req.query.view;

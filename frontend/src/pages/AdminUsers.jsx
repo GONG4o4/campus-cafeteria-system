@@ -13,7 +13,6 @@ export default function AdminUsers({ currentUserId }) {
   const [message, setMessage] = useState('')
   const [newRoles, setNewRoles] = useState({})
 
-  // The change waiting for password confirmation.
   const [pending, setPending] = useState(null)
   const [password, setPassword] = useState('')
   const [saving, setSaving] = useState(false)

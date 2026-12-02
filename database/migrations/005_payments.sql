@@ -1,14 +1,3 @@
--- Migration 005: Payments table for HitPay
---
--- One row per HitPay payment request. The backend creates it as 'pending'
--- when the customer checks out, then marks it 'paid' when HitPay confirms
--- (through the webhook or the verify-payment check). Cancelling an order
--- marks its pending payment as 'cancelled'.
---
--- checkout_session_id is the HitPay payment request ID.
--- Safe to run more than once. Run it after migration 004:
---   psql -U postgres -d campus_cafeteria -f database/migrations/005_payments.sql
-
 CREATE TABLE IF NOT EXISTS public.payments (
     payment_id serial PRIMARY KEY,
     order_id integer NOT NULL REFERENCES public.orders (order_id) ON DELETE CASCADE,

@@ -1,21 +1,3 @@
-// Missing and incorrect item reports (issue #101). Tables: migration 013.
-//
-// Customer: report an item from their own picked-up order within the report
-// window (order_issue_settings.report_window_minutes, default 30, counted from
-// orders.picked_up_at). Then follow the report and accept or decline an offer.
-//
-// Staff: start review, offer the same meal again (replacement), offer a
-// different meal (alternative), start a refund (done by hand in HitPay, then
-// confirmed here) or reject with a reason.
-//
-// Lifecycle (checked here, never only in the browser):
-//   open -> under_review -> awaiting_customer -> resolved
-//   open / under_review / awaiting_customer -> rejected (reason required)
-//   awaiting_customer -> under_review when the customer declines
-//
-// Orders, order items, payments and no-show records are never changed here.
-// Every change is saved in order_issue_events, and staff actions also in audit_logs.
-
 const TIME_FORMAT = `'YYYY-MM-DD"T"HH24:MI:SS'`;
 const ACTIVE_STATUSES = ["open", "under_review", "awaiting_customer"];
 const CLOSED_STATUSES = ["resolved", "rejected"];
@@ -40,10 +22,6 @@ async function getReportWindowMinutes(db) {
     );
     return result.rows.length ? result.rows[0].report_window_minutes : 30;
 }
-
-// ---------------------------------------------------------------------------
-// Reading reports
-// ---------------------------------------------------------------------------
 
 const issueSelect = `
     SELECT i.issue_id,
@@ -85,7 +63,6 @@ const issueSelect = `
     LEFT JOIN users h ON h.user_id = i.handled_by
     LEFT JOIN users c ON c.user_id = i.user_id`;
 
-// Customers never see other customers' names or internal IDs of staff.
 function forCustomer(issue) {
     const { customer_id, customer_name, handled_by, handled_by_name, ...rest } = issue;
     return rest;
@@ -111,7 +88,6 @@ async function listMyIssues(db, userId) {
     return result.rows.map(forCustomer);
 }
 
-// Customers can open only their own report; others get "not found".
 async function getIssueForCustomer(db, userId, issueId) {
     const result = await db.query(`${issueSelect} WHERE i.issue_id = $1 AND i.user_id = $2`, [issueId, userId]);
     if (result.rows.length === 0) return null;
@@ -130,7 +106,6 @@ async function getIssueForStaff(db, issueId) {
     return issue;
 }
 
-// view: 'active' (oldest first) or 'closed' (latest 50)
 async function listIssuesForStaff(db, view) {
     const query = view === "active"
         ? `${issueSelect} WHERE i.status = ANY($1::text[]) ORDER BY i.created_at ASC, i.issue_id ASC`
@@ -140,7 +115,6 @@ async function listIssuesForStaff(db, view) {
     return result.rows;
 }
 
-// For the order history page: when each picked-up order can still be reported.
 async function getReportDeadlines(db, userId) {
     const minutes = await getReportWindowMinutes(db);
     const result = await db.query(
@@ -153,10 +127,6 @@ async function getReportDeadlines(db, userId) {
     );
     return { report_window_minutes: minutes, orders: result.rows };
 }
-
-// ---------------------------------------------------------------------------
-// History
-// ---------------------------------------------------------------------------
 
 async function addEvent(client, issueId, actor, eventType, fromStatus, toStatus, details = {}) {
     await client.query(
@@ -175,11 +145,6 @@ async function addEvent(client, issueId, actor, eventType, fromStatus, toStatus,
     }
 }
 
-// ---------------------------------------------------------------------------
-// Customer: report an item
-// ---------------------------------------------------------------------------
-
-// Validates the body. Returns { value } or { error }.
 function readReport(body) {
     if (!body || typeof body !== "object" || Array.isArray(body)) {
         return problem(400, "Send the report details.");
@@ -217,11 +182,9 @@ function readReport(body) {
     };
 }
 
-// Must run in a transaction. userId always comes from the JWT.
 async function createIssue(client, userId, orderId, report) {
     const minutes = await getReportWindowMinutes(client);
 
-    // Lock the order so two quick submissions are handled one after the other.
     const order = await client.query(
         `SELECT o.order_id, o.status, o.picked_up_at,
                 TO_CHAR(o.picked_up_at + make_interval(mins => $3), ${TIME_FORMAT}) AS report_until,
@@ -283,7 +246,6 @@ async function createIssue(client, userId, orderId, report) {
             [orderId, report.orderItemId, userId, report.issueType, report.quantity, report.description]
         );
     } catch (error) {
-        // The unique index caught a parallel duplicate.
         if (error.code === "23505") {
             return problem(409, "You already have an open report for this item. You can follow it in My reports.");
         }
@@ -300,10 +262,6 @@ async function createIssue(client, userId, orderId, report) {
     return { issueId };
 }
 
-// ---------------------------------------------------------------------------
-// Customer: answer an offer
-// ---------------------------------------------------------------------------
-
 async function lockIssue(client, issueId) {
     const result = await client.query(
         `SELECT i.*, oi.unit_price, oi.quantity AS ordered_quantity, oi.menu_item_id
@@ -316,7 +274,6 @@ async function lockIssue(client, issueId) {
     return result.rows[0] || null;
 }
 
-// answer: 'accept' or 'decline'. Repeating the same answer is safe.
 async function respondToOffer(client, userId, issueId, answer) {
     const issue = await lockIssue(client, issueId);
 
@@ -347,7 +304,6 @@ async function respondToOffer(client, userId, issueId, answer) {
         return { changed: true };
     }
 
-    // Declined: back to staff, who must decide again. The declined offer stays in the history.
     await client.query(
         `UPDATE order_issues
          SET status = 'under_review', customer_response = 'declined',
@@ -363,13 +319,8 @@ async function respondToOffer(client, userId, issueId, answer) {
     return { changed: true };
 }
 
-// ---------------------------------------------------------------------------
-// Staff actions
-// ---------------------------------------------------------------------------
-
 const STAFF_ACTIONS = ["start_review", "offer_replacement", "offer_alternative", "start_refund", "confirm_refund", "reject"];
 
-// Checks the body for each action. Returns { value } or { error }.
 function readStaffAction(body) {
     if (!body || typeof body !== "object" || Array.isArray(body) || !STAFF_ACTIONS.includes(body.action)) {
         return problem(400, `Action must be one of: ${STAFF_ACTIONS.join(", ")}.`);
@@ -413,8 +364,6 @@ function readStaffAction(body) {
     return { value: { action: body.action, note, menuItemId: body.menu_item_id } };
 }
 
-// Must run in a transaction. staffUserId always comes from the JWT.
-// Returns { changed: true } / { unchanged: true } or { error }.
 async function applyStaffAction(client, issueId, staffUserId, input) {
     const issue = await lockIssue(client, issueId);
 
@@ -494,7 +443,6 @@ async function applyStaffAction(client, issueId, staffUserId, input) {
             if (issue.refund_status === "pending" && from === "under_review") return { unchanged: true };
             if (closed) return problem(409, "This report is already closed.");
 
-            // Value saved with the order (unit price x reported quantity), never the current menu price.
             const amount = (Number(issue.unit_price) * issue.quantity).toFixed(2);
 
             return update(

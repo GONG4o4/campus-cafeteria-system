@@ -1,11 +1,5 @@
-// Pickup guidance shown at checkout and after an order is confirmed.
-// The pickup location is kept in ONE place so it is easy to change.
-// There is no configured location in the system yet, so this is the
-// approved general wording. Update it here if the cafeteria gives a
-// more exact spot (for example a counter number).
 export const PICKUP_LOCATION = 'the campus cafeteria pickup counter'
 
-// Full version, shown on the checkout page above the Place Order button.
 export function getPickupReminderLines() {
   return [
     {
@@ -31,7 +25,6 @@ export function getPickupReminderLines() {
   ]
 }
 
-// "14:30" -> "2:30 PM". Same wording the backend uses for its messages.
 export function formatPickupClock(time) {
   if (typeof time !== 'string') return ''
 
@@ -45,19 +38,12 @@ export function formatPickupClock(time) {
   return `${shownHour}:${String(minute).padStart(2, '0')} ${suffix}`
 }
 
-// Is this pickup time still on the list the backend just sent AND not full?
-// Used after "Refresh times" so a time that disappeared (it passed, or the
-// last place was taken) is not kept as the customer's choice.
 export function isPickupTimeAvailable(slots, time) {
   if (!Array.isArray(slots) || !time) return false
 
   return slots.some((slot) => slot.time === time && slot.full !== true)
 }
 
-// "Today at 10:30 AM" for a scheduled order, "ASAP" otherwise.
-// scheduledAt comes from the backend already in Asia/Manila time
-// ("2026-11-28T10:30:00"), so only the hour and minute are read.
-// This way the browser's own time zone cannot change the shown time.
 export function getPickupLabel(pickupType, scheduledAt) {
   if (pickupType !== 'scheduled' || typeof scheduledAt !== 'string') {
     return 'ASAP'
@@ -76,8 +62,6 @@ export function getPickupLabel(pickupType, scheduledAt) {
   return `Today at ${shownHour}:${String(minute).padStart(2, '0')} ${suffix}`
 }
 
-// Short version, shown after the backend has confirmed the order.
-// The queue number always comes from the backend, never from the browser.
 export function getPickupConfirmationLines(queueNumber) {
   let showNumber = 'your queue number'
 

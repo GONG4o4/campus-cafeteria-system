@@ -2,8 +2,6 @@ import { getMealErrors } from './utils/menu.js'
 import { parseTopPicks } from './utils/topPicks.js'
 import { indexRatingSummary } from './utils/ratings.js'
 
-// Public average rating and rating count per menu item (issue #95).
-// Returns { [menu_item_id]: { average, count } }; unrated items are missing.
 export async function getRatingSummary(signal) {
   let response
 
@@ -96,8 +94,6 @@ export async function getMenu(signal) {
   return data.map(formatMeal)
 }
 
-// Returns the menu item IDs of the current Top 10 best sellers.
-// The backend decides the ranking; the menu only matches IDs.
 export async function getBestSellerIds(signal) {
   const response = await fetch('http://localhost:3000/api/menu/best-sellers', { signal })
 
@@ -130,8 +126,6 @@ export async function getBestSellerIds(signal) {
   return ids
 }
 
-// Top Picks shared by the customer menu, the landing page and the staff
-// dashboard. The backend decides which meals and in what order.
 export async function getTopPicks(signal) {
   let response
 
@@ -319,8 +313,6 @@ export async function deleteMeal(id) {
   return id
 }
 
-// Sends a photo file from the staff's computer to the backend.
-// Returns the link of the saved photo.
 export async function uploadMealPhoto(file) {
   const allowedTypes = ['image/jpeg', 'image/png', 'image/webp']
 

@@ -48,8 +48,6 @@ const FEEDBACK_COLUMNS = `
 
 router.use(authenticateToken);
 
-// POST /api/feedback  (customers)
-// Body: { type, subject, message, rating?, order_id? }
 router.post("/", requireRole("student"), async (req, res) => {
     const body = req.body || {};
     const subject = cleanText(body.subject, 120);
@@ -88,7 +86,6 @@ router.post("/", requireRole("student"), async (req, res) => {
     }
 
     try {
-        // A customer can only link one of their own orders.
         if (orderId !== null) {
             const order = await pool.query(
                 "SELECT order_id FROM orders WHERE order_id = $1 AND user_id = $2",
@@ -120,7 +117,6 @@ router.post("/", requireRole("student"), async (req, res) => {
     }
 });
 
-// GET /api/feedback/mine  (customers see what they sent)
 router.get("/mine", requireRole("student"), async (req, res) => {
     try {
         const result = await pool.query(
@@ -140,7 +136,6 @@ router.get("/mine", requireRole("student"), async (req, res) => {
     }
 });
 
-// GET /api/feedback?type=&status=  (staff and super admin)
 router.get("/", requireRole("cafeteria_staff", "super_admin"), async (req, res) => {
     const type = req.query.type || "";
     const status = req.query.status || "";
@@ -195,8 +190,6 @@ router.get("/", requireRole("cafeteria_staff", "super_admin"), async (req, res) 
     }
 });
 
-// PATCH /api/feedback/:id/status  (staff and super admin)
-// Body: { status: "new" | "resolved" }
 router.patch("/:id/status", requireRole("cafeteria_staff", "super_admin"), async (req, res) => {
     const id = parseId(req.params.id);
     const status = req.body ? req.body.status : undefined;

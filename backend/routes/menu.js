@@ -1,4 +1,3 @@
-
 const express = require("express");
 const fs = require("fs");
 const path = require("path");
@@ -10,9 +9,7 @@ const { getTopPicks, TOP_PICKS_LIMIT } = require("../services/topPicks");
 
 const router = express.Router();
 
-// Menu categories. Keep in sync with migration 007 and frontend/src/utils/menu.js
 const CATEGORIES = ["rice_meals", "snacks", "drinks", "desserts"];
-
 
 const parseMenuId = (value) => {
     if (!/^[1-9]\d*$/.test(value)) {
@@ -26,7 +23,6 @@ const parseMenuId = (value) => {
         : null;
 };
 
-// image_url is optional. An empty string is saved as NULL.
 const cleanImageUrl = (value) => {
     if (typeof value === "string") {
         return value.trim() || null;
@@ -52,7 +48,6 @@ const isValidImageUrl = (value) => {
     }
 };
 
-
 router.get("/", async (req, res) => {
     try {
         const result = await pool.query(
@@ -70,10 +65,6 @@ router.get("/", async (req, res) => {
     }
 });
 
-
-// Top 10 best sellers for the customer menu's Best Seller badge.
-// Public like GET /, and read-only.
-// Must stay above "/:id" so "best-sellers" is not read as a menu item ID.
 router.get("/best-sellers", async (req, res) => {
     try {
         const items = await getBestSellers(pool);
@@ -94,10 +85,6 @@ router.get("/best-sellers", async (req, res) => {
     }
 });
 
-// Top Picks for the customer menu, the landing page and the staff dashboard.
-// All three read this one list, so they always show the same meals in the
-// same order. Public and read-only, like GET /. Rules: services/topPicks.js.
-// Must stay above "/:id" so "top-picks" is not read as a menu item ID.
 router.get("/top-picks", async (req, res) => {
     try {
         const items = await getTopPicks(pool);
@@ -159,7 +146,6 @@ router.post("/", authenticateToken, requireRole("cafeteria_staff", "super_admin"
 
     const imageUrl = cleanImageUrl(image_url);
 
-
     if (
         typeof name !== "string" ||
         !name.trim() ||
@@ -205,8 +191,6 @@ router.post("/", authenticateToken, requireRole("cafeteria_staff", "super_admin"
         });
     }
 });
-
-
 
 router.put("/:id", authenticateToken, requireRole("cafeteria_staff", "super_admin"), async (req, res) => {
     const id = parseMenuId(req.params.id);
@@ -287,12 +271,6 @@ router.put("/:id", authenticateToken, requireRole("cafeteria_staff", "super_admi
     }
 });
 
-// ---------------------------------------------------------------
-// Meal photo upload
-// The browser sends the image file itself as the request body.
-// The file is saved in backend/uploads/menu and the link is sent back,
-// so the meal form can save it in image_url like any other link.
-// ---------------------------------------------------------------
 const UPLOAD_FOLDER = path.join(__dirname, "..", "uploads", "menu");
 const MAX_IMAGE_SIZE = "2mb";
 
@@ -301,7 +279,6 @@ const readImage = express.raw({
     limit: MAX_IMAGE_SIZE
 });
 
-// Turns body-reading errors (like a file that is too big) into JSON messages.
 function readImageBody(req, res, next) {
     readImage(req, res, (error) => {
         if (error) {
@@ -316,8 +293,6 @@ function readImageBody(req, res, next) {
     });
 }
 
-// Looks at the first bytes of the file to find the real image type.
-// This way a renamed file (for example a .exe called photo.jpg) is rejected.
 function getImageExtension(buffer) {
     if (buffer.length > 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) {
         return "jpg";
@@ -375,8 +350,6 @@ router.post(
     }
 );
 
-// Staff choose which meals show up as "Featured" on the menu and home page.
-// Body: { "is_featured": true } or { "is_featured": false }
 router.patch("/:id/featured", authenticateToken, requireRole("cafeteria_staff", "super_admin"), async (req, res) => {
     const id = parseMenuId(req.params.id);
 

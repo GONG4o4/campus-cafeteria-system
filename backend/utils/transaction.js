@@ -1,14 +1,3 @@
-// Runs `work(client)` inside a transaction.
-//
-// work must return { commit: true|false, value }. commit:false rolls back
-// (used for "nothing to record" results). Anything thrown rolls back.
-//
-// Safety net for the rare case where PostgreSQL stops one of two competing
-// transactions (deadlock 40P01 or serialization failure 40001): the whole
-// transaction is simply run again, up to `attempts` times. All the work in
-// here is safe to repeat because nothing is committed before the end.
-// The locks are also always taken in one fixed order (see
-// services/paymentConfirm.js), so this should almost never trigger.
 const RETRYABLE = new Set(['40P01', '40001']);
 
 async function runInTransaction(pool, work, attempts = 3) {

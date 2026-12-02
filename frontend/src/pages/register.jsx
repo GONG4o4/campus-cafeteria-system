@@ -3,8 +3,6 @@ import { isValidEmail, submitAuthRequest } from '../authApi.js'
 import AuthLayout, { PasswordField } from '../components/AuthLayout.jsx'
 import './login.css'
 
-// onRegistered(email) is called after the account is created.
-// The App then sends the user to the login page with their email filled in.
 function Register({ onNavigate, onRegistered }) {
   const [fname, setFname] = useState('')
   const [lname, setLname] = useState('')
@@ -36,7 +34,6 @@ function Register({ onNavigate, onRegistered }) {
       return
     }
 
-    // Same rule as the backend and as staff accounts.
     if (password.length < 8 || password.length > 72) {
       setError('Password must be 8 to 72 characters.')
       return
@@ -62,7 +59,6 @@ function Register({ onNavigate, onRegistered }) {
         'Account created successfully.',
       )
 
-      // Go straight to the login page.
       onRegistered(email.trim())
     } catch (requestError) {
       setError(requestError.message || 'Unable to register right now. Please try again.')

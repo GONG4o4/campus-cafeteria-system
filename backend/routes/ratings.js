@@ -1,9 +1,3 @@
-// Food ratings API (issue #95). Rules: services/ratings.js. Table: migration 011.
-//
-//   GET    /api/ratings/summary                               public averages per menu item
-//   GET    /api/ratings/mine                                  the customer's own ratings
-//   PUT    /api/ratings/orders/:orderId/items/:menuItemId     rate or change a rating { "rating": 1-5 }
-//   DELETE /api/ratings/orders/:orderId/items/:menuItemId     remove the customer's rating
 const express = require("express");
 const pool = require("../db");
 const { authenticateToken, requireRole } = require("../middleware/authMiddleware");
@@ -18,7 +12,6 @@ const {
 
 const router = express.Router();
 
-// Reads and checks :orderId and :menuItemId. Sends a 400 and returns null if invalid.
 function readIds(req, res) {
     const orderId = parseId(req.params.orderId);
     const menuItemId = parseId(req.params.menuItemId);

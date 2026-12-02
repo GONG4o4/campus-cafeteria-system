@@ -1,5 +1,3 @@
-// Helpers for the "Food to discard" panel (issue #98). The backend checks every rule.
-
 function isValidItem(item) {
   return (
     typeof item?.name === 'string' &&
@@ -20,7 +18,6 @@ function isValidDisposal(row) {
   )
 }
 
-// Checks GET /api/staff/food-disposals and keeps the backend order.
 export function parseFoodDisposals(data) {
   if (
     !Array.isArray(data?.disposals) ||
@@ -45,7 +42,6 @@ export function parseFoodDisposals(data) {
   }
 }
 
-// "2026-11-29T14:05:00" -> "Nov 29, 2:05 PM" (the server already sends Manila time).
 export function formatDisposalTime(text) {
   if (!text) return ''
 

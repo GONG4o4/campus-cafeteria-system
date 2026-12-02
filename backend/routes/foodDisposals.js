@@ -1,10 +1,3 @@
-// Food disposal for no-show orders (issue #98). Rules: services/foodDisposal.js.
-//
-//   GET  /api/staff/food-disposals?status=pending|discarded   list + waste totals
-//   POST /api/staff/food-disposals/:orderId/discard           body { "confirm_discarded": true }
-//
-// Staff and super admins can view. Only cafeteria staff can confirm, and a
-// confirmed record cannot be changed through the API.
 const express = require('express')
 const pool = require('../db')
 const { authenticateToken, requireRole } = require('../middleware/authMiddleware')
@@ -55,8 +48,6 @@ router.post(
       return res.status(400).json({ message: 'Invalid order ID.' })
     }
 
-    // Staff confirm that they have physically thrown the food away.
-    // The staff member always comes from the login, never from the body.
     const body = req.body
 
     if (

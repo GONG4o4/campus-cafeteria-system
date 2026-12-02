@@ -1,16 +1,5 @@
-// Staff-confirmed food disposal for no-show orders (issue #98). Table: food_disposals (migration 012).
-//
-// Step 1: markOrderNoShow (services/noShow.js) calls createPendingDisposal in
-//         the same transaction, so every no-show order starts as 'pending'.
-// Step 2: staff throw the food away and call confirmDiscarded. The row becomes
-//         'discarded' with who and when, and cannot be changed by staff again.
-//
-// Prepared no-show meals are never resold, given away or returned to the menu.
-// Nothing here changes the order status or the customer's no-show history.
-
 const TIME_FORMAT = `'YYYY-MM-DD"T"HH24:MI:SS'`;
 
-// Called inside the no-show transaction. ON CONFLICT keeps it to one row per order.
 async function createPendingDisposal(client, orderId) {
     await client.query(
         `INSERT INTO food_disposals (order_id, status)
@@ -48,8 +37,6 @@ const listSelect = `
     LEFT JOIN no_show_records n ON n.order_id = d.order_id
     LEFT JOIN users s ON s.user_id = d.discarded_by`;
 
-// status: 'pending' (oldest first, so the longest-waiting food is on top)
-//      or 'discarded' (newest first, latest 50)
 async function listDisposals(db, status) {
     const query = status === "pending"
         ? `${listSelect} WHERE d.status = 'pending' ORDER BY d.created_at ASC, d.order_id ASC`
@@ -59,8 +46,6 @@ async function listDisposals(db, status) {
     return result.rows;
 }
 
-// Totals for food-waste reports. Only food whose disposal was confirmed counts,
-// and the value uses the prices saved with the order (order_items.subtotal).
 async function getWasteSummary(db) {
     const result = await db.query(
         `SELECT
@@ -79,9 +64,6 @@ async function getWasteSummary(db) {
     return result.rows[0];
 }
 
-// Records that staff threw the food away. Must run inside a transaction (the
-// caller does BEGIN/COMMIT). FOR UPDATE stops two staff confirming at once.
-// Returns { disposal } or { error: { status, message } }.
 async function confirmDiscarded(client, orderId, staffUserId) {
     const current = await client.query(
         `SELECT d.status, o.status AS order_status

@@ -9,15 +9,11 @@ const router = express.Router()
 
 const statusList = ['pending', 'preparing', 'ready', 'picked_up', 'cancelled', 'no_show']
 
-// Orders are saved before HitPay confirms the payment. Like the staff
-// order queue, only count orders that have a paid payment, so abandoned
-// checkouts are not shown as pending orders or added to the order value.
 const paidOrder = `EXISTS (
   SELECT 1 FROM payments p
   WHERE p.order_id = o.order_id AND p.status = 'paid'
 )`
 
-// Same business date rule as the queue: the date in Asia/Manila.
 function getTodayInManila() {
   const parts = new Intl.DateTimeFormat('en-US', {
     timeZone: 'Asia/Manila',
@@ -39,7 +35,6 @@ function getTodayInManila() {
   return `${year}-${month}-${day}`
 }
 
-// Accepts only real calendar dates written as YYYY-MM-DD.
 function isValidDate(value) {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
     return false
@@ -50,17 +45,6 @@ function isValidDate(value) {
   return !isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value
 }
 
-/*
-  GET /api/staff/analytics?startDate=YYYY-MM-DD&endDate=YYYY-MM-DD
-
-  Rules:
-  - Only paid orders are counted (same rule as GET /api/staff/orders).
-  - Dates use orders.order_date, the Asia/Manila business date.
-  - Both start and end dates are included.
-  - Cancelled orders are left out of order value, average order value,
-    and the top dishes. They are still counted in totalOrders,
-    cancelledOrders, ordersByStatus, and ordersByHour.
-*/
 router.get(
   '/analytics',
   authenticateToken,
@@ -85,9 +69,6 @@ router.get(
     const dates = [startDate, endDate]
 
     try {
-      // Order totals come from the orders table only, so order items
-      // cannot double count an order's total_amount. Items that staff
-      // confirmed as missing or incorrect (issue #101) are taken off.
       const summaryResult = await pool.query(
         `SELECT
            COUNT(*)::int AS total_orders,
@@ -114,8 +95,6 @@ router.get(
         dates
       )
 
-      // Popularity is ranked by quantity, not by number of orders.
-      // order_item_sales leaves out quantities confirmed as missing or incorrect.
       const dishesResult = await pool.query(
         `SELECT
            mi.menu_item_id,
@@ -136,8 +115,6 @@ router.get(
         dates
       )
 
-      // ordered_at is saved in the database's own time zone,
-      // so convert it to Asia/Manila before taking the hour.
       const hourResult = await pool.query(
         `SELECT
            EXTRACT(HOUR FROM (o.ordered_at AT TIME ZONE current_setting('TimeZone')) AT TIME ZONE 'Asia/Manila')::int AS hour,
@@ -152,7 +129,6 @@ router.get(
 
       const summary = summaryResult.rows[0]
 
-      // Always send every status, using 0 when there are no orders.
       const ordersByStatus = statusList.map((status) => {
         const row = statusResult.rows.find((item) => item.status === status)
 

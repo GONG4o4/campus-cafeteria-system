@@ -1,28 +1,3 @@
--- Migration 011: 1-5 star food ratings (issue #95)
---
--- Adds food_ratings: one row per customer, order and menu item.
---
---   rating      whole stars, 1 to 5
---   edited_at   NULL until the customer changes the star value; then the
---               time of the latest change. The app shows an "Edited" label
---               only when this is set.
---
--- Rules enforced by the database:
---   - rating must be 1 to 5
---   - one rating per (user_id, order_id, menu_item_id), so a double click or
---     a repeated request cannot create a duplicate
---   - the order and the menu item must exist
---
--- Rules enforced by the backend (routes/ratings.js):
---   - the order belongs to the logged-in customer (user_id comes from the JWT)
---   - the order status is picked_up
---   - the menu item is part of that order
---
--- Customers can remove their rating (the row is deleted). Rating again later
--- creates a new row without the "Edited" label.
--- No existing rows are changed. Safe to run more than once. Run it after 010:
---   psql -U postgres -d campus_cafeteria -f database/migrations/011_food_ratings.sql
-
 BEGIN;
 
 CREATE TABLE IF NOT EXISTS public.food_ratings (
@@ -38,7 +13,6 @@ CREATE TABLE IF NOT EXISTS public.food_ratings (
     CONSTRAINT food_ratings_one_per_order_item UNIQUE (user_id, order_id, menu_item_id)
 );
 
--- Menu averages are grouped by menu item.
 CREATE INDEX IF NOT EXISTS food_ratings_menu_item_idx
     ON public.food_ratings (menu_item_id);
 

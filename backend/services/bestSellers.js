@@ -1,27 +1,6 @@
-// Top best-selling menu items.
-// Only orders that were actually picked up count as sales. Pending,
-// preparing, ready, cancelled and no-show orders are never counted.
-
-// Change these to change the ranking. Nothing else needs to be edited.
 const BEST_SELLER_DAYS = 30;
 const BEST_SELLER_LIMIT = 10;
 
-// Returns up to BEST_SELLER_LIMIT items, best seller first.
-//
-// The window is the last BEST_SELLER_DAYS days in Asia/Manila time,
-// counting today. It uses orders.order_date, which is already saved
-// as the Manila date when the order is placed.
-//
-// Ties: more units sold first, then more revenue, then the lower
-// menu_item_id, so the order is always the same.
-//
-// Unavailable items are still ranked, so turning an item off does not
-// erase its sales history. Items that were ever ordered cannot be
-// deleted (the menu API blocks it), so deleted items never show up here.
-//
-// order_item_sales (migration 013) is order_items minus the quantities that
-// staff confirmed as missing or incorrect (issue #101), so those do not count
-// as items sold.
 async function getBestSellers(db) {
     const result = await db.query(
         `SELECT mi.menu_item_id,

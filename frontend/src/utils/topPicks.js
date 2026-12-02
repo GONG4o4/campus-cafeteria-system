@@ -1,7 +1,3 @@
-// Checks the GET /api/menu/top-picks response and keeps the backend's order.
-// The ranking is decided only by the backend (backend/services/topPicks.js);
-// this file never sorts, filters or adds meals.
-
 function isValidPick(pick) {
   return (
     Number.isInteger(pick?.rank) &&
@@ -18,8 +14,6 @@ function isValidPick(pick) {
   )
 }
 
-// Returns the picks in the order the backend sent them.
-// Throws if anything is missing, so a broken list is never shown as current.
 export function parseTopPicks(data) {
   if (!Array.isArray(data?.items) || data.items.some((pick) => !isValidPick(pick))) {
     throw new Error('The top picks service returned an invalid list.')

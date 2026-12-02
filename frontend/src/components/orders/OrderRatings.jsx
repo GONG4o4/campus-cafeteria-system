@@ -4,10 +4,6 @@ import StarRating from './StarRating'
 import { describeRating, getRatableItems, ratingKey } from '../../utils/ratings'
 import './OrderRatings.css'
 
-// Lets the customer rate each meal in a picked-up order (issue #95).
-//   ratings  - { [ratingKey]: { rating, edited } } from GET /api/ratings/mine
-//   onSave(orderId, menuItemId, stars) and onRemove(orderId, menuItemId) return promises.
-// The backend checks that the order is theirs and picked up; this only shows the form.
 export default function OrderRatings({ order, ratings, ratingsError, onSave, onRemove }) {
   const items = getRatableItems(order)
 
@@ -42,12 +38,10 @@ export default function OrderRatings({ order, ratings, ratingsError, onSave, onR
 
 function RatingRow({ order, item, saved, onSave, onRemove }) {
   const savedStars = saved?.rating ?? 0
-  // null = the customer has not picked anything new yet, so show the saved stars.
   const [draft, setDraft] = useState(null)
   const [busy, setBusy] = useState('')
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
-  // Blocks a second click right away, before React re-renders the disabled button.
   const inFlight = useRef(false)
 
   const shown = draft ?? savedStars
