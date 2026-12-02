@@ -9,6 +9,7 @@ import {
   Users,
 } from 'lucide-react'
 import Button from './ui/Button'
+import ThemeToggle from './ui/ThemeToggle'
 
 const navIcons = {
   'admin-overview': LayoutDashboard,
@@ -73,6 +74,7 @@ export default function AdminNavigation({ page, onNavigate, children }) {
         </nav>
 
         <div className="staff-sidebar-footer">
+          <ThemeToggle variant="sidebar" />
           <Button
             className="cafeteria-logout staff-logout-btn"
             variant="secondary"

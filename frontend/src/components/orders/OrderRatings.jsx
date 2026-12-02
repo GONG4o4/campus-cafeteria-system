@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import Button from '../ui/Button'
+import ConfirmModal from '../ui/ConfirmModal'
 import StarRating from './StarRating'
 import { describeRating, getRatableItems, ratingKey } from '../../utils/ratings'
 import './OrderRatings.css'
@@ -67,9 +68,15 @@ function RatingRow({ order, item, saved, onSave, onRemove }) {
     }
   }
 
-  async function handleRemove() {
+  const [confirmingRemove, setConfirmingRemove] = useState(false)
+
+  function handleRemove() {
     if (inFlight.current || savedStars === 0) return
-    if (!window.confirm(`Remove your rating for ${item.name}?`)) return
+    setConfirmingRemove(true)
+  }
+
+  async function confirmRemoveRating() {
+    if (inFlight.current || savedStars === 0) return
 
     inFlight.current = true
     setBusy('removing')
@@ -79,8 +86,10 @@ function RatingRow({ order, item, saved, onSave, onRemove }) {
     try {
       await onRemove(order.id, item.menuItemId)
       setDraft(null)
+      setConfirmingRemove(false)
       setMessage('Your rating was removed.')
     } catch (requestError) {
+      setConfirmingRemove(false)
       setError(requestError.message || 'Unable to remove your rating.')
     } finally {
       inFlight.current = false
@@ -125,6 +134,20 @@ function RatingRow({ order, item, saved, onSave, onRemove }) {
         {message}
       </p>
       {error && <p className="order-ratings-error" role="alert">{error}</p>}
+
+      <ConfirmModal
+        open={confirmingRemove}
+        eyebrow="Meal rating"
+        title={`Remove rating for ${item.name}?`}
+        message="Your star rating for this meal will be removed. You can rate it again anytime."
+        confirmLabel="Remove rating"
+        cancelLabel="Keep rating"
+        tone="danger"
+        icon="trash"
+        busy={busy === 'removing'}
+        onConfirm={confirmRemoveRating}
+        onCancel={() => setConfirmingRemove(false)}
+      />
     </li>
   )
 }

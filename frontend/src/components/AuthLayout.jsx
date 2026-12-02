@@ -1,6 +1,7 @@
 import { useState } from 'react'
 
 import { Check, Eye, EyeOff } from 'lucide-react'
+import ThemeToggle from './ui/ThemeToggle'
 const points = [
   'Browse the menu anytime',
   'Order ahead between classes',
@@ -15,6 +16,7 @@ export default function AuthLayout({ onNavigate, title, subtitle, children }) {
 
   return (
     <main className="auth-page">
+      <ThemeToggle className="auth-theme-toggle" />
       <section className="auth-showcase" aria-hidden="true">
         <a className="auth-showcase-brand" href="/" tabIndex={-1} onClick={goHome}>
           Que<span>u</span>

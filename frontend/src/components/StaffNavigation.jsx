@@ -8,6 +8,7 @@ import {
   UtensilsCrossed,
 } from 'lucide-react'
 import Button from './ui/Button'
+import ThemeToggle from './ui/ThemeToggle'
 import { getStaffResolutions } from '../requestApi'
 function useAttentionCount() {
   const [count, setCount] = useState(0)
@@ -100,6 +101,7 @@ export default function StaffNavigation({ page, onNavigate, children }) {
         </nav>
 
         <div className="staff-sidebar-footer">
+          <ThemeToggle variant="sidebar" />
           <Button
             className="cafeteria-logout staff-logout-btn"
             variant="secondary"

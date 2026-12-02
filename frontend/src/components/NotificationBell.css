@@ -388,11 +388,12 @@
   width: min(620px, 100%);
   max-height: min(86vh, 760px);
   border: 1px solid var(--queu-border);
+  border-top: 3px solid var(--queu-crimson);
   border-radius: 22px;
   background: var(--queu-surface);
   box-shadow: 0 24px 60px rgba(24, 24, 27, 0.24);
   overflow: hidden;
-  animation: queu-modal-in 0.22s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: queu-modal-in 0.26s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
 }
 
 @keyframes queu-modal-in {
@@ -441,13 +442,14 @@
   background: var(--queu-surface);
   color: var(--queu-muted);
   cursor: pointer;
-  transition: border-color 0.16s ease, color 0.16s ease, background 0.16s ease;
+  transition: border-color 0.2s ease, color 0.2s ease, background 0.2s ease, transform 0.22s ease;
 }
 
 .notif-modal-close:hover {
   border-color: var(--queu-crimson);
   background: var(--queu-blush);
   color: var(--queu-crimson);
+  transform: rotate(90deg);
 }
 
 .notif-modal-body {
