@@ -1,3 +1,4 @@
+import { API_ORIGIN } from './apiConfig'
 function formatOrder(order) {
   let createdAt = order.ordered_at
 
@@ -33,7 +34,7 @@ function formatOrder(order) {
 
 export async function getOrders(id, signal) {
   const token = localStorage.getItem('token')
-  let url = 'http://localhost:3000/api/orders'
+  let url = `${API_ORIGIN}/api/orders`
 
   if (id) {
     url += `/${id}`
@@ -106,7 +107,7 @@ export async function verifyPayment(id) {
   const token = localStorage.getItem('token')
 
   const response = await fetch(
-    `http://localhost:3000/api/orders/${id}/verify-payment`,
+    `${API_ORIGIN}/api/orders/${id}/verify-payment`,
     {
       method: 'POST',
       headers: {
@@ -128,7 +129,7 @@ export async function cancelOrder(id) {
   const token = localStorage.getItem('token');
 
   const response = await fetch(
-    `http://localhost:3000/api/orders/${id}/cancel`,
+    `${API_ORIGIN}/api/orders/${id}/cancel`,
     {
       method: 'PATCH',
       headers: {
@@ -144,4 +145,45 @@ export async function cancelOrder(id) {
   }
 
   return data;
+}
+
+// Checks a payment from the HitPay return link without a login, using the
+// signed order ID the backend put in the link. The customer may have paid on
+// their phone, which is not logged in.
+export async function checkPaymentReturn(id, sig) {
+  let response
+
+  try {
+    response = await fetch(`${API_ORIGIN}/api/payment-return`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ order_id: String(id), sig }),
+      cache: 'no-store',
+    })
+  } catch (error) {
+    throw new Error('Unable to connect to the cafeteria system. Please try again.', { cause: error })
+  }
+
+  let data
+
+  try {
+    data = await response.json()
+  } catch {
+    data = null
+  }
+
+  if (!response.ok || !data) {
+    throw new Error(data?.message || 'Unable to check payment status.')
+  }
+
+  return {
+    id: data.order_id,
+    queueNumber: data.queue_number,
+    paymentStatus: data.payment_status,
+    total: Number(data.total_amount),
+    pickupType: data.pickup_type || 'asap',
+    scheduledPickupAt: data.scheduled_pickup_at || null,
+    resolutionStatus: data.needs_decision ? 'open' : null,
+    guest: true,
+  }
 }

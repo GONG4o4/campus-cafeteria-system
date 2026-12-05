@@ -1,3 +1,4 @@
+import { API_ORIGIN } from './apiConfig'
 function isSafeCheckoutUrl(value) {
   if (typeof value !== 'string' || !value) return false
 
@@ -42,7 +43,7 @@ export async function createCheckoutSession(
   let response
 
   try {
-    response = await fetch('http://localhost:3000/api/orders', {
+    response = await fetch(`${API_ORIGIN}/api/orders`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

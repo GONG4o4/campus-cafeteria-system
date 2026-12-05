@@ -23,6 +23,7 @@ const admin = require("./routes/admin");
 const feedback = require("./routes/feedback");
 const ratings = require("./routes/ratings");
 const orderIssues = require("./routes/orderIssues");
+const paymentReturn = require("./routes/paymentReturn");
 
 const {
     authenticateToken,
@@ -31,8 +32,15 @@ const {
 
 const app = express();
 
+// Frontend addresses allowed to call this API. Set CORS_ORIGINS to a
+// comma-separated list (e.g. your Vercel URL); defaults to CLIENT_URL.
+const allowedOrigins = (process.env.CORS_ORIGINS || process.env.CLIENT_URL || "http://localhost:5173")
+  .split(",")
+  .map((origin) => origin.trim().replace(/\/+$/, ""))
+  .filter(Boolean);
+
 app.use(cors({
-  origin: "http://localhost:5173",
+  origin: allowedOrigins,
   methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
   allowedHeaders: ["Content-Type", "Authorization"],
 }));
@@ -47,6 +55,7 @@ app.use("/api/auth", auth);
 app.use("/api/auth", authTest);
 app.use("/api/menu", menu);
 app.use("/api/orders", orders);
+app.use("/api/payment-return", paymentReturn);
 app.use("/api/staff", staffOrders);
 app.use("/api/staff", staffAnalytics);
 app.use("/api/staff", foodDisposals);
@@ -77,17 +86,22 @@ app.get(
     }
 );
 
-const PORT = 3000;
+const PORT = process.env.PORT || 3000;
 
-app.listen(PORT, () => {
-    console.log(`Server running on http://localhost:${PORT}`);
-});
+// On Vercel the app is imported by api/index.js instead of listening itself.
+if (require.main === module) {
+    app.listen(PORT, () => {
+        console.log(`Server running on http://localhost:${PORT}`);
+    });
 
-pool.query("SELECT NOW()", (err, result) => {
-    if (err) {
-        console.error("Database connection failed:", err.message);
-    } else {
-        console.log("Database connected!");
-        console.log("Database time:", result.rows[0].now);
-    }
-});
+    pool.query("SELECT NOW()", (err, result) => {
+        if (err) {
+            console.error("Database connection failed:", err.message);
+        } else {
+            console.log("Database connected!");
+            console.log("Database time:", result.rows[0].now);
+        }
+    });
+}
+
+module.exports = app;

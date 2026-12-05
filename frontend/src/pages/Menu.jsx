@@ -1,3 +1,4 @@
+import { API_ORIGIN } from '../apiConfig'
 import { useEffect, useState } from 'react'
 import { RefreshCw, Search } from 'lucide-react'
 import MenuCard, { MenuCardSkeleton } from '../components/menu/MenuCard'
@@ -151,7 +152,7 @@ export default function Menu({ onAdd, isLoggedIn = true, cart = [] }) {
       setLoading(true)
       setError('')
       try {
-        const response = await fetch('http://localhost:3000/api/menu', {
+        const response = await fetch(`${API_ORIGIN}/api/menu`, {
           signal: controller.signal,
         })
 

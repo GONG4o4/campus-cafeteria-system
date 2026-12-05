@@ -1,4 +1,5 @@
-const API_BASE_URL = 'http://localhost:3000'
+import { API_ORIGIN } from './apiConfig'
+const API_BASE_URL = `${API_ORIGIN}`
 
 export const isValidEmail = (email) =>
   /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())

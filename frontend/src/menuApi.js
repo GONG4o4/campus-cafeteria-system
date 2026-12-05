@@ -1,3 +1,4 @@
+import { API_ORIGIN } from './apiConfig'
 import { getMealErrors } from './utils/menu.js'
 import { parseTopPicks } from './utils/topPicks.js'
 import { indexRatingSummary } from './utils/ratings.js'
@@ -6,7 +7,7 @@ export async function getRatingSummary(signal) {
   let response
 
   try {
-    response = await fetch('http://localhost:3000/api/ratings/summary', { signal })
+    response = await fetch(`${API_ORIGIN}/api/ratings/summary`, { signal })
   } catch (error) {
     if (error.name === 'AbortError') throw error
 
@@ -63,7 +64,7 @@ export async function getMenu(signal) {
   let response
 
   try {
-    response = await fetch('http://localhost:3000/api/menu', { signal })
+    response = await fetch(`${API_ORIGIN}/api/menu`, { signal })
   } catch (error) {
     if (error.name === 'AbortError') throw error
 
@@ -95,7 +96,7 @@ export async function getMenu(signal) {
 }
 
 export async function getBestSellerIds(signal) {
-  const response = await fetch('http://localhost:3000/api/menu/best-sellers', { signal })
+  const response = await fetch(`${API_ORIGIN}/api/menu/best-sellers`, { signal })
 
   let data
 
@@ -130,7 +131,7 @@ export async function getTopPicks(signal) {
   let response
 
   try {
-    response = await fetch('http://localhost:3000/api/menu/top-picks', { signal })
+    response = await fetch(`${API_ORIGIN}/api/menu/top-picks`, { signal })
   } catch (error) {
     if (error.name === 'AbortError') throw error
 
@@ -171,7 +172,7 @@ export async function saveMeal(meal, id) {
     throw new Error('Please sign in before changing the menu.')
   }
 
-  let url = 'http://localhost:3000/api/menu'
+  let url = `${API_ORIGIN}/api/menu`
 
   if (id != null) {
     url += `/${id}`
@@ -258,7 +259,7 @@ export async function deleteMeal(id) {
   let response
 
   try {
-    response = await fetch(`http://localhost:3000/api/menu/${id}`, {
+    response = await fetch(`${API_ORIGIN}/api/menu/${id}`, {
       method: 'DELETE',
       headers: { Authorization: `Bearer ${token}` },
     })
@@ -333,7 +334,7 @@ export async function uploadMealPhoto(file) {
   let response
 
   try {
-    response = await fetch('http://localhost:3000/api/menu/upload-image', {
+    response = await fetch(`${API_ORIGIN}/api/menu/upload-image`, {
       method: 'POST',
       headers: {
         'Content-Type': file.type,

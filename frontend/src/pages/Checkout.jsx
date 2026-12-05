@@ -1,3 +1,4 @@
+import { API_ORIGIN } from '../apiConfig'
 import { useEffect, useRef, useState } from 'react'
 import Button from '../components/ui/Button'
 import { Alert } from '../components/ui/Feedback'
@@ -59,7 +60,7 @@ export default function Checkout({
   useEffect(() => {
     const controller = new AbortController()
 
-    fetch('http://localhost:3000/api/menu', { signal: controller.signal })
+    fetch(`${API_ORIGIN}/api/menu`, { signal: controller.signal })
       .then((response) => (response.ok ? response.json() : null))
       .then((menuItems) => {
         if (!Array.isArray(menuItems) || controller.signal.aborted) return

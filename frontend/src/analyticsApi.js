@@ -1,3 +1,4 @@
+import { API_ORIGIN } from './apiConfig'
 export async function getStaffAnalytics(startDate, endDate, signal) {
   const token = localStorage.getItem('token')
 
@@ -6,7 +7,7 @@ export async function getStaffAnalytics(startDate, endDate, signal) {
   }
 
   const url =
-    'http://localhost:3000/api/staff/analytics' +
+    `${API_ORIGIN}/api/staff/analytics` +
     `?startDate=${encodeURIComponent(startDate)}` +
     `&endDate=${encodeURIComponent(endDate)}`
 
