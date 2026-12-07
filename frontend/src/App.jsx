@@ -480,7 +480,12 @@ function App() {
       user={sessionUser || getSavedUser()}
     >
       {page === 'menu' && (
-        <Menu onAdd={handleAddToCart} isLoggedIn={Boolean(localStorage.getItem('token'))} cart={cart} />
+        <Menu
+          onAdd={handleAddToCart}
+          onNavigate={handleNavigate}
+          isLoggedIn={Boolean(localStorage.getItem('token'))}
+          cart={cart}
+        />
       )}
       {page === 'cart' && (
         <Cart

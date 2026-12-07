@@ -8,6 +8,7 @@ const { createPasswordReset, consumePasswordReset } = require("../services/passw
 const { sendPasswordResetEmail } = require("../services/mailer");
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const WMSU_STUDENT_EMAIL_PATTERN = /^[a-z]{2}\d{9}@wmsu\.edu\.ph$/i;
 const GENERIC_RESET_MESSAGE =
   "If an active account exists for that email, a password reset link has been sent.";
 
@@ -77,6 +78,14 @@ if (!fname || !lname || !email || !password) {
   });
 }
 
+const normalizedEmail = typeof email === "string" ? email.trim().toLowerCase() : "";
+
+if (!WMSU_STUDENT_EMAIL_PATTERN.test(normalizedEmail)) {
+  return res.status(400).json({
+    message: "Please use a valid WMSU student email (e.g., ty202501342@wmsu.edu.ph).",
+  });
+}
+
 if (typeof password !== "string" || password.length < 8 || password.length > 72) {
   return res.status(400).json({
     message: "Password must be 8 to 72 characters.",
@@ -94,8 +103,8 @@ if (setting.rows.length > 0 && setting.rows[0].setting_value === false) {
 }
 
   const existingUser = await pool.query(
-  "SELECT user_id FROM users WHERE email = $1",
-  [email]
+  "SELECT user_id FROM users WHERE LOWER(email) = $1",
+  [normalizedEmail]
 );
 
 if (existingUser.rows.length > 0) {
@@ -108,7 +117,7 @@ const result = await pool.query(
   `INSERT INTO users (fname, lname, email, password, role)
    VALUES ($1, $2, $3, $4, $5)
    RETURNING user_id, fname, lname, email, role, created_at`,
-  [fname, lname, email, hashedPassword, "student"]
+  [fname.trim(), lname.trim(), normalizedEmail, hashedPassword, "student"]
 );
 return res.status(201).json({
   message: "Account created successfully",

@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { RefreshCw, Search } from 'lucide-react'
 import MenuCard, { MenuCardSkeleton } from '../components/menu/MenuCard'
 import Button from '../components/ui/Button'
+import ConfirmModal from '../components/ui/ConfirmModal'
 import { Alert, Loading } from '../components/ui/Feedback'
 import { getBestSellerIds, getRatingSummary, getTopPicks } from '../menuApi'
 import TopPicksCarousel from '../components/menu/TopPicksCarousel'
@@ -39,13 +40,12 @@ function EmptyMenuIllustration() {
   )
 }
 
-export default function Menu({ onAdd, isLoggedIn = true, cart = [] }) {
+export default function Menu({ onAdd, onNavigate, isLoggedIn = true, cart = [] }) {
   const [items, setItems] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [reload, setReload] = useState(0)
-  const [message, setMessage] = useState('')
-  const [messageIsError, setMessageIsError] = useState(false)
+  const [cartNotice, setCartNotice] = useState(null)
   const [pendingItem, setPendingItem] = useState(null)
   const [searchTerm, setSearchTerm] = useState('')
   const [availabilityFilter, setAvailabilityFilter] = useState('all')
@@ -106,12 +106,15 @@ export default function Menu({ onAdd, isLoggedIn = true, cart = [] }) {
       if (drink) onAdd(drink, plan.added)
     }
 
-    setMessageIsError(plan.error)
-    setMessage(plan.message)
+    setCartNotice({
+      error: plan.error,
+      message: plan.message,
+      itemName: item.name,
+    })
   }
 
   function handleRetry() {
-    setMessage('')
+    setCartNotice(null)
     setReload((current) => current + 1)
   }
 
@@ -267,7 +270,21 @@ export default function Menu({ onAdd, isLoggedIn = true, cart = [] }) {
         </Button>
       </div>
 
-      {message && <Alert error={messageIsError}>{message}</Alert>}
+      <ConfirmModal
+        open={Boolean(cartNotice)}
+        eyebrow={cartNotice?.error ? 'Cart limit' : 'Added to cart'}
+        title={cartNotice?.error ? 'Maximum quantity reached' : 'Item added to your cart!'}
+        message={cartNotice?.message || ''}
+        confirmLabel="View cart"
+        cancelLabel={cartNotice?.error ? 'Close' : 'Keep browsing'}
+        tone={cartNotice?.error ? 'warning' : 'success'}
+        icon={cartNotice?.error ? 'warning' : 'success'}
+        onConfirm={() => {
+          setCartNotice(null)
+          onNavigate?.('cart')
+        }}
+        onCancel={() => setCartNotice(null)}
+      />
 
       {pendingItem && (
         <AddToCartModal

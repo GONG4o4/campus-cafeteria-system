@@ -6,6 +6,10 @@ const pool = require("../db");
 const { authenticateToken, requireRole } = require("../middleware/authMiddleware");
 const { getBestSellers, BEST_SELLER_DAYS } = require("../services/bestSellers");
 const { getTopPicks, TOP_PICKS_LIMIT } = require("../services/topPicks");
+const {
+    isSupabaseStorageConfigured,
+    uploadMenuImageToSupabase,
+} = require("../services/supabaseStorage");
 
 const router = express.Router();
 
@@ -333,6 +337,25 @@ router.post(
         }
 
         const fileName = `meal-${Date.now()}-${crypto.randomBytes(6).toString("hex")}.${extension}`;
+
+        if (isSupabaseStorageConfigured()) {
+            try {
+                const publicUrl = await uploadMenuImageToSupabase(req.body, fileName, extension);
+                return res.status(201).json({
+                    message: "Photo uploaded",
+                    image_url: publicUrl
+                });
+            } catch (error) {
+                console.error("Failed to upload meal photo to Supabase:", error.message);
+                return res.status(502).json({ message: "Unable to upload the photo to storage." });
+            }
+        }
+
+        if (process.env.VERCEL === "1") {
+            return res.status(503).json({
+                message: "Photo storage is not configured. Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY."
+            });
+        }
 
         try {
             await fs.promises.mkdir(UPLOAD_FOLDER, { recursive: true });
