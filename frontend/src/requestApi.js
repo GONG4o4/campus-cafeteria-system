@@ -1,4 +1,5 @@
-const API_URL = 'http://localhost:3000/api'
+import { API_ORIGIN } from './apiConfig'
+const API_URL = `${API_ORIGIN}/api`
 
 export async function apiRequest(path, method = 'GET', body) {
   const token = localStorage.getItem('token')

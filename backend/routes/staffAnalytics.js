@@ -48,7 +48,7 @@ function isValidDate(value) {
 router.get(
   '/analytics',
   authenticateToken,
-  requireRole('cafeteria_staff'),
+  requireRole('cafeteria_staff', 'super_admin'),
   async (req, res) => {
     const today = getTodayInManila()
     const startDate = req.query.startDate === undefined ? today : req.query.startDate

@@ -1,8 +1,9 @@
 const express = require("express");
 const pool = require("../db");
 const { authenticateToken, requireRole } = require("../middleware/authMiddleware");
-const { createPaymentRequest, getPaymentRequest } = require("../services/hitpay");
-const { confirmPayment, COMMITTED_RESULTS } = require("../services/paymentConfirm");
+const { createPaymentRequest } = require("../services/hitpay");
+const { buildPaymentReturnUrl } = require("../services/paymentLink");
+const { verifyLatestPayment } = require("../services/paymentVerify");
 const { resolveOrder } = require("../services/orderResolution");
 const { runInTransaction } = require("../utils/transaction");
 const { findActiveRestriction, getPenaltySummary, getPolicy } = require("../services/noShow");
@@ -130,43 +131,17 @@ router.post("/:id/verify-payment", authenticateToken, requireRole("student"), as
     }
 
     try {
-        const paymentResult = await pool.query(
-            `SELECT p.checkout_session_id, p.status
-             FROM payments p
-             JOIN orders o ON o.order_id = p.order_id
-             WHERE o.order_id = $1 AND o.user_id = $2
-             ORDER BY p.payment_id DESC
-             LIMIT 1`,
-            [id, req.user.user_id]
-        );
+        const verified = await verifyLatestPayment(id, req.user.user_id);
 
-        if (paymentResult.rows.length === 0) {
+        if (!verified.found) {
             return res.status(404).json({ message: "Payment not found for this order" });
         }
 
-        const payment = paymentResult.rows[0];
+        const result = verified.outcome;
 
-        if (payment.status !== "pending") {
-            return res.json({ payment_status: payment.status });
-        }
-
-        const hitpayPayment = await getPaymentRequest(payment.checkout_session_id);
-
-        if (hitpayPayment.status !== "completed") {
+        if (result === "pending") {
             return res.json({ payment_status: "pending" });
         }
-
-        const result = await runInTransaction(pool, async (client) => {
-            const outcome = await confirmPayment(
-                client,
-                payment.checkout_session_id,
-                hitpayPayment.amount,
-                `verify_${payment.checkout_session_id}`.slice(0, 150),
-                hitpayPayment.currency ?? null
-            );
-
-            return { commit: COMMITTED_RESULTS.includes(outcome), value: outcome };
-        });
 
         if (result === "paid" || result === "already_paid") {
             return res.json({ payment_status: "paid" });
@@ -178,6 +153,10 @@ router.post("/:id/verify-payment", authenticateToken, requireRole("student"), as
 
         if (result === "manual_review" || result === "already_handled") {
             return res.json({ payment_status: "manual_review" });
+        }
+
+        if (result !== "not_found") {
+            return res.json({ payment_status: result });
         }
 
         return res.status(400).json({ message: "Payment could not be confirmed" });
@@ -497,8 +476,7 @@ router.post("/", authenticateToken, requireRole("student"), async (req, res) => 
 
             createdOrder = txOutcome.order;
 
-            const clientUrl = process.env.CLIENT_URL || 'http://localhost:5173';
-            const redirectUrl = `${clientUrl}/payment/success?order_id=${createdOrder.order_id}`;
+            const redirectUrl = buildPaymentReturnUrl(createdOrder.order_id);
 
             const hitpayData = await createPaymentRequest(
                 createdOrder.order_id,

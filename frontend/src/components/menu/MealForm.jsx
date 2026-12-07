@@ -1,10 +1,11 @@
 import { useState } from 'react'
-import { Save, Upload, UtensilsCrossed, X } from 'lucide-react'
+import { ImagePlus, Save, Trash2, Upload, UtensilsCrossed, X } from 'lucide-react'
 import Button from '../ui/Button'
 import { Alert } from '../ui/Feedback'
 import MealImage from './MealImage'
-import { categories, getMealErrors, isValidImageUrl } from '../../utils/menu'
+import { MAX_GALLERY_PHOTOS, categories, getMealErrors, isValidImageUrl } from '../../utils/menu'
 import { uploadMealPhoto } from '../../menuApi'
+import './MealGalleryField.css'
 export default function MealForm({ meal, onSave, onCancel, saving, error, blocked }) {
   const [name, setName] = useState(meal?.name || '')
   const [description, setDescription] = useState(meal?.description || '')
@@ -14,6 +15,9 @@ export default function MealForm({ meal, onSave, onCancel, saving, error, blocke
   const [category, setCategory] = useState(meal?.category || 'rice_meals')
   const [uploading, setUploading] = useState(false)
   const [uploadError, setUploadError] = useState('')
+  const [galleryUrls, setGalleryUrls] = useState(meal?.galleryUrls || [])
+  const [galleryUploading, setGalleryUploading] = useState(false)
+  const [galleryError, setGalleryError] = useState('')
   const [errors, setErrors] = useState({})
   let previewUrl = ''
   if (isValidImageUrl(imageUrl.trim())) {
@@ -39,13 +43,47 @@ export default function MealForm({ meal, onSave, onCancel, saving, error, blocke
       setUploading(false)
     }
   }
-  function handleSubmit(event) {
-    event.preventDefault()
-    if (saving || blocked || uploading) {
+  // Extra photos for the customer's swipe gallery. Several files can be picked at once.
+  async function handleGalleryChange(event) {
+    const files = Array.from(event.target.files || [])
+    event.target.value = ''
+
+    if (files.length === 0) {
       return
     }
 
-    const values = { name, description, price, available, imageUrl, category }
+    const room = MAX_GALLERY_PHOTOS - galleryUrls.length
+    const chosen = files.slice(0, room)
+
+    setGalleryError(
+      files.length > room ? `Only ${MAX_GALLERY_PHOTOS} extra photos are allowed, so some were skipped.` : '',
+    )
+    setGalleryUploading(true)
+
+    try {
+      for (const file of chosen) {
+        const link = await uploadMealPhoto(file)
+        setGalleryUrls((current) => [...current, link].slice(0, MAX_GALLERY_PHOTOS))
+      }
+    } catch (requestError) {
+      setGalleryError(requestError.message)
+    } finally {
+      setGalleryUploading(false)
+    }
+  }
+
+  function removeGalleryPhoto(index) {
+    setGalleryUrls((current) => current.filter((_, position) => position !== index))
+    setGalleryError('')
+  }
+
+  function handleSubmit(event) {
+    event.preventDefault()
+    if (saving || blocked || uploading || galleryUploading) {
+      return
+    }
+
+    const values = { name, description, price, available, imageUrl, category, galleryUrls }
     const validationErrors = getMealErrors(values)
     setErrors(validationErrors)
 
@@ -194,6 +232,51 @@ export default function MealForm({ meal, onSave, onCancel, saving, error, blocke
             </div>
           </div>
 
+          <div className="meal-form-field">
+            <span className="meal-form-label" id="meal-gallery-label">
+              More photos (optional)
+            </span>
+            <span className="meal-form-help" id="meal-gallery-help">
+              Customers can swipe through these after the main photo. Up to {MAX_GALLERY_PHOTOS},
+              JPG, PNG or WebP, 2 MB each.
+            </span>
+            <ul className="meal-gallery-list" aria-labelledby="meal-gallery-label">
+              {galleryUrls.map((url, index) => (
+                <li key={`${url}-${index}`} className="meal-gallery-thumb">
+                  <MealImage src={url} alt={`Extra photo ${index + 1}`} small />
+                  <button
+                    type="button"
+                    className="meal-gallery-remove"
+                    aria-label={`Remove extra photo ${index + 1}`}
+                    onClick={() => removeGalleryPhoto(index)}
+                  >
+                    <Trash2 size={14} aria-hidden="true" />
+                  </button>
+                </li>
+              ))}
+              {galleryUrls.length < MAX_GALLERY_PHOTOS && (
+                <li>
+                  <label className="meal-gallery-add">
+                    <ImagePlus size={20} aria-hidden="true" />
+                    <span>{galleryUploading ? 'Uploading...' : 'Add photos'}</span>
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      multiple
+                      className="sr-only"
+                      disabled={galleryUploading}
+                      aria-describedby="meal-gallery-help"
+                      onChange={handleGalleryChange}
+                    />
+                  </label>
+                </li>
+              )}
+            </ul>
+            {(galleryError || errors.galleryUrls) && (
+              <p role="alert">{galleryError || errors.galleryUrls}</p>
+            )}
+          </div>
+
           <label className="meal-available-field">
             <input
               type="checkbox"
@@ -204,7 +287,7 @@ export default function MealForm({ meal, onSave, onCancel, saving, error, blocke
           </label>
 
           <div className="staff-menu-actions">
-            <Button type="submit" disabled={saving || blocked || uploading}>
+            <Button type="submit" disabled={saving || blocked || uploading || galleryUploading}>
               <Save size={15} aria-hidden="true" />
               <span>{saving ? 'Saving...' : 'Save meal'}</span>
             </Button>

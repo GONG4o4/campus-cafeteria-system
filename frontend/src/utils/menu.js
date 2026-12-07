@@ -23,6 +23,18 @@ export function isValidImageUrl(value) {
   }
 }
 
+// Extra photos a meal can have besides its main photo (the database allows 4).
+export const MAX_GALLERY_PHOTOS = 4
+
+// Main photo first, then the extra photos, without blanks or repeats.
+export function getMealPhotos(item) {
+  const photos = [item?.image_url, ...(Array.isArray(item?.gallery_urls) ? item.gallery_urls : [])]
+    .filter((url) => typeof url === 'string' && url.trim())
+    .map((url) => url.trim())
+
+  return [...new Set(photos)]
+}
+
 export function getMealErrors(meal) {
   const errors = {}
   const name = typeof meal.name === 'string' ? meal.name.trim() : ''
@@ -56,6 +68,16 @@ export function getMealErrors(meal) {
     errors.imageUrl = 'Enter the image link as text.'
   } else if (meal.imageUrl?.trim() && !isValidImageUrl(meal.imageUrl.trim())) {
     errors.imageUrl = 'Enter a full image link that starts with http:// or https:// (500 characters max).'
+  }
+
+  if (meal.galleryUrls != null) {
+    if (!Array.isArray(meal.galleryUrls)) {
+      errors.galleryUrls = 'The extra photos could not be read.'
+    } else if (meal.galleryUrls.length > MAX_GALLERY_PHOTOS) {
+      errors.galleryUrls = `Add up to ${MAX_GALLERY_PHOTOS} extra photos.`
+    } else if (meal.galleryUrls.some((url) => !isValidImageUrl(String(url).trim()))) {
+      errors.galleryUrls = 'One of the extra photos has an invalid link.'
+    }
   }
 
   return errors

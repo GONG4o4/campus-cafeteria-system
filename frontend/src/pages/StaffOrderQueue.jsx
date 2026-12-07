@@ -1,3 +1,4 @@
+import { API_ORIGIN } from '../apiConfig'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   AlertTriangle,
@@ -120,7 +121,7 @@ export default function StaffOrderQueue() {
         throw new Error('Please log in as cafeteria staff.')
       }
 
-      const response = await fetch('http://localhost:3000/api/staff/orders', {
+      const response = await fetch(`${API_ORIGIN}/api/staff/orders`, {
         headers: {
           Authorization: `Bearer ${token}`,
         },
@@ -193,7 +194,7 @@ export default function StaffOrderQueue() {
       const token = localStorage.getItem('token')
 
       const response = await fetch(
-        `http://localhost:3000/api/staff/orders/${order.order_id}/status`,
+        `${API_ORIGIN}/api/staff/orders/${order.order_id}/status`,
         {
           method: 'PATCH',
           headers: {
@@ -232,7 +233,7 @@ export default function StaffOrderQueue() {
       const token = localStorage.getItem('token')
 
       const response = await fetch(
-        `http://localhost:3000/api/staff/orders/${order.order_id}/no-show`,
+        `${API_ORIGIN}/api/staff/orders/${order.order_id}/no-show`,
         {
           method: 'POST',
           headers: {

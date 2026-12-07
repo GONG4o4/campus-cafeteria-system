@@ -40,7 +40,10 @@ import './pages/AdminDashboard.css'
 import './styles/motion.css'
 import './styles/dark-mode.css'
 
-const protectedPaths = ['/home', '/cart', '/checkout', '/orders', '/feedback', '/payment/success', '/payment/cancelled', '/admin', '/staff']
+// /payment/success is not protected: HitPay may send the customer back on a
+// device that is not logged in (e.g. the phone that scanned the QR code).
+// The page checks the payment with the signed link instead.
+const protectedPaths = ['/home', '/cart', '/checkout', '/orders', '/feedback', '/payment/cancelled', '/admin', '/staff']
 
 function isConfirmationPath(path) {
   return /^\/order-confirmation\/[1-9]\d*$/.test(path)
@@ -477,7 +480,12 @@ function App() {
       user={sessionUser || getSavedUser()}
     >
       {page === 'menu' && (
-        <Menu onAdd={handleAddToCart} isLoggedIn={Boolean(localStorage.getItem('token'))} cart={cart} />
+        <Menu
+          onAdd={handleAddToCart}
+          onNavigate={handleNavigate}
+          isLoggedIn={Boolean(localStorage.getItem('token'))}
+          cart={cart}
+        />
       )}
       {page === 'cart' && (
         <Cart

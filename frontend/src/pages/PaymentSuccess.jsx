@@ -2,7 +2,7 @@ import { useEffect, useState, useRef } from 'react'
 import { CheckCircle2, Clock } from 'lucide-react'
 import Button from '../components/ui/Button'
 import { Alert, Loading } from '../components/ui/Feedback'
-import { getOrders, verifyPayment } from '../ordersApi'
+import { checkPaymentReturn, getOrders, verifyPayment } from '../ordersApi'
 import { formatMoney, isCancelledRedirectStatus } from '../utils/orders'
 import PickupReminder from '../components/checkout/PickupReminder'
 import { getPickupLabel } from '../utils/pickup'
@@ -14,6 +14,7 @@ import './OrderConfirmation.css'
 export default function PaymentSuccess({ onNavigate, onPaymentReceived }) {
   const queryParams = new URLSearchParams(window.location.search)
   const orderId = queryParams.get('order_id')
+  const sig = queryParams.get('sig')
   const redirectCancelled = isCancelledRedirectStatus(queryParams.get('status'))
 
   const [status, setStatus] = useState(() => {
@@ -31,6 +32,31 @@ export default function PaymentSuccess({ onNavigate, onPaymentReceived }) {
       return
     }
 
+    // Logged in: use the normal order endpoints. Not logged in (for example the
+    // phone that scanned HitPay's QR code) or the order belongs to another
+    // account: fall back to the signed return link.
+    async function loadPaymentStatus() {
+      if (localStorage.getItem('token')) {
+        try {
+          try {
+            await verifyPayment(orderId)
+          } catch (verifyError) {
+            console.error(verifyError)
+          }
+
+          return await getOrders(orderId)
+        } catch (error) {
+          if (!sig) throw error
+        }
+      }
+
+      if (!sig) {
+        throw new Error('Please log in to see this order.')
+      }
+
+      return checkPaymentReturn(orderId, sig)
+    }
+
     let attempts = 0
     const maxAttempts = 15
     let timeoutId
@@ -39,13 +65,7 @@ export default function PaymentSuccess({ onNavigate, onPaymentReceived }) {
       if (!isMounted.current) return
 
       try {
-        try {
-          await verifyPayment(orderId)
-        } catch (verifyError) {
-          console.error(verifyError)
-        }
-
-        const data = await getOrders(orderId)
+        const data = await loadPaymentStatus()
 
         if (!isMounted.current) return
 
@@ -83,7 +103,7 @@ export default function PaymentSuccess({ onNavigate, onPaymentReceived }) {
       isMounted.current = false
       clearTimeout(timeoutId)
     }
-  }, [orderId, redirectCancelled])
+  }, [orderId, sig, redirectCancelled])
 
   const paymentReceived = status === 'paid' || status === 'review'
   const cartCleared = useRef(false)
@@ -166,10 +186,17 @@ export default function PaymentSuccess({ onNavigate, onPaymentReceived }) {
             Total Paid: <strong>{formatMoney(order.total)}</strong>
           </p>
 
-          <PickupResolution order={order} onResolved={reloadOrder} />
+          {order.guest ? (
+            <p className="payment-status-lead">
+              This order needs a pickup decision. Log in on this device, or open Order History on
+              the device you ordered from, to choose another time or request a refund.
+            </p>
+          ) : (
+            <PickupResolution order={order} onResolved={reloadOrder} />
+          )}
 
           <div className="payment-status-actions">
-            <Button onClick={() => onNavigate('orders')}>View Order</Button>
+            <Button onClick={() => onNavigate('orders')}>{order.guest ? 'Log In to View Order' : 'View Order'}</Button>
             <Button variant="secondary" onClick={() => onNavigate('menu')}>Back to Menu</Button>
           </div>
         </div>
@@ -199,8 +226,15 @@ export default function PaymentSuccess({ onNavigate, onPaymentReceived }) {
 
           <PickupReminder compact queueNumber={order.queueNumber} />
 
+          {order.guest && (
+            <p className="payment-status-meta">
+              You can close this page. Your order also shows in Order History on the device you
+              ordered from.
+            </p>
+          )}
+
           <div className="payment-status-actions">
-            <Button onClick={() => onNavigate('orders')}>View Order</Button>
+            <Button onClick={() => onNavigate('orders')}>{order.guest ? 'Log In to View Order' : 'View Order'}</Button>
             <Button variant="secondary" onClick={() => onNavigate('menu')}>Back to Menu</Button>
           </div>
         </div>

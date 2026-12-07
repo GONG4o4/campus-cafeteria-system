@@ -23,6 +23,7 @@ const admin = require("./routes/admin");
 const feedback = require("./routes/feedback");
 const ratings = require("./routes/ratings");
 const orderIssues = require("./routes/orderIssues");
+const paymentReturn = require("./routes/paymentReturn");
 
 const {
     authenticateToken,
@@ -30,9 +31,17 @@ const {
 } = require("./middleware/authMiddleware");
 
 const app = express();
+app.set("trust proxy", 1);
+
+// Frontend addresses allowed to call this API. Set CORS_ORIGINS to a
+// comma-separated list (e.g. your Vercel URL); defaults to CLIENT_URL.
+const allowedOrigins = (process.env.CORS_ORIGINS || process.env.CLIENT_URL || "http://localhost:5173")
+  .split(",")
+  .map((origin) => origin.trim().replace(/\/+$/, ""))
+  .filter(Boolean);
 
 app.use(cors({
-  origin: "http://localhost:5173",
+  origin: allowedOrigins,
   methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
   allowedHeaders: ["Content-Type", "Authorization"],
 }));
@@ -47,6 +56,7 @@ app.use("/api/auth", auth);
 app.use("/api/auth", authTest);
 app.use("/api/menu", menu);
 app.use("/api/orders", orders);
+app.use("/api/payment-return", paymentReturn);
 app.use("/api/staff", staffOrders);
 app.use("/api/staff", staffAnalytics);
 app.use("/api/staff", foodDisposals);

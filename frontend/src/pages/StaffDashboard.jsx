@@ -1,3 +1,4 @@
+import { API_ORIGIN } from '../apiConfig'
 import { useCallback, useEffect, useState } from 'react'
 import {
   BarChart3,
@@ -40,7 +41,7 @@ export default function StaffDashboard({ onNavigate, showTasks = true }) {
         throw new Error('Please log in as cafeteria staff.')
       }
 
-      const response = await fetch('http://localhost:3000/api/staff/orders', {
+      const response = await fetch(`${API_ORIGIN}/api/staff/orders`, {
         headers: {
           Authorization: `Bearer ${token}`,
         },

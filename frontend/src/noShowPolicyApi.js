@@ -1,3 +1,4 @@
+import { API_ORIGIN } from './apiConfig'
 export async function getNoShowPolicy(signal) {
   const token = localStorage.getItem('token')
 
@@ -5,7 +6,7 @@ export async function getNoShowPolicy(signal) {
     throw new Error('Please log in to view the pickup policy.')
   }
 
-  const response = await fetch('http://localhost:3000/api/orders/no-show-policy', {
+  const response = await fetch(`${API_ORIGIN}/api/orders/no-show-policy`, {
     headers: { Authorization: `Bearer ${token}` },
     signal,
   })

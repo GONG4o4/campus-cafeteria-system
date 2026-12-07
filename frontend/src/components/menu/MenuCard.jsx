@@ -22,7 +22,7 @@ function MenuCardRating({ rating }) {
   )
 }
 
-export default function MenuCard({ item, onAdd, isBestSeller = false, rating }) {
+export default function MenuCard({ item, onAdd, onOpen, isBestSeller = false, rating }) {
   const isFeatured = item.is_featured === true
 
   let cardClass = 'menu-card'
@@ -52,7 +52,21 @@ export default function MenuCard({ item, onAdd, isBestSeller = false, rating }) 
         )}
       </div>
       <span className="menu-card-category">{getCategoryLabel(item.category)}</span>
-      <h2>{item.name}</h2>
+      <h2>
+        {onOpen ? (
+          <button
+            type="button"
+            className="menu-card-open"
+            aria-haspopup="dialog"
+            onClick={() => onOpen(item)}
+          >
+            {item.name}
+            <span className="sr-only">, view details</span>
+          </button>
+        ) : (
+          item.name
+        )}
+      </h2>
       <MenuCardRating rating={rating} />
       <p>{item.description || 'No description available.'}</p>
 

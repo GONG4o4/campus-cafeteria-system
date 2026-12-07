@@ -13,6 +13,7 @@ export default function TopPicksCarousel({
   error,
   onRetry,
   onAdd,
+  onOpen,
   isAvailable = (pick) => pick.is_available === true,
 }) {
   const trackRef = useRef(null)
@@ -147,7 +148,21 @@ export default function TopPicksCarousel({
                   </span>
                   <span className="top-pick-reason">{getPickLabel(pick)}</span>
                 </div>
-                <h3>{pick.name}</h3>
+                <h3>
+                  {onOpen ? (
+                    <button
+                      type="button"
+                      className="menu-card-open"
+                      aria-haspopup="dialog"
+                      onClick={() => onOpen(pick)}
+                    >
+                      {pick.name}
+                      <span className="sr-only">, view details</span>
+                    </button>
+                  ) : (
+                    pick.name
+                  )}
+                </h3>
                 <p className={available ? 'top-pick-status' : 'top-pick-status top-pick-status--off'}>
                   {available ? 'Available now' : 'Unavailable right now'}
                 </p>
