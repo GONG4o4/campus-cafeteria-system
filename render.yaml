@@ -1,0 +1,33 @@
+services:
+  - type: web
+    name: campus-cafeteria-backend
+    runtime: node
+    rootDir: backend
+    buildCommand: npm install && node scripts/vercelMigrate.js
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: CLIENT_URL
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
+      - key: HITPAY_API_KEY
+        sync: false
+      - key: HITPAY_SALT
+        sync: false
+      - key: HITPAY_API_URL
+        value: https://api.sandbox.hit-pay.com
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        value: "587"
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false

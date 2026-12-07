@@ -31,6 +31,7 @@ const {
 } = require("./middleware/authMiddleware");
 
 const app = express();
+app.set("trust proxy", 1);
 
 // Frontend addresses allowed to call this API. Set CORS_ORIGINS to a
 // comma-separated list (e.g. your Vercel URL); defaults to CLIENT_URL.

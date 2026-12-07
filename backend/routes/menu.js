@@ -6,10 +6,27 @@ const pool = require("../db");
 const { authenticateToken, requireRole } = require("../middleware/authMiddleware");
 const { getBestSellers, BEST_SELLER_DAYS } = require("../services/bestSellers");
 const { getTopPicks, TOP_PICKS_LIMIT } = require("../services/topPicks");
-const {
-    isSupabaseStorageConfigured,
-    uploadMenuImageToSupabase,
-} = require("../services/supabaseStorage");
+
+const IMAGE_ID_PATTERN = /^meal-\d+-[0-9a-f]{12}\.(jpg|png|webp)$/;
+const IMAGE_CONTENT_TYPES = {
+    jpg: "image/jpeg",
+    png: "image/png",
+    webp: "image/webp"
+};
+
+let menuImagesTableReady = false;
+async function ensureMenuImagesTable() {
+    if (menuImagesTableReady) return;
+    await pool.query(
+        `CREATE TABLE IF NOT EXISTS public.menu_images (
+            image_id character varying(64) PRIMARY KEY,
+            content_type character varying(32) NOT NULL,
+            data bytea NOT NULL,
+            created_at timestamp with time zone NOT NULL DEFAULT CURRENT_TIMESTAMP
+        )`
+    );
+    menuImagesTableReady = true;
+}
 
 const router = express.Router();
 
@@ -103,6 +120,33 @@ router.get("/top-picks", async (req, res) => {
         return res.status(500).json({
             message: "Failed to load top picks"
         });
+    }
+});
+
+router.get("/images/:imageId", async (req, res) => {
+    const imageId = req.params.imageId;
+
+    if (!IMAGE_ID_PATTERN.test(imageId)) {
+        return res.status(400).json({ message: "Invalid image ID" });
+    }
+
+    try {
+        await ensureMenuImagesTable();
+        const result = await pool.query(
+            "SELECT content_type, data FROM menu_images WHERE image_id = $1",
+            [imageId]
+        );
+
+        if (result.rows.length === 0) {
+            return res.status(404).json({ message: "Image not found" });
+        }
+
+        res.set("Content-Type", result.rows[0].content_type);
+        res.set("Cache-Control", "public, max-age=31536000, immutable");
+        return res.status(200).send(result.rows[0].data);
+    } catch (error) {
+        console.error("Failed to load meal image:", error.message);
+        return res.status(500).json({ message: "Unable to load image." });
     }
 });
 
@@ -337,38 +381,27 @@ router.post(
         }
 
         const fileName = `meal-${Date.now()}-${crypto.randomBytes(6).toString("hex")}.${extension}`;
-
-        if (isSupabaseStorageConfigured()) {
-            try {
-                const publicUrl = await uploadMenuImageToSupabase(req.body, fileName, extension);
-                return res.status(201).json({
-                    message: "Photo uploaded",
-                    image_url: publicUrl
-                });
-            } catch (error) {
-                console.error("Failed to upload meal photo to Supabase:", error.message);
-                return res.status(502).json({ message: "Unable to upload the photo to storage." });
-            }
-        }
-
-        if (process.env.VERCEL === "1") {
-            return res.status(503).json({
-                message: "Photo storage is not configured. Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY."
-            });
-        }
+        const contentType = IMAGE_CONTENT_TYPES[extension] || "image/jpeg";
 
         try {
-            await fs.promises.mkdir(UPLOAD_FOLDER, { recursive: true });
-            await fs.promises.writeFile(path.join(UPLOAD_FOLDER, fileName), req.body);
+            await ensureMenuImagesTable();
+            await pool.query(
+                `INSERT INTO menu_images (image_id, content_type, data)
+                 VALUES ($1, $2, $3)`,
+                [fileName, contentType, req.body]
+            );
         } catch (error) {
             console.error("Failed to save meal photo:", error.message);
-
             return res.status(500).json({ message: "Unable to save the photo." });
         }
 
+        const forwardedProto = (req.get("x-forwarded-proto") || "").split(",")[0].trim();
+        const protocol = forwardedProto || req.protocol || "https";
+        const host = req.get("x-forwarded-host") || req.get("host");
+
         return res.status(201).json({
             message: "Photo uploaded",
-            image_url: `${req.protocol}://${req.get("host")}/uploads/menu/${fileName}`
+            image_url: `${protocol}://${host}/api/menu/images/${fileName}`
         });
     }
 );
