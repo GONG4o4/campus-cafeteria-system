@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { isValidEmail, submitAuthRequest } from '../authApi.js'
+import { isValidWmsuStudentEmail, submitAuthRequest } from '../authApi.js'
 import AuthLayout, { PasswordField } from '../components/AuthLayout.jsx'
 import './login.css'
 
@@ -29,8 +29,8 @@ function Register({ onNavigate, onRegistered }) {
       return
     }
 
-    if (!isValidEmail(email)) {
-      setError('Please enter a valid email address.')
+    if (!isValidWmsuStudentEmail(email)) {
+      setError('Please use a valid WMSU student email (e.g., ty202501342@wmsu.edu.ph).')
       return
     }
 
@@ -104,12 +104,12 @@ function Register({ onNavigate, onRegistered }) {
         </div>
 
         <div className="form-field">
-          <label htmlFor="register-email">Email</label>
+          <label htmlFor="register-email">WMSU Student Email</label>
           <input
             id="register-email"
             type="email"
             autoComplete="email"
-            placeholder="email@wmsu.edu.ph"
+            placeholder="ty202501342@wmsu.edu.ph"
             value={email}
             onChange={(event) => setEmail(event.target.value)}
             required

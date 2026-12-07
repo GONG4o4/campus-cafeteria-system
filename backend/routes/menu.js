@@ -7,6 +7,27 @@ const { authenticateToken, requireRole } = require("../middleware/authMiddleware
 const { getBestSellers, BEST_SELLER_DAYS } = require("../services/bestSellers");
 const { getTopPicks, TOP_PICKS_LIMIT } = require("../services/topPicks");
 
+const IMAGE_ID_PATTERN = /^meal-\d+-[0-9a-f]{12}\.(jpg|png|webp)$/;
+const IMAGE_CONTENT_TYPES = {
+    jpg: "image/jpeg",
+    png: "image/png",
+    webp: "image/webp"
+};
+
+let menuImagesTableReady = false;
+async function ensureMenuImagesTable() {
+    if (menuImagesTableReady) return;
+    await pool.query(
+        `CREATE TABLE IF NOT EXISTS public.menu_images (
+            image_id character varying(64) PRIMARY KEY,
+            content_type character varying(32) NOT NULL,
+            data bytea NOT NULL,
+            created_at timestamp with time zone NOT NULL DEFAULT CURRENT_TIMESTAMP
+        )`
+    );
+    menuImagesTableReady = true;
+}
+
 const router = express.Router();
 
 const CATEGORIES = ["rice_meals", "snacks", "drinks", "desserts"];
@@ -46,6 +67,38 @@ const isValidImageUrl = (value) => {
     } catch {
         return false;
     }
+};
+
+// Extra photos shown in the customer's photo gallery, after the main image_url.
+const MAX_GALLERY_PHOTOS = 4;
+
+// undefined = not sent (PUT keeps the saved photos), null = clear them.
+const cleanGallery = (value) => {
+    if (value === undefined) {
+        return undefined;
+    }
+
+    if (value === null) {
+        return [];
+    }
+
+    if (!Array.isArray(value)) {
+        return value;
+    }
+
+    return value.map((url) => (typeof url === "string" ? url.trim() : url));
+};
+
+const isValidGallery = (value) => {
+    if (value === undefined) {
+        return true;
+    }
+
+    return (
+        Array.isArray(value) &&
+        value.length <= MAX_GALLERY_PHOTOS &&
+        value.every((url) => typeof url === "string" && url !== "" && isValidImageUrl(url))
+    );
 };
 
 router.get("/", async (req, res) => {
@@ -102,6 +155,33 @@ router.get("/top-picks", async (req, res) => {
     }
 });
 
+router.get("/images/:imageId", async (req, res) => {
+    const imageId = req.params.imageId;
+
+    if (!IMAGE_ID_PATTERN.test(imageId)) {
+        return res.status(400).json({ message: "Invalid image ID" });
+    }
+
+    try {
+        await ensureMenuImagesTable();
+        const result = await pool.query(
+            "SELECT content_type, data FROM menu_images WHERE image_id = $1",
+            [imageId]
+        );
+
+        if (result.rows.length === 0) {
+            return res.status(404).json({ message: "Image not found" });
+        }
+
+        res.set("Content-Type", result.rows[0].content_type);
+        res.set("Cache-Control", "public, max-age=31536000, immutable");
+        return res.status(200).send(result.rows[0].data);
+    } catch (error) {
+        console.error("Failed to load meal image:", error.message);
+        return res.status(500).json({ message: "Unable to load image." });
+    }
+});
+
 router.get("/:id", async (req, res) => {
     const id = parseMenuId(req.params.id);
 
@@ -141,10 +221,12 @@ router.post("/", authenticateToken, requireRole("cafeteria_staff", "super_admin"
         price,
         is_available = true,
         image_url = null,
+        gallery_urls,
         category = "rice_meals"
     } = req.body || {};
 
     const imageUrl = cleanImageUrl(image_url);
+    const galleryUrls = cleanGallery(gallery_urls);
 
     if (
         typeof name !== "string" ||
@@ -155,6 +237,7 @@ router.post("/", authenticateToken, requireRole("cafeteria_staff", "super_admin"
         !["string", "number"].includes(typeof price) ||
         !/^\d{1,8}(\.\d{1,2})?$/.test(String(price)) ||
         !isValidImageUrl(imageUrl) ||
+        !isValidGallery(galleryUrls) ||
         !CATEGORIES.includes(category)
     ) {
         return res.status(400).json({
@@ -165,8 +248,8 @@ router.post("/", authenticateToken, requireRole("cafeteria_staff", "super_admin"
     try {
         const result = await pool.query(
             `INSERT INTO menu_items
-             (name, description, price, is_available, image_url, category)
-             VALUES ($1, $2, $3, $4, $5, $6)
+             (name, description, price, is_available, image_url, category, gallery_urls)
+             VALUES ($1, $2, $3, $4, $5, $6, $7)
              RETURNING *`,
             [
                 name.trim(),
@@ -174,7 +257,8 @@ router.post("/", authenticateToken, requireRole("cafeteria_staff", "super_admin"
                 String(price),
                 is_available,
                 imageUrl,
-                category
+                category,
+                galleryUrls || []
             ]
         );
 
@@ -207,10 +291,12 @@ router.put("/:id", authenticateToken, requireRole("cafeteria_staff", "super_admi
         price,
         is_available = true,
         image_url = null,
+        gallery_urls,
         category = "rice_meals"
     } = req.body || {};
 
     const imageUrl = cleanImageUrl(image_url);
+    const galleryUrls = cleanGallery(gallery_urls);
 
     if (
         typeof name !== "string" ||
@@ -221,6 +307,7 @@ router.put("/:id", authenticateToken, requireRole("cafeteria_staff", "super_admi
         !["string", "number"].includes(typeof price) ||
         !/^\d{1,8}(\.\d{1,2})?$/.test(String(price)) ||
         !isValidImageUrl(imageUrl) ||
+        !isValidGallery(galleryUrls) ||
         !CATEGORIES.includes(category)
     ) {
         return res.status(400).json({
@@ -237,6 +324,7 @@ router.put("/:id", authenticateToken, requireRole("cafeteria_staff", "super_admi
                  is_available = $4,
                  image_url = $5,
                  category = $7,
+                 gallery_urls = COALESCE($8::text[], gallery_urls),
                  updated_at = CURRENT_TIMESTAMP
              WHERE menu_item_id = $6
              RETURNING *`,
@@ -247,7 +335,8 @@ router.put("/:id", authenticateToken, requireRole("cafeteria_staff", "super_admi
                 is_available,
                 imageUrl,
                 id,
-                category
+                category,
+                galleryUrls === undefined ? null : galleryUrls
             ]
         );
 
@@ -333,19 +422,27 @@ router.post(
         }
 
         const fileName = `meal-${Date.now()}-${crypto.randomBytes(6).toString("hex")}.${extension}`;
+        const contentType = IMAGE_CONTENT_TYPES[extension] || "image/jpeg";
 
         try {
-            await fs.promises.mkdir(UPLOAD_FOLDER, { recursive: true });
-            await fs.promises.writeFile(path.join(UPLOAD_FOLDER, fileName), req.body);
+            await ensureMenuImagesTable();
+            await pool.query(
+                `INSERT INTO menu_images (image_id, content_type, data)
+                 VALUES ($1, $2, $3)`,
+                [fileName, contentType, req.body]
+            );
         } catch (error) {
             console.error("Failed to save meal photo:", error.message);
-
             return res.status(500).json({ message: "Unable to save the photo." });
         }
 
+        const forwardedProto = (req.get("x-forwarded-proto") || "").split(",")[0].trim();
+        const protocol = forwardedProto || req.protocol || "https";
+        const host = req.get("x-forwarded-host") || req.get("host");
+
         return res.status(201).json({
             message: "Photo uploaded",
-            image_url: `${req.protocol}://${req.get("host")}/uploads/menu/${fileName}`
+            image_url: `${protocol}://${host}/api/menu/images/${fileName}`
         });
     }
 );

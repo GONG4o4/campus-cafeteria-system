@@ -1,11 +1,14 @@
+import { API_ORIGIN } from '../apiConfig'
 import { useEffect, useState } from 'react'
 import { RefreshCw, Search } from 'lucide-react'
 import MenuCard, { MenuCardSkeleton } from '../components/menu/MenuCard'
 import Button from '../components/ui/Button'
+import ConfirmModal from '../components/ui/ConfirmModal'
 import { Alert, Loading } from '../components/ui/Feedback'
 import { getBestSellerIds, getRatingSummary, getTopPicks } from '../menuApi'
 import TopPicksCarousel from '../components/menu/TopPicksCarousel'
 import AddToCartModal from '../components/menu/AddToCartModal'
+import MenuItemDetailsModal from '../components/menu/MenuItemDetailsModal'
 import { categories } from '../utils/menu'
 import { planAddToCart } from '../utils/cart'
 
@@ -38,14 +41,14 @@ function EmptyMenuIllustration() {
   )
 }
 
-export default function Menu({ onAdd, isLoggedIn = true, cart = [] }) {
+export default function Menu({ onAdd, onNavigate, isLoggedIn = true, cart = [] }) {
   const [items, setItems] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [reload, setReload] = useState(0)
-  const [message, setMessage] = useState('')
-  const [messageIsError, setMessageIsError] = useState(false)
+  const [cartNotice, setCartNotice] = useState(null)
   const [pendingItem, setPendingItem] = useState(null)
+  const [detailsItem, setDetailsItem] = useState(null)
   const [searchTerm, setSearchTerm] = useState('')
   const [availabilityFilter, setAvailabilityFilter] = useState('all')
   const [categoryFilter, setCategoryFilter] = useState('all')
@@ -73,6 +76,20 @@ export default function Menu({ onAdd, isLoggedIn = true, cart = [] }) {
   function handleAddPick(pick) {
     const item = findMenuItem(pick)
     if (item) handleAddItem(item)
+  }
+
+  function handleOpenPick(pick) {
+    const item = findMenuItem(pick)
+    if (item) setDetailsItem(item)
+  }
+
+  function getRating(item) {
+    return ratingSummary ? (ratingSummary[item.menu_item_id] ?? null) : undefined
+  }
+
+  function handleAddFromDetails(item) {
+    setDetailsItem(null)
+    handleAddItem(item)
   }
 
   const firstLoad = loading && items.length === 0
@@ -105,12 +122,15 @@ export default function Menu({ onAdd, isLoggedIn = true, cart = [] }) {
       if (drink) onAdd(drink, plan.added)
     }
 
-    setMessageIsError(plan.error)
-    setMessage(plan.message)
+    setCartNotice({
+      error: plan.error,
+      message: plan.message,
+      itemName: item.name,
+    })
   }
 
   function handleRetry() {
-    setMessage('')
+    setCartNotice(null)
     setReload((current) => current + 1)
   }
 
@@ -151,7 +171,7 @@ export default function Menu({ onAdd, isLoggedIn = true, cart = [] }) {
       setLoading(true)
       setError('')
       try {
-        const response = await fetch('http://localhost:3000/api/menu', {
+        const response = await fetch(`${API_ORIGIN}/api/menu`, {
           signal: controller.signal,
         })
 
@@ -266,7 +286,31 @@ export default function Menu({ onAdd, isLoggedIn = true, cart = [] }) {
         </Button>
       </div>
 
-      {message && <Alert error={messageIsError}>{message}</Alert>}
+      <ConfirmModal
+        open={Boolean(cartNotice)}
+        eyebrow={cartNotice?.error ? 'Cart limit' : 'Added to cart'}
+        title={cartNotice?.error ? 'Maximum quantity reached' : 'Item added to your cart!'}
+        message={cartNotice?.message || ''}
+        confirmLabel="View cart"
+        cancelLabel={cartNotice?.error ? 'Close' : 'Keep browsing'}
+        tone={cartNotice?.error ? 'warning' : 'success'}
+        icon={cartNotice?.error ? 'warning' : 'success'}
+        onConfirm={() => {
+          setCartNotice(null)
+          onNavigate?.('cart')
+        }}
+        onCancel={() => setCartNotice(null)}
+      />
+
+      {detailsItem && (
+        <MenuItemDetailsModal
+          item={items.find((item) => item.menu_item_id === detailsItem.menu_item_id) || detailsItem}
+          rating={getRating(detailsItem)}
+          isBestSeller={bestSellerIds.includes(detailsItem.menu_item_id)}
+          onAdd={handleAddFromDetails}
+          onClose={() => setDetailsItem(null)}
+        />
+      )}
 
       {pendingItem && (
         <AddToCartModal
@@ -284,6 +328,7 @@ export default function Menu({ onAdd, isLoggedIn = true, cart = [] }) {
           error={picksError}
           onRetry={handleRetry}
           onAdd={handleAddPick}
+          onOpen={handleOpenPick}
           isAvailable={isPickAvailable}
         />
       )}
@@ -419,8 +464,9 @@ export default function Menu({ onAdd, isLoggedIn = true, cart = [] }) {
                 key={item.menu_item_id}
                 item={item}
                 onAdd={handleAddItem}
+                onOpen={setDetailsItem}
                 isBestSeller={bestSellerIds.includes(item.menu_item_id)}
-                rating={ratingSummary ? (ratingSummary[item.menu_item_id] ?? null) : undefined}
+                rating={getRating(item)}
               />
             ))}
           </div>

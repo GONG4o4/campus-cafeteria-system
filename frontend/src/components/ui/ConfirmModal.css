@@ -33,6 +33,10 @@
   border-top-color: #d97706;
 }
 
+.confirm-modal--success {
+  border-top-color: #16a34a;
+}
+
 .confirm-modal-close {
   position: absolute;
   top: 14px;
@@ -86,6 +90,12 @@
   box-shadow: inset 0 0 0 1px #fde68a;
 }
 
+.confirm-modal-icon--success {
+  background: #ecfdf5;
+  color: #15803d;
+  box-shadow: inset 0 0 0 1px #bbf7d0;
+}
+
 .confirm-modal-eyebrow {
   margin: 0 0 2px;
   font-size: 0.72rem;
@@ -97,6 +107,10 @@
 
 .confirm-modal--warning .confirm-modal-eyebrow {
   color: #b45309;
+}
+
+.confirm-modal--success .confirm-modal-eyebrow {
+  color: #15803d;
 }
 
 .confirm-modal-header h2 {
@@ -187,6 +201,17 @@
 .confirm-modal-btn--warning:hover:not(:disabled) {
   background: #b45309;
   box-shadow: 0 10px 22px -8px rgba(217, 119, 6, 0.42);
+}
+
+.confirm-modal-btn--success {
+  border: 1px solid #16a34a;
+  background: #16a34a;
+  color: #ffffff;
+}
+
+.confirm-modal-btn--success:hover:not(:disabled) {
+  background: #15803d;
+  box-shadow: 0 10px 22px -8px rgba(22, 163, 74, 0.42);
 }
 
 @keyframes confirm-modal-fade {

@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { createPortal } from 'react-dom'
-import { AlertTriangle, Trash2, X } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, Trash2, X } from 'lucide-react'
 import './ConfirmModal.css'
 
 export default function ConfirmModal({
@@ -65,6 +65,8 @@ export default function ConfirmModal({
           <span className={`confirm-modal-icon confirm-modal-icon--${tone}`} aria-hidden="true">
             {icon === 'trash' ? (
               <Trash2 size={22} strokeWidth={2} />
+            ) : icon === 'success' ? (
+              <CheckCircle2 size={22} strokeWidth={2} />
             ) : (
               <AlertTriangle size={22} strokeWidth={2} />
             )}

@@ -1,0 +1,66 @@
+.meal-gallery-list {
+display: flex;
+flex-wrap: wrap;
+gap: 10px;
+margin: 10px 0 0;
+padding: 0;
+list-style: none;
+}
+.meal-gallery-thumb {
+position: relative;
+}
+.meal-gallery-thumb .meal-image--small,
+.meal-gallery-list .meal-gallery-add {
+width: 84px;
+height: 84px;
+aspect-ratio: auto;
+}
+.meal-gallery-remove {
+position: absolute;
+top: -6px;
+right: -6px;
+display: inline-flex;
+align-items: center;
+justify-content: center;
+width: 26px;
+height: 26px;
+border: 1px solid var(--queu-border-input, #d8cfc4);
+border-radius: 50%;
+background: var(--queu-surface, #fff);
+color: var(--queu-crimson, #a61b30);
+box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+cursor: pointer;
+}
+.meal-gallery-remove:hover {
+background: var(--queu-blush, #fbe8ea);
+}
+.meal-gallery-remove:focus-visible,
+.meal-gallery-add:focus-within {
+outline: 3px solid var(--queu-focus-ring, #a61b30);
+outline-offset: 2px;
+}
+.meal-gallery-list .meal-gallery-add {
+display: flex;
+margin: 0;
+flex-direction: column;
+align-items: center;
+justify-content: center;
+gap: 4px;
+border: 1.5px dashed var(--queu-border-strong, #b9ab9a);
+border-radius: 10px;
+background: var(--queu-surface-muted, #f6f4f1);
+color: var(--queu-muted, #6b6670);
+font-size: 11px;
+font-weight: 600;
+text-align: center;
+cursor: pointer;
+transition: border-color 0.2s ease, color 0.2s ease;
+}
+.meal-gallery-add:hover {
+border-color: var(--queu-crimson, #a61b30);
+color: var(--queu-crimson, #a61b30);
+}
+.meal-gallery-add:has(input:disabled) {
+cursor: progress;
+opacity: 0.7;
+}

@@ -1,4 +1,5 @@
-const API_BASE_URL = 'http://localhost:3000/api/admin'
+import { API_ORIGIN } from './apiConfig'
+const API_BASE_URL = `${API_ORIGIN}/api/admin`
 
 async function adminRequest(path, method = 'GET', body) {
   const token = localStorage.getItem('token')

@@ -350,6 +350,16 @@
   box-shadow: inset 0 0 0 1px rgba(251, 191, 36, 0.35);
 }
 
+:root[data-theme='dark'] .confirm-modal-icon--success {
+  background: rgba(16, 185, 129, 0.18);
+  color: #6ee7b7;
+  box-shadow: inset 0 0 0 1px rgba(52, 211, 153, 0.35);
+}
+
+:root[data-theme='dark'] .confirm-modal--success .confirm-modal-eyebrow {
+  color: #6ee7b7;
+}
+
 :root[data-theme='dark'] .confirm-modal-btn--cancel:hover:not(:disabled) {
   background: var(--queu-surface-muted);
   border-color: var(--queu-border-strong);

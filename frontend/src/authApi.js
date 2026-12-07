@@ -1,7 +1,11 @@
-const API_BASE_URL = 'http://localhost:3000'
+import { API_ORIGIN } from './apiConfig'
+const API_BASE_URL = `${API_ORIGIN}`
 
 export const isValidEmail = (email) =>
   /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
+
+export const isValidWmsuStudentEmail = (email) =>
+  /^[a-z]{2}\d{9}@wmsu\.edu\.ph$/i.test(email.trim())
 
 const getResponseMessage = (body, fallback) => {
   if (body && typeof body.message === 'string' && body.message.trim()) {
