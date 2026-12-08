@@ -1,4 +1,5 @@
 import CustomerHeader from './CustomerHeader'
+import LiveOrderNotifications from './LiveOrderNotifications'
 
 export default function CafeteriaLayout({
   page,
@@ -21,6 +22,7 @@ export default function CafeteriaLayout({
         />
       </div>
       {children}
+      {user?.role === 'student' && <LiveOrderNotifications role="student" />}
     </div>
   )
 }

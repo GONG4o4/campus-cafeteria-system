@@ -8,6 +8,7 @@ const { markOrderNoShow, getPenaltySummary, timerStartSql, manilaTimeSql } = req
 const { isValidPeriod, getSalesStats } = require('../services/salesStats')
 const { resolveOrder, resolvePaymentReview, listPendingResolutions } = require('../services/orderResolution')
 const { runInTransaction } = require('../utils/transaction')
+const { notifyOrderChanged } = require('../services/orderEvents')
 
 const router = express.Router()
 
@@ -196,12 +197,14 @@ router.patch('/orders/:id/status', requireRole('cafeteria_staff'), async (req, r
         }
       }
 
-      return { commit: true, value: { order: updated.rows[0] } }
+      return { commit: true, value: { order: updated.rows[0], previousStatus: currentStatus } }
     })
 
     if (outcome.error) {
       return res.status(outcome.error.status).json({ message: outcome.error.message })
     }
+
+    notifyOrderChanged(orderId, { actorUserId: req.user.user_id, previousStatus: outcome.previousStatus })
 
     return res.json({
       message: 'Order status updated successfully.',
@@ -270,6 +273,8 @@ router.post('/orders/:id/no-show', requireRole('cafeteria_staff'), async (req, r
     }
 
     await client.query('COMMIT')
+
+    notifyOrderChanged(orderId, { actorUserId: req.user.user_id, previousStatus: 'ready' })
 
     let message = 'Order marked as a no-show. A warning was recorded for the customer.'
 
@@ -355,6 +360,11 @@ router.post('/orders/:id/resolution', requireRole('cafeteria_staff'), async (req
       return res.status(outcome.error.status).json({ message: outcome.error.message })
     }
 
+    notifyOrderChanged(outcome.order_id, {
+      actorUserId: req.user.user_id,
+      requeued: Boolean(outcome.outcome) && outcome.outcome !== 'refunded',
+    })
+
     return res.json(outcome)
   } catch (error) {
     console.error('Staff resolution failed:', error.message)
@@ -392,6 +402,8 @@ router.post('/payments/:id/review-resolution', requireRole('cafeteria_staff'), a
     if (outcome.error) {
       return res.status(outcome.error.status).json({ message: outcome.error.message })
     }
+
+    notifyOrderChanged(outcome.order_id, { actorUserId: req.user.user_id })
 
     return res.json(outcome)
   } catch (error) {

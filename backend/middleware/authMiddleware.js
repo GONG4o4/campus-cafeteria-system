@@ -77,6 +77,7 @@ const authenticateToken = async (req, res, next) => {
             user_id: dbUser.user_id,
             role: dbUser.role
         };
+        req.tokenExpiresAt = decoded.exp;
 
         next();
     } catch (dbError) {

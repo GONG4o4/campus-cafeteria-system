@@ -3,6 +3,7 @@ const pool = require('../db');
 const { verifyWebhookSignature } = require('../services/hitpay');
 const { confirmPayment, COMMITTED_RESULTS } = require('../services/paymentConfirm');
 const { runInTransaction } = require('../utils/transaction');
+const { notifyPaymentOutcome } = require('../services/orderEvents');
 
 const router = express.Router();
 
@@ -53,6 +54,8 @@ router.post('/webhook', async (req, res) => {
 
             return { commit: COMMITTED_RESULTS.includes(outcome), value: outcome };
         });
+
+        notifyPaymentOutcome(paymentRequestId, result);
 
         if (result === 'paid' || result === 'paid_needs_resolution') {
             return res.status(200).send('Payment processed successfully');

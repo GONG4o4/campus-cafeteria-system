@@ -1,4 +1,5 @@
 import { API_ORIGIN } from '../apiConfig'
+import { useLiveRefresh } from '../hooks/useOrderEvents'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   AlertTriangle,
@@ -110,8 +111,8 @@ export default function StaffOrderQueue() {
   const updating = useRef(false)
   const isStaff = getUserRole() === 'cafeteria_staff'
 
-  const loadOrders = useCallback(async (signal) => {
-    setLoading(true)
+  const loadOrders = useCallback(async (signal, { silent = false } = {}) => {
+    if (!silent) setLoading(true)
     setError('')
 
     try {
@@ -165,6 +166,9 @@ export default function StaffOrderQueue() {
       }
     }
   }, [])
+
+  // New orders and status changes from other staff update the board live.
+  useLiveRefresh(() => loadOrders(undefined, { silent: true }))
 
   useEffect(() => {
     const controller = new AbortController()

@@ -6,6 +6,7 @@ const { buildPaymentReturnUrl } = require("../services/paymentLink");
 const { verifyLatestPayment } = require("../services/paymentVerify");
 const { resolveOrder } = require("../services/orderResolution");
 const { runInTransaction } = require("../utils/transaction");
+const { notifyOrderChanged } = require("../services/orderEvents");
 const { findActiveRestriction, getPenaltySummary, getPolicy } = require("../services/noShow");
 const { UNPAID_WINDOW_MINUTES, getTodaySlots, checkScheduledPickup } = require("../services/pickupSchedule");
 
@@ -196,6 +197,11 @@ router.post("/:id/resolution", authenticateToken, requireRole("student"), async 
         if (outcome.error) {
             return res.status(outcome.error.status).json({ message: outcome.error.message });
         }
+
+        notifyOrderChanged(id, {
+            actorUserId: req.user.user_id,
+            requeued: Boolean(outcome.outcome) && outcome.outcome !== "refunded",
+        });
 
         return res.json(outcome);
     } catch (error) {
@@ -670,6 +676,8 @@ router.patch("/:id/cancel", authenticateToken, requireRole("student"), async (re
     if (outcome.error) {
       return res.status(outcome.error.status).json({ message: outcome.error.message });
     }
+
+    notifyOrderChanged(id, { actorUserId: req.user.user_id, previousStatus: "pending" });
 
     return res.json(outcome);
   } catch (error) {

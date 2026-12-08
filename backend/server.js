@@ -24,6 +24,7 @@ const feedback = require("./routes/feedback");
 const ratings = require("./routes/ratings");
 const orderIssues = require("./routes/orderIssues");
 const paymentReturn = require("./routes/paymentReturn");
+const realtime = require("./routes/realtime");
 
 const {
     authenticateToken,
@@ -64,6 +65,7 @@ app.use("/api/admin", admin);
 app.use("/api/feedback", feedback);
 app.use("/api/ratings", ratings);
 app.use("/api", orderIssues);
+app.use("/api/realtime", realtime);
 
 app.get("/api/health", (req, res) => {
     res.json({ message: "Backend is working" });

@@ -33,6 +33,7 @@ import { useCart } from './hooks/useCart'
 import { getSessionUser } from './authApi.js'
 import { getOrders } from './ordersApi.js'
 import { needsDecision } from './utils/resolution.js'
+import { startOrderEvents, stopOrderEvents } from './realtime/orderEventStream.js'
 import './App.css'
 import './student.css'
 import './pages/StaffDashboard.css'
@@ -204,6 +205,21 @@ function App() {
     }
     return pages[path] || 'not-found'
   })
+
+  // Live order events follow the session: connect on sign-in, switch when the
+  // account or role changes, disconnect on sign-out.
+  const liveUserId = sessionUser?.user_id ?? null
+  const liveRole = sessionUser?.role ?? null
+
+  useEffect(() => {
+    if (liveUserId && (liveRole === 'student' || liveRole === 'cafeteria_staff')) {
+      startOrderEvents({ user_id: liveUserId, role: liveRole })
+    } else {
+      stopOrderEvents()
+    }
+  }, [liveUserId, liveRole])
+
+  useEffect(() => () => stopOrderEvents(), [])
 
   const [checkingToken, setCheckingToken] = useState(
     needsAuthentication(window.location.pathname) && Boolean(localStorage.getItem('token')),

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Button from '../components/ui/Button'
 import { Alert, Loading } from '../components/ui/Feedback'
 import { getOrderDisplayStatus, formatMoney, formatOrderDate } from '../utils/orders'
@@ -6,6 +6,7 @@ import { getOrders } from '../ordersApi'
 import { getPickupLabel } from '../utils/pickup'
 import { needsDecision } from '../utils/resolution'
 import PickupReminder from '../components/checkout/PickupReminder'
+import { useLiveRefresh } from '../hooks/useOrderEvents'
 import './OrderConfirmation.css'
 
 export default function OrderConfirmation({ order = null, orderId, onNavigate }) {
@@ -13,18 +14,25 @@ export default function OrderConfirmation({ order = null, orderId, onNavigate })
   const [loading, setLoading] = useState(!order)
   const [error, setError] = useState('')
   const [reload, setReload] = useState(0)
+  const hasReceipt = useRef(Boolean(order))
+
+  useLiveRefresh(() => setReload((count) => count + 1), {
+    filter: (event) => event.data?.order_id === orderId,
+  })
 
   useEffect(() => {
     const controller = new AbortController()
 
     async function loadOrder() {
-      setLoading(true)
+      // Live updates refresh an order already on screen without a spinner.
+      if (!hasReceipt.current) setLoading(true)
       setError('')
 
       try {
         const savedOrder = await getOrders(orderId, controller.signal)
 
         if (!controller.signal.aborted) {
+          hasReceipt.current = true
           setReceipt(savedOrder)
         }
       } catch (requestError) {
