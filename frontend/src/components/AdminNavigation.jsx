@@ -6,6 +6,7 @@ import {
   ScrollText,
   Settings,
   UserPlus,
+  UserRound,
   Users,
 } from 'lucide-react'
 import Button from './ui/Button'
@@ -74,6 +75,17 @@ export default function AdminNavigation({ page, onNavigate, children }) {
         </nav>
 
         <div className="staff-sidebar-footer">
+          <a
+            className={`sidebar-link staff-nav-link staff-account-link${page === 'admin-account' ? ' is-active' : ''}`}
+            href="/admin/account"
+            aria-current={page === 'admin-account' ? 'page' : undefined}
+            onClick={(event) => handleLink(event, 'admin-account')}
+          >
+            <span className="staff-nav-icon" aria-hidden="true">
+              <UserRound size={17} />
+            </span>
+            <span className="staff-nav-text">My account</span>
+          </a>
           <ThemeToggle variant="sidebar" />
           <Button
             className="cafeteria-logout staff-logout-btn"

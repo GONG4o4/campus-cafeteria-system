@@ -1,7 +1,8 @@
-import { ArrowRight, ShoppingBag } from 'lucide-react'
+import { ArrowRight, LogOut, ShoppingBag, UserRound } from 'lucide-react'
 import NotificationBell from './NotificationBell'
 import ThemeToggle from './ui/ThemeToggle'
 import '../pages/LandingPage.css'
+import '../pages/AccountSettings.css'
 
 const ACTIVE_LINK = {
   landing: 'landing',
@@ -13,11 +14,19 @@ const ACTIVE_LINK = {
   feedback: 'feedback',
 }
 
+// Each role has its own Account settings page inside its own layout.
+function getAccountTarget(role) {
+  if (role === 'cafeteria_staff') return { page: 'staff-account', path: '/staff/account' }
+  if (role === 'admin' || role === 'super_admin') return { page: 'admin-account', path: '/admin/account' }
+  return { page: 'account', path: '/account' }
+}
+
 export default function CustomerHeader({ page = 'landing', user = null, itemCount = 0, onNavigate }) {
   const loggedIn = Boolean(user)
   const isStaff = user?.role === 'cafeteria_staff' || user?.role === 'super_admin' || user?.role === 'admin'
   const activeLink = ACTIVE_LINK[page]
   const cartActive = page === 'cart' || page === 'checkout'
+  const account = getAccountTarget(user?.role)
 
   function handleLinkClick(event, nextPage) {
     if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
@@ -114,9 +123,19 @@ export default function CustomerHeader({ page = 'landing', user = null, itemCoun
 
         {loggedIn && (
           <div className="landing-user">
-            <span className="landing-user-name">
-              Hi, <strong>{user.fname || 'there'}</strong>
-            </span>
+            <a
+              className="landing-account"
+              href={account.path}
+              title="Account settings"
+              aria-label={user.fname ? `Account settings for ${user.fname}` : 'Account settings'}
+              aria-current={page === 'account' ? 'page' : undefined}
+              onClick={(event) => handleLinkClick(event, account.page)}
+            >
+              <span className="landing-account-avatar" aria-hidden="true">
+                <UserRound size={17} strokeWidth={2} />
+              </span>
+              <span className="landing-account-name">{user.fname || 'Account'}</span>
+            </a>
             <ThemeToggle />
             {!isStaff && <NotificationBell user={user} onNavigate={onNavigate} />}
             {!isStaff && (
@@ -126,7 +145,8 @@ export default function CustomerHeader({ page = 'landing', user = null, itemCoun
                 aria-current={cartActive ? 'page' : undefined}
                 onClick={(event) => handleLinkClick(event, 'cart')}
               >
-                <ShoppingBag size={16} strokeWidth={2} aria-hidden="true" /> Cart
+                <ShoppingBag size={16} strokeWidth={2} aria-hidden="true" />{' '}
+                <span className="landing-cart-label">Cart</span>
                 {itemCount > 0 && <span className="landing-cart-count">{itemCount}</span>}
               </a>
             )}
@@ -135,7 +155,8 @@ export default function CustomerHeader({ page = 'landing', user = null, itemCoun
               className="landing-logout"
               onClick={() => onNavigate('login')}
             >
-              Log out
+              <LogOut className="landing-logout-icon" size={16} strokeWidth={2} aria-hidden="true" />
+              <span className="landing-logout-label">Log out</span>
             </button>
           </div>
         )}

@@ -28,6 +28,7 @@ import AdminStaff from './pages/AdminStaff.jsx'
 import AdminReports from './pages/AdminReports.jsx'
 import AdminSettings from './pages/AdminSettings.jsx'
 import AdminAuditLogs from './pages/AdminAuditLogs.jsx'
+import AccountSettings from './pages/AccountSettings.jsx'
 
 import { useCart } from './hooks/useCart'
 import { getSessionUser } from './authApi.js'
@@ -44,7 +45,7 @@ import './styles/dark-mode.css'
 // /payment/success is not protected: HitPay may send the customer back on a
 // device that is not logged in (e.g. the phone that scanned the QR code).
 // The page checks the payment with the signed link instead.
-const protectedPaths = ['/home', '/cart', '/checkout', '/orders', '/feedback', '/payment/cancelled', '/admin', '/staff']
+const protectedPaths = ['/home', '/cart', '/checkout', '/orders', '/feedback', '/account', '/payment/cancelled', '/admin', '/staff']
 
 function isConfirmationPath(path) {
   return /^\/order-confirmation\/[1-9]\d*$/.test(path)
@@ -67,7 +68,7 @@ function isAdminRole(role) {
 }
 
 const studentPages = [
-  'menu', 'cart', 'checkout', 'orders', 'feedback', 'confirmation', 'payment-success', 'payment-cancelled',
+  'menu', 'cart', 'checkout', 'orders', 'feedback', 'account', 'confirmation', 'payment-success', 'payment-cancelled',
 ]
 
 function getSavedUser() {
@@ -80,7 +81,21 @@ function getSavedUser() {
   }
 }
 
+// The session check only returns the user's id and role, so keep the name and
+// email saved at login (or after editing the account) for the header.
+function withSavedProfile(user) {
+  const saved = getSavedUser()
+
+  if (!user || !saved || saved.user_id !== user.user_id) return user
+
+  return { ...saved, ...user }
+}
+
 function getAllowedPage(page, user) {
+  // Staff and admins have their own Account page inside their own layout.
+  if (page === 'account' && user?.role === 'cafeteria_staff') return 'staff-account'
+  if (page === 'account' && isAdminRole(user?.role)) return 'admin-account'
+
   if (page.startsWith('staff-') && user?.role !== 'cafeteria_staff') {
     return 'menu'
   }
@@ -128,6 +143,7 @@ const pages = {
   '/checkout': 'checkout',
   '/orders': 'orders',
   '/feedback': 'feedback',
+  '/account': 'account',
   '/register': 'register',
   '/forgot-password': 'forgot-password',
   '/reset-password': 'reset-password',
@@ -139,6 +155,7 @@ const pages = {
   '/staff/menu': 'staff-menu',
   '/staff/summary': 'staff-summary',
   '/staff/feedback': 'staff-feedback',
+  '/staff/account': 'staff-account',
   '/admin': 'admin-overview',
   '/admin/users': 'admin-users',
   '/admin/staff': 'admin-staff',
@@ -146,6 +163,7 @@ const pages = {
   '/admin/settings': 'admin-settings',
   '/admin/logs': 'admin-logs',
   '/admin/feedback': 'admin-feedback',
+  '/admin/account': 'admin-account',
 }
 
 const paths = {
@@ -156,6 +174,7 @@ const paths = {
   'reset-password': '/reset-password',
   orders: '/orders',
   feedback: '/feedback',
+  account: '/account',
   menu: '/menu',
   cart: '/cart',
   checkout: '/checkout',
@@ -166,6 +185,7 @@ const paths = {
   'staff-menu': '/staff/menu',
   'staff-summary': '/staff/summary',
   'staff-feedback': '/staff/feedback',
+  'staff-account': '/staff/account',
   'admin-overview': '/admin',
   'admin-users': '/admin/users',
   'admin-staff': '/admin/staff',
@@ -173,6 +193,7 @@ const paths = {
   'admin-settings': '/admin/settings',
   'admin-logs': '/admin/logs',
   'admin-feedback': '/admin/feedback',
+  'admin-account': '/admin/account',
 }
 
 function App() {
@@ -238,7 +259,7 @@ function App() {
           if (cancelled) return
 
           if (user) {
-            setSessionUser(user)
+            setSessionUser(withSavedProfile(user))
           } else {
             localStorage.removeItem('token')
             localStorage.removeItem('user')
@@ -266,7 +287,7 @@ function App() {
         if (cancelled) return
 
         if (user) {
-          setSessionUser(user)
+          setSessionUser(withSavedProfile(user))
           const requestedPage = getPage(window.location.pathname)
           const allowedPage = getAllowedPage(requestedPage, user)
           setPage(allowedPage)
@@ -371,7 +392,7 @@ function App() {
       else nextPage = 'menu'
     }
 
-    const needsLogin = ['cart', 'checkout', 'orders', 'feedback', 'payment-success', 'payment-cancelled'].includes(nextPage) || nextPage.startsWith('staff-') || nextPage.startsWith('admin-')
+    const needsLogin = ['cart', 'checkout', 'orders', 'feedback', 'account', 'payment-success', 'payment-cancelled'].includes(nextPage) || nextPage.startsWith('staff-') || nextPage.startsWith('admin-')
 
     if (needsLogin && !localStorage.getItem('token')) {
       nextPage = 'login'
@@ -395,6 +416,31 @@ function App() {
     setPage(nextPage)
     window.history.pushState({}, '', paths[nextPage] || '/login')
     window.scrollTo(0, 0)
+  }
+
+  // Keep the header (and the saved login) showing the latest name after editing the account.
+  function handleProfileUpdated(account) {
+    if (!account?.user_id) return
+
+    try {
+      const saved = JSON.parse(localStorage.getItem('user')) || {}
+      localStorage.setItem('user', JSON.stringify({
+        ...saved,
+        user_id: account.user_id,
+        fname: account.fname,
+        lname: account.lname,
+        email: account.email,
+        role: account.role,
+      }))
+    } catch {
+      // Storage can be unavailable (private mode); the header still updates below.
+    }
+
+    setSessionUser((current) =>
+      current && current.user_id === account.user_id
+        ? { ...current, fname: account.fname, lname: account.lname, email: account.email }
+        : current,
+    )
   }
 
   function handleAddToCart(item, quantity = 1) {
@@ -453,6 +499,9 @@ function App() {
         {page === 'admin-settings' && <AdminSettings />}
         {page === 'admin-logs' && <AdminAuditLogs />}
         {page === 'admin-feedback' && <FeedbackInbox />}
+        {page === 'admin-account' && (
+          <AccountSettings staffView onProfileUpdated={handleProfileUpdated} />
+        )}
       </AdminNavigation>
     )
   }
@@ -465,6 +514,9 @@ function App() {
         {page === 'staff-menu' && <StaffMenu />}
         {page === 'staff-summary' && <StaffDailySummary />}
         {page === 'staff-feedback' && <FeedbackInbox />}
+        {page === 'staff-account' && (
+          <AccountSettings staffView onProfileUpdated={handleProfileUpdated} />
+        )}
       </StaffNavigation>
     )
   }
@@ -525,6 +577,7 @@ function App() {
       )}
       {page === 'orders' && <OrderHistory />}
       {page === 'feedback' && <Feedback />}
+      {page === 'account' && <AccountSettings onProfileUpdated={handleProfileUpdated} />}
       {page === 'confirmation' && (
         <OrderConfirmation
           key={confirmationId}
