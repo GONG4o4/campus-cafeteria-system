@@ -1,4 +1,5 @@
 import { API_ORIGIN } from '../apiConfig'
+import { useLiveRefresh } from '../hooks/useOrderEvents'
 import { useCallback, useEffect, useState } from 'react'
 import {
   BarChart3,
@@ -72,6 +73,8 @@ export default function StaffDashboard({ onNavigate, showTasks = true }) {
       }
     }
   }, [])
+  useLiveRefresh(() => loadOrders())
+
   useEffect(() => {
     const controller = new AbortController()
     const timeoutId = setTimeout(() => {

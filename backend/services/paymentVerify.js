@@ -2,6 +2,7 @@ const pool = require('../db');
 const { getPaymentRequest } = require('./hitpay');
 const { confirmPayment, COMMITTED_RESULTS } = require('./paymentConfirm');
 const { runInTransaction } = require('../utils/transaction');
+const { notifyPaymentOutcome } = require('./orderEvents');
 
 // Asks HitPay whether the latest payment for an order is completed and records
 // it if so. Used when the customer returns from HitPay, as a fallback for
@@ -55,6 +56,8 @@ async function verifyLatestPayment(orderId, userId = null) {
 
         return { commit: COMMITTED_RESULTS.includes(result), value: result };
     });
+
+    notifyPaymentOutcome(payment.checkout_session_id, outcome);
 
     return { found: true, outcome };
 }

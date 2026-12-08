@@ -524,10 +524,12 @@ color: var(--queu-pink-on-dark);
 }
 .landing-collection-icon {
 display: inline-flex;
+flex: none;
 align-items: center;
 justify-content: center;
 width: 64px;
 height: 64px;
+line-height: 0;
 border-radius: 50%;
 background: var(--queu-surface-muted);
 color: var(--queu-crimson);
@@ -851,8 +853,11 @@ transition: transform 0.2s;
 transform: translateX(4px);
 }
 .landing-collection-icon {
-display: inline-block;
 transition: transform 0.3s;
+}
+.landing-collection-icon svg {
+display: block;
+flex: none;
 }
 .landing-collection:hover .landing-collection-icon {
 transform: scale(1.2) rotate(-8deg);

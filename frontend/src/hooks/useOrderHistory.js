@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { filterOrders, orderFilters } from '../utils/orders'
 import { getOrders } from '../ordersApi'
+import { useLiveRefresh } from './useOrderEvents'
 
 export function useOrderHistory() {
   const [orders, setOrders] = useState([])
@@ -11,16 +12,20 @@ export function useOrderHistory() {
   const [detailStates, setDetailStates] = useState({})
   const requests = useRef(new Set())
 
-  const refreshOrders = useCallback(async () => {
+  const refreshOrders = useCallback(async (options) => {
+    // Called directly by buttons too, so options may be a click event.
+    const silent = options?.silent === true
     requests.current.forEach((request) => {
       request.abort()
     })
     requests.current.clear()
     const controller = new AbortController()
     requests.current.add(controller)
-    setLoading(true)
+    if (!silent) {
+      setLoading(true)
+      setDetailStates({})
+    }
     setError('')
-    setDetailStates({})
 
     try {
       const data = await getOrders(null, controller.signal)
@@ -41,6 +46,9 @@ export function useOrderHistory() {
       }
     }
   }, [])
+
+  // Order events and reconnects update the list in place, without a spinner.
+  useLiveRefresh(() => refreshOrders({ silent: true }))
 
   useEffect(() => {
     refreshOrders()
