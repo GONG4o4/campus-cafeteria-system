@@ -173,3 +173,19 @@ export async function loadIssuePhoto(issueId, photoId) {
 
   return URL.createObjectURL(await response.blob())
 }
+
+// The signed-in user's own account (Account settings page).
+export function getMyAccount() {
+  return apiRequest('/auth/me')
+}
+
+export function updateMyAccount(details) {
+  return apiRequest('/auth/me', 'PUT', details)
+}
+
+export function changeMyPassword(currentPassword, newPassword) {
+  return apiRequest('/auth/me/password', 'PUT', {
+    current_password: currentPassword,
+    new_password: newPassword,
+  })
+}

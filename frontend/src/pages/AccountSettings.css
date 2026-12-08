@@ -1,0 +1,271 @@
+.account-layout {
+display: grid;
+grid-template-columns: repeat(2, minmax(0, 1fr));
+gap: 20px;
+align-items: start;
+}
+.account-card {
+display: flex;
+flex-direction: column;
+gap: 16px;
+min-width: 0;
+padding: 24px;
+border: 1px solid var(--queu-border-soft);
+border-radius: var(--queu-radius-card);
+background: var(--queu-surface);
+color: var(--queu-ink);
+box-shadow: var(--queu-shadow-card);
+}
+.account-card-heading {
+display: flex;
+align-items: flex-start;
+gap: 12px;
+}
+.account-card-icon {
+display: inline-flex;
+flex: none;
+align-items: center;
+justify-content: center;
+width: 40px;
+height: 40px;
+border-radius: 50%;
+background: var(--queu-blush);
+color: var(--queu-crimson);
+}
+.account-card h2 {
+margin: 0 0 2px;
+font-family: var(--queu-font-display);
+font-size: var(--queu-text-lg);
+font-weight: 700;
+}
+.account-card-heading p {
+margin: 0;
+color: var(--queu-muted);
+font-size: var(--queu-text-sm);
+line-height: 1.5;
+}
+.account-form {
+display: flex;
+flex-direction: column;
+gap: 14px;
+}
+.account-name-row {
+display: grid;
+grid-template-columns: repeat(2, minmax(0, 1fr));
+gap: 12px;
+}
+.account-field {
+display: flex;
+flex-direction: column;
+gap: 6px;
+min-width: 0;
+}
+.account-field label {
+font-size: var(--queu-text-sm);
+font-weight: 600;
+}
+.account-field input {
+width: 100%;
+min-height: 46px;
+padding: 12px 14px;
+border: 1px solid var(--queu-border-input);
+border-radius: var(--queu-radius-input);
+background: var(--queu-surface);
+color: var(--queu-ink);
+font: inherit;
+font-size: var(--queu-text-sm);
+}
+.account-field input:focus-visible {
+outline: none;
+border-color: var(--queu-crimson);
+box-shadow: var(--queu-focus-ring);
+}
+.account-password-input {
+position: relative;
+}
+.account-password-input input {
+padding-right: 48px;
+}
+.account-password-toggle {
+position: absolute;
+top: 50%;
+right: 6px;
+display: inline-flex;
+align-items: center;
+justify-content: center;
+width: 36px;
+height: 36px;
+margin-top: -18px;
+padding: 0;
+border: 0;
+border-radius: 50%;
+background: transparent;
+color: var(--queu-muted);
+cursor: pointer;
+}
+.account-password-toggle:hover {
+color: var(--queu-crimson);
+}
+.account-password-toggle:focus-visible {
+outline: 2px solid var(--queu-crimson);
+outline-offset: 1px;
+}
+.account-facts {
+display: grid;
+gap: 0;
+margin: 0;
+border: 1px solid var(--queu-border-soft);
+border-radius: var(--queu-radius-input);
+background: var(--queu-surface-muted);
+}
+.account-facts div {
+display: flex;
+flex-wrap: wrap;
+justify-content: space-between;
+gap: 4px 12px;
+padding: 10px 14px;
+}
+.account-facts div + div {
+border-top: 1px solid var(--queu-border-soft);
+}
+.account-facts dt {
+color: var(--queu-muted);
+font-size: var(--queu-text-sm);
+}
+.account-facts dd {
+margin: 0;
+min-width: 0;
+font-size: var(--queu-text-sm);
+font-weight: 600;
+overflow-wrap: anywhere;
+}
+.account-note {
+margin: -4px 0 0;
+color: var(--queu-muted);
+font-size: var(--queu-text-xs);
+}
+.account-actions {
+display: flex;
+justify-content: flex-end;
+padding-top: 4px;
+}
+.account-load-error {
+display: flex;
+flex-direction: column;
+align-items: flex-start;
+gap: 12px;
+}
+.landing-account {
+display: inline-flex;
+align-items: center;
+gap: 6px;
+min-height: 44px;
+max-width: 180px;
+padding: 6px 14px 6px 6px;
+border: 1px solid var(--queu-border-input);
+border-radius: var(--queu-radius-pill);
+background: var(--queu-surface);
+color: var(--queu-ink);
+font-size: var(--queu-text-sm);
+font-weight: 600;
+text-decoration: none;
+white-space: nowrap;
+}
+.landing-account:hover,
+.landing-account[aria-current='page'] {
+border-color: var(--queu-crimson);
+color: var(--queu-crimson);
+}
+.landing-account-avatar {
+display: inline-flex;
+flex: none;
+align-items: center;
+justify-content: center;
+width: 32px;
+height: 32px;
+border-radius: 50%;
+background: var(--queu-blush);
+color: var(--queu-crimson);
+}
+.landing-account-name {
+min-width: 0;
+overflow: hidden;
+text-overflow: ellipsis;
+}
+@media (max-width: 900px) {
+.account-layout {
+grid-template-columns: 1fr;
+}
+}
+@media (max-width: 700px) {
+.account-card {
+padding: 18px;
+}
+.account-name-row {
+grid-template-columns: 1fr;
+}
+.account-actions .app-button {
+width: 100%;
+}
+}
+.landing-logout-icon {
+display: none;
+}
+@media (max-width: 1000px) {
+.landing-account {
+padding: 5px;
+}
+.landing-account-name {
+display: none;
+}
+.landing-header .landing-cart,
+.landing-header .landing-logout {
+display: inline-flex;
+align-items: center;
+justify-content: center;
+min-width: 44px;
+padding: 8px 12px;
+}
+.landing-logout-icon {
+display: block;
+}
+.landing-cart-label,
+.landing-logout-label {
+position: absolute;
+width: 1px;
+height: 1px;
+overflow: hidden;
+clip: rect(0 0 0 0);
+white-space: nowrap;
+}
+}
+@media (max-width: 380px) {
+.landing-header {
+gap: 6px;
+}
+.landing-header .landing-user {
+gap: 4px;
+}
+.landing-header .theme-toggle--icon,
+.landing-header .notif-bell-btn {
+width: 38px;
+height: 38px;
+}
+.landing-account,
+.landing-header .landing-cart,
+.landing-header .landing-logout {
+min-width: 40px;
+min-height: 40px;
+padding: 6px 9px;
+}
+.landing-account {
+padding: 3px;
+}
+.landing-account-avatar {
+width: 32px;
+height: 32px;
+}
+}
+.account-layout > .account-card {
+margin-top: 0;
+}

@@ -6,6 +6,7 @@ const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
 const { createPasswordReset, consumePasswordReset } = require("../services/passwordReset");
 const { sendPasswordResetEmail } = require("../services/mailer");
+const { authenticateToken } = require("../middleware/authMiddleware");
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const WMSU_STUDENT_EMAIL_PATTERN = /^[a-z]{2}\d{9}@wmsu\.edu\.ph$/i;
@@ -190,6 +191,160 @@ router.post("/reset-password", async (req, res) => {
     return res.status(500).json({
       message: "Unable to reset password right now. Please try again.",
     });
+  }
+});
+
+// ---- Account settings (the signed-in user's own account) ----
+
+const NAME_MAX_LENGTH = 100;
+
+const cleanName = (value) =>
+  typeof value === "string" ? value.trim().replace(/\s+/g, " ") : "";
+
+const publicAccount = (row) => ({
+  user_id: row.user_id,
+  fname: row.fname,
+  lname: row.lname,
+  email: row.email,
+  role: row.role,
+  created_at: row.created_at,
+});
+
+router.get("/me", authenticateToken, async (req, res) => {
+  try {
+    const result = await pool.query(
+      `SELECT user_id, fname, lname, email, role, created_at
+       FROM users
+       WHERE user_id = $1`,
+      [req.user.user_id]
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({ message: "Account not found." });
+    }
+
+    return res.json({ user: publicAccount(result.rows[0]) });
+  } catch (error) {
+    console.error("Load account error:", error);
+    return res.status(500).json({ message: "Internal server error" });
+  }
+});
+
+router.put("/me", authenticateToken, async (req, res) => {
+  try {
+    const fname = cleanName(req.body?.fname);
+    const lname = cleanName(req.body?.lname);
+
+    if (!fname || !lname) {
+      return res.status(400).json({ message: "First name and last name are required." });
+    }
+
+    if (fname.length > NAME_MAX_LENGTH || lname.length > NAME_MAX_LENGTH) {
+      return res.status(400).json({
+        message: `Names can be at most ${NAME_MAX_LENGTH} characters.`,
+      });
+    }
+
+    const result = await pool.query(
+      `UPDATE users
+       SET fname = $1, lname = $2
+       WHERE user_id = $3
+       RETURNING user_id, fname, lname, email, role, created_at`,
+      [fname, lname, req.user.user_id]
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({ message: "Account not found." });
+    }
+
+    return res.json({
+      message: "Your details were saved.",
+      user: publicAccount(result.rows[0]),
+    });
+  } catch (error) {
+    console.error("Update account error:", error);
+    return res.status(500).json({ message: "Internal server error" });
+  }
+});
+
+router.put("/me/password", authenticateToken, async (req, res) => {
+  const currentPassword = req.body?.current_password;
+  const newPassword = req.body?.new_password;
+
+  if (typeof currentPassword !== "string" || currentPassword === "") {
+    return res.status(400).json({ message: "Enter your current password." });
+  }
+
+  if (typeof newPassword !== "string" || newPassword.length < 8 || newPassword.length > 72) {
+    return res.status(400).json({ message: "New password must be 8 to 72 characters." });
+  }
+
+  if (newPassword === currentPassword) {
+    return res.status(400).json({
+      message: "Your new password must be different from your current password.",
+    });
+  }
+
+  const client = await pool.connect();
+
+  try {
+    await client.query("BEGIN");
+
+    const result = await client.query(
+      "SELECT user_id, email, password FROM users WHERE user_id = $1 FOR UPDATE",
+      [req.user.user_id]
+    );
+    const account = result.rows[0];
+
+    if (!account) {
+      await client.query("ROLLBACK");
+      return res.status(404).json({ message: "Account not found." });
+    }
+
+    // 400, not 401: a wrong current password must not look like an expired session.
+    if (!(await bcrypt.compare(currentPassword, account.password))) {
+      await client.query("ROLLBACK");
+      return res.status(400).json({ message: "Your current password is incorrect." });
+    }
+
+    const hashedPassword = await bcrypt.hash(newPassword, 10);
+
+    await client.query("UPDATE users SET password = $1 WHERE user_id = $2", [
+      hashedPassword,
+      account.user_id,
+    ]);
+
+    // Any unused "forgot password" links stop working once the password changes
+    // (skipped on databases that have not run migration 015 yet).
+    const resetTable = await client.query(
+      "SELECT to_regclass('public.password_reset_tokens') IS NOT NULL AS present"
+    );
+
+    if (resetTable.rows[0].present) {
+      await client.query(
+        `UPDATE password_reset_tokens
+         SET used_at = CURRENT_TIMESTAMP
+         WHERE user_id = $1
+           AND used_at IS NULL`,
+        [account.user_id]
+      );
+    }
+
+    await client.query(
+      `INSERT INTO audit_logs (actor_user_id, action, target_type, target_id, details)
+       VALUES ($1, 'password_changed', 'user', $1, $2)`,
+      [account.user_id, JSON.stringify({ email: account.email })]
+    );
+
+    await client.query("COMMIT");
+
+    return res.json({ message: "Your password was changed." });
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => {});
+    console.error("Change password error:", error);
+    return res.status(500).json({ message: "Internal server error" });
+  } finally {
+    client.release();
   }
 });
 
