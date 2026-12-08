@@ -44,12 +44,62 @@ const benefits = [
   },
 ]
 
+// Free photos from Unsplash (Unsplash License). If one fails to load, the card shows its icon.
 const collections = [
-  { Icon: Utensils, title: 'Rice Meals', text: 'Filling plates for long class days.' },
-  { Icon: Sandwich, title: 'Snacks', text: 'Quick bites between your classes.' },
-  { Icon: Coffee, title: 'Drinks', text: 'Something cold or hot for your break.' },
-  { Icon: Cookie, title: 'Desserts', text: 'A little something sweet after lunch.' },
+  {
+    Icon: Utensils,
+    title: 'Rice Meals',
+    text: 'Filling plates for long class days.',
+    photo: 'https://images.unsplash.com/photo-1562748762-77b7c4633c83?auto=format&fit=crop&w=640&h=420&q=70',
+    photoAlt: 'A Filipino rice plate with egg and corned beef',
+  },
+  {
+    Icon: Sandwich,
+    title: 'Snacks',
+    text: 'Quick bites between your classes.',
+    photo: 'https://images.unsplash.com/photo-1623253083987-26681ce4a992?auto=format&fit=crop&w=640&h=420&q=70',
+    photoAlt: 'Crispy spring rolls with dipping sauce',
+  },
+  {
+    Icon: Coffee,
+    title: 'Drinks',
+    text: 'Something cold or hot for your break.',
+    photo: 'https://images.unsplash.com/photo-1531264071041-3a69924b182d?auto=format&fit=crop&w=640&h=420&q=70',
+    photoAlt: 'A glass of iced lemon ginger tea',
+  },
+  {
+    Icon: Cookie,
+    title: 'Desserts',
+    text: 'A little something sweet after lunch.',
+    photo: 'https://images.unsplash.com/photo-1544052387-2f094663cd94?auto=format&fit=crop&w=640&h=420&q=70',
+    photoAlt: 'A slice of leche flan on a plate',
+  },
 ]
+
+function CollectionPhoto({ collection }) {
+  const [failed, setFailed] = useState(false)
+  const Icon = collection.Icon
+
+  if (failed || !collection.photo) {
+    return (
+      <span className="landing-collection-icon" aria-hidden="true">
+        <Icon size={34} strokeWidth={1.7} />
+      </span>
+    )
+  }
+
+  return (
+    <span className="landing-collection-photo">
+      <img
+        src={collection.photo}
+        alt={collection.photoAlt}
+        loading="lazy"
+        decoding="async"
+        onError={() => setFailed(true)}
+      />
+    </span>
+  )
+}
 
 const steps = [
   'Find something to eat',
@@ -313,7 +363,6 @@ export default function LandingPage({ onNavigate, user = null, itemCount = 0 }) 
 
           <div className="landing-collections">
             {collections.map((collection) => {
-              const Icon = collection.Icon
               return (
               <a
                 className="landing-collection"
@@ -321,9 +370,7 @@ export default function LandingPage({ onNavigate, user = null, itemCount = 0 }) 
                 href="/menu"
                 onClick={(event) => handleLinkClick(event, 'menu')}
               >
-                <span className="landing-collection-icon" aria-hidden="true">
-                    <Icon size={34} strokeWidth={1.7} />
-                </span>
+                <CollectionPhoto collection={collection} />
                 <h3>{collection.title}</h3>
                 <p>{collection.text}</p>
                 <span className="landing-collection-arrow" aria-hidden="true">
