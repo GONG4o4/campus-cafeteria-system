@@ -392,7 +392,7 @@ export default function Menu({ onAdd, onNavigate, isLoggedIn = true, cart = [] }
 
       {firstLoad && (
         <>
-          <Loading>Loading the menu...</Loading>
+          <Loading inline>Loading the menu...</Loading>
           <div className="menu-grid" aria-busy="true">
             {[1, 2, 3, 4, 5, 6].map((number) => (
               <MenuCardSkeleton key={number} />
@@ -401,7 +401,7 @@ export default function Menu({ onAdd, onNavigate, isLoggedIn = true, cart = [] }
         </>
       )}
 
-      {loading && !firstLoad && <Loading>Refreshing the menu...</Loading>}
+      {loading && !firstLoad && <Loading inline>Refreshing the menu...</Loading>}
 
       {!loading && error && (
         <Alert error>

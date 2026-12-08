@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { registerModal } from '../utils/modalStack'
 import {
   AlertTriangle,
   Bell,
@@ -247,32 +248,26 @@ export default function NotificationBell({ user, onNavigate }) {
       }
     }
 
-    function handleKeyDown(event) {
-      if (event.key === 'Escape') {
-        setOpen(false)
-      }
-    }
-
     document.addEventListener('mousedown', handlePointerDown)
-    document.addEventListener('keydown', handleKeyDown)
+    const unregister = registerModal('notif-dropdown', () => setOpen(false))
 
     return () => {
       document.removeEventListener('mousedown', handlePointerDown)
-      document.removeEventListener('keydown', handleKeyDown)
+      unregister()
     }
   }, [open])
 
   useEffect(() => {
     if (!detailOpen) return
 
-    function handleKeyDown(event) {
-      if (event.key === 'Escape') {
-        setDetailOpen(false)
+    const opener = document.activeElement
+    const unregister = registerModal('notif-detail-modal', () => setDetailOpen(false))
+    return () => {
+      unregister()
+      if (opener instanceof HTMLElement) {
+        opener.focus()
       }
     }
-
-    document.addEventListener('keydown', handleKeyDown)
-    return () => document.removeEventListener('keydown', handleKeyDown)
   }, [detailOpen])
 
   useEffect(() => {

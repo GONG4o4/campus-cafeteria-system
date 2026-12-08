@@ -1,6 +1,6 @@
 .landing-page {
 position: relative;
-overflow-x: hidden;
+overflow-x: clip;
 background: var(--queu-bg-outer);
 color: var(--queu-ink);
 font-family: var(--queu-font-sans);
@@ -57,6 +57,12 @@ grid-template-columns: 1fr auto 1fr;
 align-items: center;
 gap: 24px;
 min-height: 80px;
+}
+.landing-header-end {
+justify-self: end;
+display: flex;
+align-items: center;
+gap: 10px;
 }
 .landing-header .landing-pill {
 justify-self: end;
@@ -1000,26 +1006,68 @@ grid-template-columns: 1fr;
 display: none;
 }
 }
+@media (max-width: 860px) {
+.landing-topbar {
+display: none;
+}
+.customer-header {
+position: sticky;
+top: 0;
+z-index: 80;
+}
+.landing-header {
+position: sticky;
+top: 0;
+display: flex;
+align-items: center;
+justify-content: space-between;
+gap: 10px;
+min-height: 58px;
+padding: 8px 16px;
+background: rgba(248, 246, 243, 0.88);
+backdrop-filter: blur(14px) saturate(150%);
+-webkit-backdrop-filter: blur(14px) saturate(150%);
+border-bottom: 1px solid var(--queu-border-soft);
+}
+.landing-brand {
+font-size: 24px;
+}
+.landing-brand small {
+margin-top: 2px;
+font-size: 8px;
+letter-spacing: 1.2px;
+}
+.landing-nav,
+.landing-user--desktop-only,
+.landing-desktop-control {
+display: none !important;
+}
+.landing-header-end {
+gap: 8px;
+}
+.landing-user {
+gap: 6px;
+}
+.landing-header .landing-cart {
+min-width: 40px;
+min-height: 40px;
+padding: 6px 10px;
+border-radius: 12px;
+font-size: var(--queu-text-xs);
+}
+.landing-header .notif-bell-btn {
+width: 40px;
+height: 40px;
+border-radius: 12px;
+}
+.landing-burger-trigger {
+display: inline-flex;
+}
+}
 @media (max-width: 700px) {
 .landing-container {
 padding-left: 16px;
 padding-right: 16px;
-}
-.landing-topbar span:last-child {
-display: none;
-}
-.landing-header {
-grid-template-columns: 1fr auto;
-gap: 10px;
-padding-top: 10px;
-padding-bottom: 10px;
-}
-.landing-nav {
-grid-column: 1 / -1;
-grid-row: 2;
-gap: 18px;
-overflow-x: auto;
-white-space: nowrap;
 }
 .landing-hero-content,
 .landing-offer-banner {
@@ -1035,14 +1083,6 @@ border-radius: var(--queu-radius-panel);
 .landing-offer-banner {
 padding: 24px;
 border-radius: var(--queu-radius-panel);
-}
-.landing-user {
-gap: 6px;
-}
-.landing-cart,
-.landing-logout {
-padding: 8px 12px;
-font-size: var(--queu-text-xs);
 }
 .landing-page em {
 padding-left: 20px;

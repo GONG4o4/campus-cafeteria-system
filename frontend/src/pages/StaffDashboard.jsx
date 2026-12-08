@@ -12,6 +12,7 @@ import {
 } from 'lucide-react'
 import Button from '../components/ui/Button'
 import { Alert } from '../components/ui/Feedback'
+import AnimatedCounter from '../components/ui/AnimatedCounter'
 import StaffAnalytics from '../components/StaffAnalytics'
 import StaffTopPicks from '../components/StaffTopPicks'
 import './StaffDashboard.css'
@@ -162,7 +163,9 @@ export default function StaffDashboard({ onNavigate, showTasks = true }) {
                   </span>
                 </div>
 
-                <p className="staff-count-value">{loading ? '...' : count}</p>
+                <p className="staff-count-value">
+                  {loading ? '...' : <AnimatedCounter value={count} />}
+                </p>
 
                 <p>Orders today</p>
               </article>

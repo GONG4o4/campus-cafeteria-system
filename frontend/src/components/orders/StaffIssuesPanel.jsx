@@ -86,7 +86,7 @@ export default function StaffIssuesPanel({ canAct, refreshKey }) {
       </div>
 
       {message && <Alert>{message}</Alert>}
-      {loading && !issues && <Loading>Loading order issues...</Loading>}
+      {loading && !issues && <Loading variant="rows" count={4}>Loading order issues...</Loading>}
 
       {!loading && error && (
         <Alert error>

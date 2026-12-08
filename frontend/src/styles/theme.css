@@ -21,6 +21,10 @@
   --queu-crimson-bright: #c0283f;
   --queu-blush: #fbe8ea;
   --queu-pink-on-dark: #f08fa0;
+  --queu-on-brand: #ffffff;
+
+  --skel-base: #e7e5e9;
+  --skel-sheen: rgba(255, 255, 255, 0.72);
 
   --queu-accent-start: #c0283f;
   --queu-accent-end: #a61b30;
@@ -110,8 +114,13 @@
     0 0 0 1px rgba(24, 23, 28, 0.14), 0 3px 8px rgba(24, 23, 28, 0.08);
   --queu-paper-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140' viewBox='0 0 140 140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
 
-  --queu-ease: cubic-bezier(0.16, 1, 0.3, 1);
-  --queu-duration: 180ms;
+  --motion-fast: 150ms;
+  --motion-base: 260ms;
+  --motion-slow: 500ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --queu-ease: var(--ease-out);
+  --queu-duration: var(--motion-fast);
 
   --queu-focus-ring: 0 0 0 3px rgba(166, 27, 48, 0.25);
   --queu-focus-light: 2px solid #a61b30;
@@ -156,12 +165,28 @@
   border: 0;
 }
 @media (prefers-reduced-motion: reduce) {
-  .staff-layout *,
-  .staff-layout *::before,
-  .staff-layout *::after {
+  *,
+  *::before,
+  *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+}
+
+@media print {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    box-shadow: none !important;
+  }
+  .mobile-burger-btn,
+  .mobile-drawer-root,
+  .theme-toggle,
+  .notif-bell-wrap {
+    display: none !important;
   }
 }

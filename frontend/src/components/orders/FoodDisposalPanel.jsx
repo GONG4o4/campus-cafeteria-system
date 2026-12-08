@@ -99,7 +99,7 @@ export default function FoodDisposalPanel({ canAct, refreshKey }) {
       {message && <Alert>{message}</Alert>}
       {actionError && <Alert error>{actionError}</Alert>}
 
-      {loading && !data && <Loading>Loading food disposal records...</Loading>}
+      {loading && !data && <Loading variant="rows" count={4}>Loading food disposal records...</Loading>}
 
       {!loading && error && (
         <Alert error>

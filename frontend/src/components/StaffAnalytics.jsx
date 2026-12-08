@@ -133,7 +133,7 @@ export default function StaffAnalytics({ today, refreshKey }) {
       {datesAreValid && error && <Alert error>{error}</Alert>}
 
       {datesAreValid && !error && loading && !report && (
-        <Loading>Loading sales insights...</Loading>
+        <Loading variant="stats" count={4}>Loading sales insights...</Loading>
       )}
 
       {datesAreValid && !error && report && (

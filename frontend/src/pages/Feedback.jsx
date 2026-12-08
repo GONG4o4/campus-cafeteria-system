@@ -216,7 +216,7 @@ export default function Feedback() {
         <section className="feedback-history" aria-labelledby="feedback-history-heading">
           <h2 id="feedback-history-heading">What you sent</h2>
 
-          {historyLoading && <Loading>Loading...</Loading>}
+          {historyLoading && <Loading variant="rows" count={3}>Loading...</Loading>}
           {historyError && <Alert error>{historyError}</Alert>}
 
           {!historyLoading && !historyError && history.length === 0 && (

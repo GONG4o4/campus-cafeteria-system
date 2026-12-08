@@ -222,7 +222,7 @@ export default function StaffMenu() {
         />
       )}
 
-      {loading && <Loading>Loading the menu...</Loading>}
+      {loading && <Loading variant="rows" count={5}>Loading the menu...</Loading>}
 
       {!loading && error && (
         <Alert error>

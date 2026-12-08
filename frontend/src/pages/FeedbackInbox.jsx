@@ -159,7 +159,7 @@ export default function FeedbackInbox() {
       </div>
 
       {error && <Alert error>{error}</Alert>}
-      {loading && !data && <Loading>Loading feedback...</Loading>}
+      {loading && !data && <Loading variant="rows" count={4}>Loading feedback...</Loading>}
 
       {data && data.items.length === 0 && (
         <div className="student-empty staff-inbox-empty">

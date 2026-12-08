@@ -32,12 +32,40 @@
   }
 }
 
-@keyframes queu-shimmer {
+@keyframes queu-badge-bump {
   0% {
-    background-position: -220% 0;
+    transform: scale(1);
+  }
+  38% {
+    transform: scale(1.28);
+  }
+  72% {
+    transform: scale(0.94);
   }
   100% {
-    background-position: 220% 0;
+    transform: scale(1);
+  }
+}
+
+@keyframes queu-bar-grow-x {
+  from {
+    transform: scaleX(0);
+    opacity: 0.6;
+  }
+  to {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+}
+
+@keyframes queu-bar-grow-y {
+  from {
+    transform: scaleY(0);
+    opacity: 0.6;
+  }
+  to {
+    transform: scaleY(1);
+    opacity: 1;
   }
 }
 
@@ -96,7 +124,7 @@
 .customer-layout > main,
 .staff-content-shell > main,
 .auth-card {
-  animation: queu-page-enter 0.42s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: queu-page-enter var(--motion-base, 260ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)) backwards;
 }
 
 .landing-hero {
@@ -213,11 +241,11 @@
 .staff-task,
 .staff-queue-card,
 .feedback-card {
-  animation: queu-card-enter 0.44s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: queu-card-enter var(--motion-base, 260ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)) backwards;
   transition:
-    transform 0.26s cubic-bezier(0.16, 1, 0.3, 1),
-    box-shadow 0.26s ease,
-    border-color 0.22s ease;
+    transform var(--motion-base, 260ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)),
+    box-shadow var(--motion-base, 260ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)),
+    border-color var(--motion-fast, 150ms) ease;
 }
 
 .menu-card:nth-child(1),
@@ -415,15 +443,15 @@
 .auth-showcase-brand {
   position: relative;
   z-index: 1;
-  animation: queu-page-enter 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: queu-page-enter var(--motion-base, 260ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)) backwards;
 }
 
 .auth-showcase-photo {
   position: relative;
   z-index: 1;
   animation:
-    queu-auth-zoom 0.65s cubic-bezier(0.16, 1, 0.3, 1) both 0.08s,
-    queu-auth-float 6.5s ease-in-out infinite 0.75s;
+    queu-auth-zoom var(--motion-slow, 500ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)) backwards 80ms,
+    queu-auth-float 6.5s ease-in-out infinite 620ms;
   box-shadow:
     0 24px 50px -12px rgba(0, 0, 0, 0.55),
     0 0 0 1px rgba(255, 255, 255, 0.08);
@@ -450,28 +478,28 @@
 }
 
 .auth-showcase-text h2 {
-  animation: queu-page-enter 0.5s cubic-bezier(0.16, 1, 0.3, 1) both 0.16s;
+  animation: queu-page-enter var(--motion-base, 260ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)) backwards 120ms;
 }
 
 .auth-showcase-text li {
-  animation: queu-page-enter 0.48s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: queu-page-enter var(--motion-base, 260ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)) backwards;
 }
 
 .auth-showcase-text li:nth-child(1) {
-  animation-delay: 0.24s;
+  animation-delay: 180ms;
 }
 
 .auth-showcase-text li:nth-child(2) {
-  animation-delay: 0.32s;
+  animation-delay: 240ms;
 }
 
 .auth-showcase-text li:nth-child(3) {
-  animation-delay: 0.4s;
+  animation-delay: 300ms;
 }
 
 .auth-card {
-  animation: queu-card-enter 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
-  transition: box-shadow 0.3s ease;
+  animation: queu-card-enter var(--motion-base, 260ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)) backwards;
+  transition: box-shadow var(--motion-base, 260ms) ease;
 }
 
 .auth-card:hover {
@@ -479,7 +507,7 @@
 }
 
 .account-form > * {
-  animation: queu-page-enter 0.42s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: queu-page-enter var(--motion-base, 260ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)) backwards;
 }
 
 .account-form > *:nth-child(1) {
@@ -526,23 +554,24 @@
 }
 
 .app-loading {
-  display: inline-block;
-  background: linear-gradient(
-    90deg,
-    var(--queu-muted, #6b7280) 0%,
-    var(--queu-crimson, #a51c30) 50%,
-    var(--queu-muted, #6b7280) 100%
-  );
-  background-size: 220% 100%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  color: var(--queu-muted, #6b7280);
   font-weight: 600;
-  animation: queu-shimmer 2.2s linear infinite;
 }
 
 .app-alert {
-  animation: queu-card-enter 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: queu-card-enter var(--motion-base, 260ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)) backwards;
+}
+
+.queu-badge-bump {
+  animation: queu-badge-bump 360ms var(--ease-spring, cubic-bezier(0.34, 1.56, 0.64, 1));
+}
+
+.analytics-bar-fill,
+.sales-bar-fill,
+.stats-bar-fill,
+.order-progress-fill {
+  transform-origin: left center;
+  animation: queu-bar-grow-x var(--motion-slow, 500ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)) backwards;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -574,13 +603,13 @@
   .auth-showcase-text li,
   .account-form > *,
   .app-loading,
-  .app-alert {
+  .app-alert,
+  .queu-badge-bump,
+  .analytics-bar-fill,
+  .sales-bar-fill,
+  .stats-bar-fill,
+  .order-progress-fill {
     animation: none !important;
     transition: none !important;
-  }
-
-  .app-loading {
-    background: none;
-    color: var(--queu-muted, #6b7280);
   }
 }

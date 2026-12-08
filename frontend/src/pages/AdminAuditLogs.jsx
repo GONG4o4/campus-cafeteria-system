@@ -61,7 +61,7 @@ export default function AdminAuditLogs() {
       </div>
 
       {error && <Alert error>{error}</Alert>}
-      {!logs && !error && <Loading>Loading audit logs...</Loading>}
+      {!logs && !error && <Loading variant="rows" count={5}>Loading audit logs...</Loading>}
 
       {logs && (
         <div className="staff-menu-table-wrap">

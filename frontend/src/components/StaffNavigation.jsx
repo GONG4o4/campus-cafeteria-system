@@ -10,9 +10,11 @@ import {
 } from 'lucide-react'
 import Button from './ui/Button'
 import ThemeToggle from './ui/ThemeToggle'
+import MobileNavDrawer, { BurgerButton } from './ui/MobileNavDrawer'
 import { getStaffResolutions } from '../requestApi'
 import LiveOrderNotifications from './LiveOrderNotifications'
 import { useLiveRefresh } from '../hooks/useOrderEvents'
+
 function useAttentionCount() {
   const [count, setCount] = useState(0)
   const [refreshKey, setRefreshKey] = useState(0)
@@ -41,6 +43,7 @@ function useAttentionCount() {
   }, [refreshKey])
   return count
 }
+
 const navIcons = {
   'staff-dashboard': LayoutDashboard,
   'staff-orders': ClipboardList,
@@ -48,7 +51,10 @@ const navIcons = {
   'staff-summary': BarChart3,
   'staff-feedback': MessageSquare,
 }
+
 export default function StaffNavigation({ page, onNavigate, children }) {
+  const [openForPage, setOpenForPage] = useState(null)
+  const drawerOpen = openForPage === page
   const attentionCount = useAttentionCount()
   const links = [
     { page: 'staff-dashboard', path: '/staff', label: 'Dashboard' },
@@ -57,10 +63,62 @@ export default function StaffNavigation({ page, onNavigate, children }) {
     { page: 'staff-summary', path: '/staff/summary', label: 'Sales statistics' },
     { page: 'staff-feedback', path: '/staff/feedback', label: 'Feedback & reports' },
   ]
+
+  useEffect(() => {
+    const media = window.matchMedia('(min-width: 1101px)')
+    function handleChange(event) {
+      if (event.matches) setOpenForPage(null)
+    }
+    media.addEventListener('change', handleChange)
+    return () => media.removeEventListener('change', handleChange)
+  }, [])
+
   function handleLink(event, nextPage) {
     event.preventDefault()
+    setOpenForPage(null)
     onNavigate(nextPage)
   }
+
+  const drawerLinks = [
+    ...links.map((link) => ({
+      key: link.page,
+      page: link.page,
+      path: link.path,
+      label: link.label,
+      Icon: navIcons[link.page],
+      active: page === link.page,
+      badge: link.page === 'staff-orders' ? attentionCount : 0,
+    })),
+    {
+      key: 'staff-account',
+      page: 'staff-account',
+      path: '/staff/account',
+      label: 'My account',
+      Icon: UserRound,
+      active: page === 'staff-account',
+    },
+  ]
+
+  const drawerFooter = (
+    <>
+      <div className="mobile-drawer-theme-row">
+        <span>Appearance</span>
+        <ThemeToggle />
+      </div>
+      <button
+        type="button"
+        className="mobile-drawer-cta mobile-drawer-cta--ghost"
+        onClick={() => {
+          setOpenForPage(null)
+          onNavigate('login')
+        }}
+      >
+        <LogOut size={16} strokeWidth={2.2} aria-hidden="true" />
+        <span>Log out</span>
+      </button>
+    </>
+  )
+
   return (
     <div className="cafeteria-layout staff-layout">
       <aside className="cafeteria-sidebar staff-sidebar">
@@ -127,9 +185,28 @@ export default function StaffNavigation({ page, onNavigate, children }) {
             <span>Log out</span>
           </Button>
         </div>
+
+        <BurgerButton
+          open={drawerOpen}
+          onClick={() => setOpenForPage((prev) => (prev === page ? null : page))}
+          ariaControls="staff-mobile-drawer"
+          variant="dark"
+          badgeCount={attentionCount}
+          className="staff-burger-trigger"
+        />
       </aside>
       <div className="staff-content-shell">{children}</div>
       <LiveOrderNotifications role="cafeteria_staff" />
+      <MobileNavDrawer
+        id="staff-mobile-drawer"
+        open={drawerOpen}
+        onClose={() => setOpenForPage(null)}
+        roleBadge="Cafeteria staff"
+        links={drawerLinks}
+        onSelectLink={(link) => onNavigate(link.page)}
+        footer={drawerFooter}
+        variant="dark"
+      />
     </div>
   )
 }

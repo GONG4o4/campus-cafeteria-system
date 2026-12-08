@@ -635,9 +635,24 @@ min-height: 44px;
 padding: 8px 16px;
 }
 .customer-layout .skeleton-block {
+position: relative;
+overflow: hidden;
 border-radius: 8px;
-background: #e5e5eb;
-animation: skeleton-pulse 1.4s ease-in-out infinite;
+background: var(--skel-base, #e7e5e9);
+}
+.customer-layout .skeleton-block::after {
+content: '';
+position: absolute;
+inset: 0;
+background: linear-gradient(
+  105deg,
+  transparent 20%,
+  var(--skel-sheen, rgba(255, 255, 255, 0.72)) 50%,
+  transparent 80%
+);
+transform: translateX(-100%);
+animation: queu-skel-sweep 1.65s var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)) infinite;
+will-change: transform;
 }
 .customer-layout .skeleton-image {
 width: 148px;
