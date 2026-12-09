@@ -1,7 +1,7 @@
 const express = require("express");
 const pool = require("../db");
 const { authenticateToken, requireRole } = require("../middleware/authMiddleware");
-const { createPaymentRequest } = require("../services/hitpay");
+const { createPaymentRequest, getPaymentRequest } = require("../services/hitpay");
 const { buildPaymentReturnUrl } = require("../services/paymentLink");
 const { verifyLatestPayment } = require("../services/paymentVerify");
 const { resolveOrder } = require("../services/orderResolution");
@@ -30,6 +30,23 @@ const orderSelect = `
                ORDER BY p.payment_id DESC
                LIMIT 1
            ), 'unpaid') AS payment_status,
+           -- Latest payment, for the customer's receipt. Once a payment is
+           -- paid, updated_at only changes again if it is refunded.
+           (
+               SELECT json_build_object(
+                   'reference_number', p.reference_number,
+                   'payment_request_id', p.checkout_session_id,
+                   'amount', p.amount,
+                   'received_amount', p.received_amount,
+                   'currency', p.currency,
+                   'status', p.status,
+                   'updated_at', TO_CHAR((p.updated_at AT TIME ZONE current_setting('TimeZone')) AT TIME ZONE 'Asia/Manila', 'YYYY-MM-DD"T"HH24:MI:SS.MS')
+               )
+               FROM payments p
+               WHERE p.order_id = o.order_id
+               ORDER BY p.payment_id DESC
+               LIMIT 1
+           ) AS payment,
            COALESCE((
                SELECT json_agg(json_build_object(
                    'order_item_id', i.order_item_id,
@@ -164,6 +181,83 @@ router.post("/:id/verify-payment", authenticateToken, requireRole("student"), as
     } catch (error) {
         console.error("Payment verify failed:", error.message);
         return res.status(500).json({ message: "Unable to check payment status. Please try again." });
+    }
+});
+
+// Sends an unpaid order back to its existing HitPay payment page, for a
+// customer who left HitPay (for example with the Back button) before paying.
+// No new payment request is created, so the order cannot be charged twice.
+router.post("/:id/resume-payment", authenticateToken, requireRole("student"), async (req, res) => {
+    const id = Number(req.params.id);
+
+    if (!/^[1-9]\d*$/.test(req.params.id) || !Number.isSafeInteger(id) || id > 2147483647) {
+        return res.status(400).json({ message: "Invalid order ID" });
+    }
+
+    try {
+        const result = await pool.query(
+            `SELECT o.status AS order_status,
+                    o.resolution_status,
+                    o.ordered_at >= CURRENT_TIMESTAMP - make_interval(mins => $3) AS within_window,
+                    p.checkout_session_id,
+                    p.status AS payment_status
+             FROM orders o
+             LEFT JOIN LATERAL (
+                 SELECT checkout_session_id, status
+                 FROM payments
+                 WHERE order_id = o.order_id
+                 ORDER BY payment_id DESC
+                 LIMIT 1
+             ) p ON TRUE
+             WHERE o.order_id = $1 AND o.user_id = $2`,
+            [id, req.user.user_id, UNPAID_WINDOW_MINUTES]
+        );
+
+        if (result.rows.length === 0) {
+            return res.status(404).json({ message: "Order not found" });
+        }
+
+        const order = result.rows[0];
+
+        if (
+            order.order_status !== "pending" ||
+            order.resolution_status !== null ||
+            order.payment_status !== "pending" ||
+            !order.checkout_session_id
+        ) {
+            return res.status(409).json({
+                message: "This order is no longer waiting for payment. Refresh your orders to see its status."
+            });
+        }
+
+        if (!order.within_window) {
+            return res.status(409).json({
+                message: `The ${UNPAID_WINDOW_MINUTES}-minute payment time for this order has run out. Please cancel it and place a new order.`,
+                code: "PAYMENT_WINDOW_EXPIRED"
+            });
+        }
+
+        const hitpayPayment = await getPaymentRequest(order.checkout_session_id);
+
+        // Paid on HitPay but not recorded yet (missed webhook): record it now.
+        if (hitpayPayment.status === "completed") {
+            const verified = await verifyLatestPayment(id, req.user.user_id);
+            return res.json({ already_paid: true, payment_status: verified.outcome });
+        }
+
+        const url = typeof hitpayPayment.url === "string" ? hitpayPayment.url : "";
+
+        if (hitpayPayment.status !== "pending" || !/^https:\/\//i.test(url)) {
+            return res.status(409).json({
+                message: "This payment link is no longer available. Please cancel this order and place a new one.",
+                code: "PAYMENT_LINK_UNAVAILABLE"
+            });
+        }
+
+        return res.json({ checkout_url: url });
+    } catch (error) {
+        console.error("Resume payment failed:", error.message);
+        return res.status(500).json({ message: "Unable to reopen the payment page. Please try again." });
     }
 });
 

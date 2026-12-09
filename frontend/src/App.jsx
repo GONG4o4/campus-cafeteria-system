@@ -218,6 +218,8 @@ function App() {
   const [loginEmail, setLoginEmail] = useState('')
 
   const [, setSessionVersion] = useState(0)
+  // Re-renders when another receipt opens while one is already showing.
+  const [, setReceiptVersion] = useState(0)
 
   const [page, setPage] = useState(() => {
     const path = window.location.pathname
@@ -418,6 +420,22 @@ function App() {
     window.scrollTo(0, 0)
   }
 
+  // Opens the receipt page of one order (/order-confirmation/<id>).
+  function handleOpenReceipt(orderId) {
+    const id = Number(orderId)
+    if (!Number.isSafeInteger(id) || id < 1) return
+
+    if (!localStorage.getItem('token')) {
+      handleNavigate('login')
+      return
+    }
+
+    window.history.pushState({}, '', `/order-confirmation/${id}`)
+    setPage('confirmation')
+    setReceiptVersion((version) => version + 1)
+    window.scrollTo(0, 0)
+  }
+
   // Keep the header (and the saved login) showing the latest name after editing the account.
   function handleProfileUpdated(account) {
     if (!account?.user_id) return
@@ -575,7 +593,7 @@ function App() {
           onOrderCreated={rememberCheckoutOrder}
         />
       )}
-      {page === 'orders' && <OrderHistory />}
+      {page === 'orders' && <OrderHistory onViewReceipt={handleOpenReceipt} />}
       {page === 'feedback' && <Feedback />}
       {page === 'account' && <AccountSettings onProfileUpdated={handleProfileUpdated} />}
       {page === 'confirmation' && (
@@ -586,7 +604,11 @@ function App() {
         />
       )}
       {page === 'payment-success' && (
-        <PaymentSuccess onNavigate={handleNavigate} onPaymentReceived={clearCart} />
+        <PaymentSuccess
+          onNavigate={handleNavigate}
+          onPaymentReceived={clearCart}
+          onViewReceipt={handleOpenReceipt}
+        />
       )}
       {page === 'payment-cancelled' && <PaymentCancelled onNavigate={handleNavigate} />}
     </CafeteriaLayout>

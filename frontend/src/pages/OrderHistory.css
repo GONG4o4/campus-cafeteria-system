@@ -494,8 +494,18 @@ grid-column: 1 / -1;
 .order-cancel-actions {
 grid-column: 1 / -1;
 display: flex;
+flex-wrap: wrap;
 justify-content: flex-end;
+gap: 10px;
 padding-top: 8px;
+}
+.order-receipt-actions {
+grid-column: 1 / -1;
+display: flex;
+justify-content: flex-end;
+}
+.order-receipt-actions .app-button {
+gap: 6px;
 }
 @media (max-width: 1150px) {
 .order-history {
@@ -539,9 +549,26 @@ padding-top: 10px;
 border-top: var(--queu-perforation);
 }
 }
+/* The order a notification pointed at. */
+.order-card--focused {
+outline: 3px solid var(--queu-crimson, #b3121f);
+outline-offset: 3px;
+animation: order-card-focus 2.6s ease-out forwards;
+}
+@keyframes order-card-focus {
+0%, 70% {
+outline-color: var(--queu-crimson, #b3121f);
+}
+100% {
+outline-color: transparent;
+}
+}
 @media (prefers-reduced-motion: reduce) {
 .order-filters button,
 .details-chevron {
 transition: none;
+}
+.order-card--focused {
+animation: none;
 }
 }

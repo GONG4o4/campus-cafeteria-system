@@ -7,10 +7,11 @@ import ConfirmModal from '../components/ui/ConfirmModal'
 import { Alert, Loading } from '../components/ui/Feedback'
 import './OrderHistory.css'
 import { useEffect, useState } from 'react'
-import { cancelOrder } from '../ordersApi'
+import { cancelOrder, resumePayment } from '../ordersApi'
 import { getIssueDeadlines, getMyIssues, getMyRatings, removeFoodRating, saveFoodRating } from '../requestApi'
 import { indexMyRatings, ratingKey } from '../utils/ratings'
 import { groupIssuesByOrder } from '../utils/orderIssues'
+import { clearOrderFocus, onOrderFocusRequest, peekOrderFocus } from '../utils/orderFocus'
 function EmptyOrdersIllustration() {
   return (
     <svg
@@ -32,7 +33,7 @@ function EmptyOrdersIllustration() {
   )
 }
 
-export default function OrderHistory() {
+export default function OrderHistory({ onViewReceipt }) {
   const {
     activeFilter,
     setActiveFilter,
@@ -46,10 +47,58 @@ export default function OrderHistory() {
     detailStates,
   } = useOrderHistory()
   const [cancellingId, setCancellingId] = useState(null)
+  const [payingId, setPayingId] = useState(null)
+
+  // Back from HitPay may restore this page from the browser cache with
+  // "Opening payment..." still showing: unlock it and refresh the orders.
+  useEffect(() => {
+    function handlePageShow(event) {
+      if (!event.persisted) return
+      setPayingId(null)
+      refreshOrders({ silent: true })
+    }
+
+    window.addEventListener('pageshow', handlePageShow)
+    return () => window.removeEventListener('pageshow', handlePageShow)
+  }, [refreshOrders])
   const [cancelError, setCancelError] = useState('')
   const [pendingCancelOrder, setPendingCancelOrder] = useState(null)
   const [ratings, setRatings] = useState({})
   const [ratingsError, setRatingsError] = useState('')
+  const [focusOrderId, setFocusOrderId] = useState(() => peekOrderFocus())
+
+  // A notification was clicked while this page is already open.
+  useEffect(() => onOrderFocusRequest((orderId) => setFocusOrderId(orderId)), [])
+
+  // Scroll to the order a notification points at and highlight it.
+  useEffect(() => {
+    if (!focusOrderId || loading || !lastUpdated) return
+
+    const shown = visibleOrders.some((order) => order.id === focusOrderId)
+
+    const frame = requestAnimationFrame(() => {
+      // Hidden by the current filter: show all orders, then try again.
+      if (!shown && activeFilter !== 'all') {
+        setActiveFilter('all')
+        return
+      }
+
+      const card = shown
+        ? document.getElementById(`title-${focusOrderId}`)?.closest('.order-card')
+        : null
+      if (card) {
+        card.scrollIntoView({ behavior: 'smooth', block: 'center' })
+        card.classList.remove('order-card--focused')
+        void card.offsetWidth
+        card.classList.add('order-card--focused')
+        setTimeout(() => card.classList.remove('order-card--focused'), 2600)
+      }
+      clearOrderFocus(focusOrderId)
+      setFocusOrderId(null)
+    })
+
+    return () => cancelAnimationFrame(frame)
+  }, [focusOrderId, loading, lastUpdated, visibleOrders, activeFilter, setActiveFilter])
 
   useEffect(() => {
     if (!lastUpdated) return
@@ -126,6 +175,30 @@ export default function OrderHistory() {
       delete next[ratingKey(orderId, menuItemId)]
       return next
     })
+  }
+
+  // Back to the same HitPay page for an order whose payment was left unfinished.
+  async function handlePay(order) {
+    if (payingId) return
+
+    setPayingId(order.id)
+    setCancelError('')
+
+    try {
+      const result = await resumePayment(order.id)
+
+      if (result.alreadyPaid) {
+        setPayingId(null)
+        await refreshOrders()
+        return
+      }
+
+      window.location.assign(result.checkoutUrl)
+    } catch (error) {
+      setPayingId(null)
+      setCancelError(error.message)
+      await refreshOrders({ silent: true })
+    }
   }
 
 function handleCancel(order) {
@@ -228,6 +301,9 @@ async function confirmCancelOrder() {
                   issues={issuesByOrder[order.id] || []}
                   issueWindowMinutes={issueDeadlines.minutes}
                   onIssuesChanged={() => setIssuesKey((key) => key + 1)}
+                  onViewReceipt={onViewReceipt ? () => onViewReceipt(order.id) : undefined}
+                  onPay={() => handlePay(order)}
+                  paying={payingId === order.id}
                 />
               ))}
             </div>

@@ -12,7 +12,6 @@ import Button from './ui/Button'
 import ThemeToggle from './ui/ThemeToggle'
 import MobileNavDrawer, { BurgerButton } from './ui/MobileNavDrawer'
 import { getStaffResolutions } from '../requestApi'
-import LiveOrderNotifications from './LiveOrderNotifications'
 import { useLiveRefresh } from '../hooks/useOrderEvents'
 
 function useAttentionCount() {
