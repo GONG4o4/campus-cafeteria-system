@@ -193,8 +193,10 @@ export default function Checkout({
           {error && <Alert error>{error}</Alert>}
 
           <p className="checkout-note">
-            You will be redirected to HitPay to complete your payment securely.
-            Your final total and queue number will be confirmed after the payment is verified.
+            You will be redirected to HitPay to pay securely by <strong>Card</strong> (on any laptop
+            or phone) or <strong>QR / e-wallet</strong>. Your final total and queue number will be
+            confirmed once payment is verified — if you close the page early, you can finish later
+            from <strong>My orders → Pay now</strong>.
           </p>
 
           <PickupChoice pickup={pickup} onChange={setPickup} disabled={loading} />

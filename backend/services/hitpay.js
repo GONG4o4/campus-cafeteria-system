@@ -1,13 +1,29 @@
 const crypto = require('crypto');
 
-const HITPAY_API_URL = process.env.HITPAY_MODE === 'production'
-    ? 'https://api.hit-pay.com/v1'
-    : 'https://api.sandbox.hit-pay.com/v1';
+function getHitpayApiUrl() {
+    const configured = (process.env.HITPAY_API_URL || '').trim().replace(/\/+$/, '');
+
+    if (configured) {
+        return configured.endsWith('/v1') ? configured : `${configured}/v1`;
+    }
+
+    return process.env.HITPAY_MODE === 'production'
+        ? 'https://api.hit-pay.com/v1'
+        : 'https://api.sandbox.hit-pay.com/v1';
+}
+
+const HITPAY_API_URL = getHitpayApiUrl();
+
+function getPaymentMethods() {
+    return (process.env.HITPAY_PAYMENT_METHOD || '')
+        .split(',')
+        .map((method) => method.trim())
+        .filter(Boolean);
+}
 
 async function createPaymentRequest(orderId, totalAmount, redirectUrl) {
     const apiKey = process.env.HITPAY_API_KEY ? process.env.HITPAY_API_KEY.trim() : '';
     const currency = process.env.HITPAY_CURRENCY || 'PHP';
-    const paymentMethod = process.env.HITPAY_PAYMENT_METHOD || 'paynow_online';
 
     if (!apiKey) {
         throw new Error('HITPAY_API_KEY is missing in .env');
@@ -24,7 +40,9 @@ async function createPaymentRequest(orderId, totalAmount, redirectUrl) {
     formData.append('redirect_url', redirectUrl);
     formData.append('reference_number', `ORDER-${orderId}-${Date.now()}`);
     formData.append('purpose', `Order #${orderId}`);
-    formData.append('payment_methods[]', paymentMethod);
+    for (const method of getPaymentMethods()) {
+        formData.append('payment_methods[]', method);
+    }
 
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 15000);
