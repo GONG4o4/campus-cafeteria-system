@@ -448,11 +448,12 @@ transform: translateY(-3px);
 box-shadow: var(--queu-shadow-ticket-lift);
 }
 .landing-pick .meal-image {
-width: 136px;
-height: 136px;
-aspect-ratio: 1 / 1;
-margin: 0 auto 14px;
-border-radius: 50%;
+width: 100%;
+height: auto;
+aspect-ratio: 4 / 3;
+margin: 0 0 14px;
+border-radius: 14px;
+overflow: hidden;
 background: var(--queu-surface-muted);
 box-shadow: var(--queu-plate-ring);
 }
@@ -1112,8 +1113,9 @@ grid-template-columns: repeat(2, minmax(0, 1fr));
 gap: 12px;
 }
 .landing-pick .meal-image {
-width: 104px;
-height: 104px;
+width: 100%;
+height: auto;
+aspect-ratio: 4 / 3;
 }
 .landing-collections,
 .landing-features,

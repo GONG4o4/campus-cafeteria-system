@@ -54,10 +54,10 @@
 }
 
 .queu-skel-card-media {
-  width: 132px;
-  height: 132px;
-  margin: 4px auto 6px;
-  border-radius: 50%;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  margin: 0 0 6px;
+  border-radius: 14px;
 }
 
 .queu-skel-card-badge {
@@ -224,8 +224,8 @@
     padding: 12px;
   }
   .queu-skel-card-media {
-    width: 96px;
-    height: 96px;
+    width: 100%;
+    aspect-ratio: 4 / 3;
   }
   .queu-skel-row-pill {
     width: 60px;
