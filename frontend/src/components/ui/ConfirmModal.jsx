@@ -1,6 +1,7 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { AlertTriangle, CheckCircle2, Trash2, X } from 'lucide-react'
+import { registerModal } from '../../utils/modalStack'
 import './ConfirmModal.css'
 
 export default function ConfirmModal({
@@ -17,17 +18,27 @@ export default function ConfirmModal({
   onConfirm,
   onCancel,
 }) {
+  const dialogRef = useRef(null)
+
   useEffect(() => {
     if (!open) return
 
-    function handleKeyDown(event) {
-      if (event.key === 'Escape' && !busy) {
-        onCancel?.()
+    const opener = document.activeElement
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    dialogRef.current?.focus()
+
+    const unregister = registerModal('confirm-modal', () => {
+      if (!busy) onCancel?.()
+    })
+
+    return () => {
+      unregister()
+      document.body.style.overflow = previousOverflow
+      if (opener instanceof HTMLElement) {
+        opener.focus()
       }
     }
-
-    document.addEventListener('keydown', handleKeyDown)
-    return () => document.removeEventListener('keydown', handleKeyDown)
   }, [open, busy, onCancel])
 
   if (!open) {
@@ -45,6 +56,8 @@ export default function ConfirmModal({
       }}
     >
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         className={`confirm-modal confirm-modal--${tone}`}
         role="dialog"
         aria-modal="true"

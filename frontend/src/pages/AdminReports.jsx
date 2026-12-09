@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Alert, Loading } from '../components/ui/Feedback'
+import AnimatedCounter from '../components/ui/AnimatedCounter'
 import { getReports } from '../adminApi'
 import SalesStats from '../components/SalesStats'
 import { formatMoney } from '../utils/orders'
@@ -47,7 +48,7 @@ export default function AdminReports() {
       <SalesStats />
 
       {error && <Alert error>{error}</Alert>}
-      {!report && !error && <Loading>Loading reports...</Loading>}
+      {!report && !error && <Loading variant="stats" count={4}>Loading reports...</Loading>}
 
       {report && (
         <>
@@ -57,7 +58,9 @@ export default function AdminReports() {
               {Object.keys(statusLabels).map((key) => (
                 <article className="staff-count" key={key}>
                   <h3>{statusLabels[key]}</h3>
-                  <p className="staff-count-value">{report.orders[key]}</p>
+                  <p className="staff-count-value">
+                    <AnimatedCounter value={report.orders[key]} />
+                  </p>
                 </article>
               ))}
             </div>
@@ -68,15 +71,21 @@ export default function AdminReports() {
             <div className="admin-cards">
               <article className="staff-count">
                 <h3>Paid orders (excluding cancelled)</h3>
-                <p className="staff-count-value">{formatMoney(report.orders.total_sales)}</p>
+                <p className="staff-count-value">
+                  <AnimatedCounter value={report.orders.total_sales} format={formatMoney} />
+                </p>
               </article>
               <article className="staff-count">
                 <h3>Completed (picked up)</h3>
-                <p className="staff-count-value">{formatMoney(report.orders.completed_sales)}</p>
+                <p className="staff-count-value">
+                  <AnimatedCounter value={report.orders.completed_sales} format={formatMoney} />
+                </p>
               </article>
               <article className="staff-count">
                 <h3>Inactive accounts</h3>
-                <p className="staff-count-value">{report.users.inactive_users}</p>
+                <p className="staff-count-value">
+                  <AnimatedCounter value={report.users.inactive_users} />
+                </p>
               </article>
             </div>
           </section>

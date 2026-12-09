@@ -1,3 +1,5 @@
+import Skeleton from './Skeleton'
+
 export function Alert({ children, error = false }) {
   return (
     <div
@@ -9,10 +11,20 @@ export function Alert({ children, error = false }) {
   )
 }
 
-export function Loading({ children = 'Loading...' }) {
+export function Loading({ children = 'Loading...', variant = 'lines', count, inline = false }) {
+  if (inline) {
+    return (
+      <p className="app-loading" role="status">
+        {children}
+      </p>
+    )
+  }
+
   return (
-    <p className="app-loading" role="status">
-      {children}
-    </p>
+    <Skeleton
+      variant={variant}
+      count={count}
+      label={typeof children === 'string' ? children : 'Loading...'}
+    />
   )
 }

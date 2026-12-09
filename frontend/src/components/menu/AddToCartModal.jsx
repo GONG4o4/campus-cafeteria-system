@@ -4,6 +4,7 @@ import { Check, Minus, Plus, X } from 'lucide-react'
 import Button from '../ui/Button'
 import MealImage from './MealImage'
 import { formatMoney } from '../../utils/orders'
+import { registerModal } from '../../utils/modalStack'
 import './AddToCartModal.css'
 
 const MAX_QUANTITY = 100
@@ -40,14 +41,16 @@ export default function AddToCartModal({ item, drinks = [], onConfirm, onClose }
 
     document.body.style.overflow = 'hidden'
     dialogRef.current?.focus()
+    const unregister = registerModal('add-to-cart-modal', onClose)
 
     return () => {
+      unregister()
       document.body.style.overflow = previousOverflow
       if (opener instanceof HTMLElement) {
         opener.focus()
       }
     }
-  }, [])
+  }, [onClose])
 
   function handleKeyDown(event) {
     if (event.key === 'Escape') {

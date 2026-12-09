@@ -117,7 +117,7 @@ export default function SalesStats() {
         </Alert>
       )}
 
-      {!stats && loading && <Loading>Loading statistics...</Loading>}
+      {!stats && loading && <Loading variant="stats" count={4}>Loading statistics...</Loading>}
 
       {stats && (
         <div className={loading ? 'stats-body stats-body--loading' : 'stats-body'}>

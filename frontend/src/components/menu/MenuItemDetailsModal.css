@@ -271,7 +271,7 @@ padding: 10px 20px;
 border: 1px solid var(--queu-crimson);
 border-radius: var(--queu-radius-pill);
 background: var(--queu-accent-gradient);
-color: var(--queu-surface);
+color: var(--queu-on-brand, #ffffff);
 font-family: var(--queu-font-sans);
 font-size: var(--queu-text-sm);
 font-weight: 600;

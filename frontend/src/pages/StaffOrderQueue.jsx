@@ -355,7 +355,7 @@ export default function StaffOrderQueue() {
         </div>
       )}
 
-      {loading && <Loading>Loading cafeteria orders...</Loading>}
+      {loading && <Loading variant="rows" count={5}>Loading cafeteria orders...</Loading>}
 
       {!loading && !error && visibleOrders.length === 0 && (
         <div className="student-empty staff-queue-empty">

@@ -887,56 +887,43 @@
   .staff-sidebar {
     position: sticky;
     top: var(--queu-space-2);
-    z-index: 20;
+    z-index: 30;
     display: flex;
     flex-direction: row;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     align-items: center;
     justify-content: space-between;
-    gap: var(--queu-space-2) var(--queu-space-4);
+    gap: var(--queu-space-3);
     width: 100%;
     height: auto;
-    padding: var(--queu-space-3) var(--queu-space-4);
-    border-radius: var(--queu-radius-pass);
+    min-height: 58px;
+    padding: 10px 14px;
+    border-radius: 16px;
   }
   .staff-sidebar-brand-wrap {
     display: flex;
-    align-items: baseline;
+    align-items: center;
     gap: var(--queu-space-2);
     padding: 0;
   }
+  .staff-brand {
+    font-size: 1.5rem;
+  }
   .staff-sidebar-label {
     margin: 0;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.08);
+    font-size: 0.6875rem;
   }
-  .staff-rail-divider {
+  .staff-rail-divider,
+  .staff-layout .cafeteria-sidebar nav,
+  .staff-nav-list,
+  .staff-sidebar-footer {
     display: none;
   }
-  .staff-layout .cafeteria-sidebar nav,
-  .staff-nav-list {
-    flex-direction: row;
-    order: 3;
-    gap: var(--queu-space-2);
-    width: 100%;
-    overflow-x: auto;
-    padding-bottom: 2px;
-    -webkit-overflow-scrolling: touch;
-  }
-  .staff-layout .sidebar-link,
-  .staff-nav-link {
-    flex-shrink: 0;
-    min-height: 44px;
-    padding: 8px var(--queu-space-3);
-    white-space: nowrap;
-  }
-  .staff-sidebar-footer {
-    margin-top: 0;
-    padding-top: 0;
-    border-top: 0;
-  }
-  .staff-layout .cafeteria-logout,
-  .staff-logout-btn {
-    width: auto;
-    padding: 8px var(--queu-space-4);
+  .staff-burger-trigger {
+    display: inline-flex;
   }
   .staff-content-shell {
     padding: var(--queu-space-5);

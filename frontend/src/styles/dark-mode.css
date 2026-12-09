@@ -18,6 +18,10 @@
   --queu-crimson-bright: #f4667b;
   --queu-blush: rgba(224, 58, 82, 0.18);
   --queu-pink-on-dark: #f799aa;
+  --queu-on-brand: #ffffff;
+
+  --skel-base: #262634;
+  --skel-sheen: rgba(255, 255, 255, 0.09);
 
   --queu-accent-start: #d93049;
   --queu-accent-end: #b82038;
@@ -403,4 +407,26 @@
   background: var(--queu-crimson);
   border-color: var(--queu-crimson);
   color: #ffffff;
+}
+
+@media (max-width: 860px) {
+  :root[data-theme='dark'] .landing-header {
+    background: rgba(15, 15, 20, 0.88);
+    border-bottom-color: rgba(255, 255, 255, 0.08);
+  }
+}
+
+:root[data-theme='dark'] .live-order-toast {
+  background: rgba(24, 24, 34, 0.94);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  color: var(--queu-ink);
+}
+
+:root[data-theme='dark'] .live-order-toast--confirmed {
+  background: rgba(16, 36, 30, 0.95);
+}
+
+:root[data-theme='dark'] .live-order-toast--ready {
+  background: rgba(42, 18, 26, 0.95);
 }
