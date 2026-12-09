@@ -11,7 +11,7 @@ import PickupResolution from '../components/orders/PickupResolution'
 import PaymentCancelled from './PaymentCancelled'
 
 import './OrderConfirmation.css'
-export default function PaymentSuccess({ onNavigate, onPaymentReceived }) {
+export default function PaymentSuccess({ onNavigate, onPaymentReceived, onViewReceipt }) {
   const queryParams = new URLSearchParams(window.location.search)
   const orderId = queryParams.get('order_id')
   const sig = queryParams.get('sig')
@@ -128,6 +128,14 @@ export default function PaymentSuccess({ onNavigate, onPaymentReceived }) {
     return <PaymentCancelled onNavigate={onNavigate} />
   }
 
+  // Receipts need a login; a guest (for example the phone that scanned the QR
+  // code) sees them in Order History on the device they ordered from.
+  const receiptButton = order && !order.guest && onViewReceipt ? (
+    <Button variant="secondary" onClick={() => onViewReceipt(order.id ?? orderId)}>
+      View Receipt
+    </Button>
+  ) : null
+
   return (
     <main className="student-page payment-status-page">
       {status === 'checking' && (
@@ -160,6 +168,7 @@ export default function PaymentSuccess({ onNavigate, onPaymentReceived }) {
           </p>
           <div className="payment-status-actions">
             <Button onClick={() => onNavigate('orders')}>Check Order History</Button>
+            {receiptButton}
             <Button variant="secondary" onClick={() => onNavigate('menu')}>Back to Menu</Button>
           </div>
         </div>
@@ -197,6 +206,7 @@ export default function PaymentSuccess({ onNavigate, onPaymentReceived }) {
 
           <div className="payment-status-actions">
             <Button onClick={() => onNavigate('orders')}>{order.guest ? 'Log In to View Order' : 'View Order'}</Button>
+            {receiptButton}
             <Button variant="secondary" onClick={() => onNavigate('menu')}>Back to Menu</Button>
           </div>
         </div>
@@ -235,6 +245,7 @@ export default function PaymentSuccess({ onNavigate, onPaymentReceived }) {
 
           <div className="payment-status-actions">
             <Button onClick={() => onNavigate('orders')}>{order.guest ? 'Log In to View Order' : 'View Order'}</Button>
+            {receiptButton}
             <Button variant="secondary" onClick={() => onNavigate('menu')}>Back to Menu</Button>
           </div>
         </div>

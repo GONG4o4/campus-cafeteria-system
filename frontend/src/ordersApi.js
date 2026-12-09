@@ -1,4 +1,28 @@
 import { API_ORIGIN } from './apiConfig'
+
+// The latest payment of an order, as shown on the receipt.
+function formatPayment(payment) {
+  if (!payment) return null
+
+  let updatedAt = payment.updated_at || null
+  if (updatedAt && !/(Z|[+-]\d{2}:\d{2})$/i.test(updatedAt)) {
+    updatedAt += '+08:00'
+  }
+
+  return {
+    referenceNumber: payment.reference_number || null,
+    paymentRequestId: payment.payment_request_id || null,
+    amount: payment.amount === null || payment.amount === undefined ? null : Number(payment.amount),
+    receivedAmount:
+      payment.received_amount === null || payment.received_amount === undefined
+        ? null
+        : Number(payment.received_amount),
+    currency: payment.currency || 'PHP',
+    status: payment.status,
+    updatedAt,
+  }
+}
+
 function formatOrder(order) {
   let createdAt = order.ordered_at
 
@@ -19,6 +43,7 @@ function formatOrder(order) {
     resolutionStatus: order.resolution_status || null,
     resolutionOutcome: order.resolution_outcome || null,
     requestedPickupAt: order.requested_pickup_at || null,
+    payment: formatPayment(order.payment),
 
     createdAt,
     items: order.items.map((item) => ({
@@ -145,6 +170,57 @@ export async function cancelOrder(id) {
   }
 
   return data;
+}
+
+// Gets the HitPay page of an unpaid order again, for a customer who left
+// HitPay before paying. Returns { checkout_url } or { already_paid: true }.
+export async function resumePayment(id) {
+  const token = localStorage.getItem('token')
+  let response
+
+  try {
+    response = await fetch(`${API_ORIGIN}/api/orders/${id}/resume-payment`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      cache: 'no-store',
+    })
+  } catch (error) {
+    throw new Error('Unable to connect to the backend. Make sure it is running.', { cause: error })
+  }
+
+  if (response.status === 401) {
+    throw new Error('Your session has expired. Please sign in again.')
+  }
+
+  let data
+
+  try {
+    data = await response.json()
+  } catch {
+    data = null
+  }
+
+  if (!response.ok) {
+    throw new Error(data?.message || 'Unable to reopen the payment page. Please try again.')
+  }
+
+  if (data?.already_paid) {
+    return { alreadyPaid: true }
+  }
+
+  let url
+
+  try {
+    url = new URL(data?.checkout_url)
+  } catch {
+    url = null
+  }
+
+  if (!url || url.protocol !== 'https:') {
+    throw new Error('Unable to reopen the payment page. Please try again.')
+  }
+
+  return { checkoutUrl: url.toString() }
 }
 
 // Checks a payment from the HitPay return link without a login, using the

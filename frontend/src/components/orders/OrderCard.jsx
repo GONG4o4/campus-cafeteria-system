@@ -1,4 +1,4 @@
-import { Check, ChevronDown } from 'lucide-react'
+import { Check, ChevronDown, ReceiptText } from 'lucide-react'
 import Button from '../ui/Button'
 import {
   formatMoney,
@@ -12,6 +12,9 @@ import OrderRatings from './OrderRatings'
 import OrderIssues from './OrderIssues'
 
 const steps = ['Pending', 'Preparing', 'Ready', 'Picked up']
+
+// Orders with a payment to show on a receipt.
+const RECEIPT_PAYMENT_STATUSES = ['paid', 'refunded', 'manual_review']
 
 export default function OrderCard({
   order,
@@ -28,6 +31,9 @@ export default function OrderCard({
   issues = [],
   issueWindowMinutes = 30,
   onIssuesChanged,
+  onViewReceipt,
+  onPay,
+  paying = false,
 }) {
   const waiting = needsDecision(order)
   const status = getOrderDisplayStatus(order)
@@ -155,6 +161,14 @@ export default function OrderCard({
           )}
         </div>
       </details>
+      {onViewReceipt && RECEIPT_PAYMENT_STATUSES.includes(order.paymentStatus) && (
+        <div className="order-receipt-actions">
+          <Button variant="secondary" onClick={onViewReceipt}>
+            <ReceiptText size={15} strokeWidth={2} aria-hidden="true" />
+            View receipt
+          </Button>
+        </div>
+      )}
       {waiting && <PickupResolution order={order} onResolved={onResolved} />}
       {order.status === 'picked_up' && onSaveRating && (
         <OrderRatings
@@ -176,10 +190,18 @@ export default function OrderCard({
       )}
       {order.status === 'pending' && !waiting && order.paymentStatus !== 'manual_review' && (
   <div className="order-cancel-actions">
+    {awaitingPayment && order.paymentStatus === 'pending' && onPay && (
+      <Button
+        onClick={onPay}
+        disabled={paying || cancelling}
+      >
+        {paying ? 'Opening payment...' : 'Pay now'}
+      </Button>
+    )}
     <Button
       variant="secondary"
       onClick={onCancel}
-      disabled={cancelling}
+      disabled={cancelling || paying}
     >
       {order.paymentStatus === 'paid'
         ? (cancelling ? 'Submitting...' : 'Request cancellation')

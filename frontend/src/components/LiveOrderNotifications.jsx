@@ -1,10 +1,20 @@
 import { useEffect, useRef, useState } from 'react'
-import { BellRing, CheckCircle2, ShoppingBag, WifiOff, X } from 'lucide-react'
+import {
+  AlertTriangle,
+  BellRing,
+  CheckCircle2,
+  ChevronRight,
+  Flame,
+  ShoppingBag,
+  WifiOff,
+  X,
+} from 'lucide-react'
 import { useOrderEvents, useStreamState } from '../hooks/useOrderEvents'
+import { requestOrderFocus } from '../utils/orderFocus'
 import './LiveOrderNotifications.css'
 
 const MAX_TOASTS = 4
-const DISMISS_AFTER = { confirmed: 8000, ready: 20000, 'new-order': 12000 }
+const DISMISS_AFTER = { confirmed: 8000, ready: 20000, 'new-order': 12000, info: 8000, alert: 15000 }
 
 function pickupLabel(data) {
   if (data.pickup_type !== 'scheduled' || !data.scheduled_pickup_at) return 'ASAP'
@@ -50,6 +60,61 @@ function buildToast(event, role) {
     }
   }
 
+  if (event.type === 'order.status_changed') {
+    return buildStatusToast(data, queue)
+  }
+
+  return null
+}
+
+// Pop-ups for the other things that can happen to a customer's order.
+function buildStatusToast(data, queue) {
+  const label = `${data.reference}${queue ? ` · ${queue}` : ''}`
+
+  if (data.resolution_status === 'open') {
+    return {
+      kind: 'alert',
+      title: `Action needed on ${data.reference}`,
+      body: 'Your pickup needs a new choice or a refund request. Open the order to choose.',
+    }
+  }
+
+  if (data.status === data.previous_status) return null
+
+  if (data.status === 'preparing') {
+    return {
+      kind: 'info',
+      title: 'Your order is being prepared',
+      body: `${label}. We'll let you know when it's ready.`,
+    }
+  }
+
+  if (data.status === 'picked_up') {
+    return {
+      kind: 'confirmed',
+      title: 'Order picked up',
+      body: `${label}. Enjoy your meal!`,
+    }
+  }
+
+  if (data.status === 'no_show') {
+    return {
+      kind: 'alert',
+      title: 'Order was not picked up',
+      body: `${label} was marked as not collected. Open the order for details.`,
+    }
+  }
+
+  if (data.status === 'cancelled') {
+    return {
+      kind: 'alert',
+      title: 'Order cancelled',
+      body: data.resolution_status
+        ? `${data.reference} was cancelled. Open the order to see the refund status.`
+        : `${data.reference} was cancelled.`,
+    }
+  }
+
   return null
 }
 
@@ -66,7 +131,21 @@ function showSystemNotification(toast) {
   }
 }
 
-const icons = { confirmed: CheckCircle2, ready: BellRing, 'new-order': ShoppingBag }
+let toastCounter = 0
+
+// For the rare event without an id.
+function fallbackToastId(type) {
+  toastCounter += 1
+  return `${type}-${toastCounter}`
+}
+
+const icons = {
+  confirmed: CheckCircle2,
+  ready: BellRing,
+  'new-order': ShoppingBag,
+  info: Flame,
+  alert: AlertTriangle,
+}
 
 const stateText = {
   connecting: 'Connecting to live updates…',
@@ -74,7 +153,7 @@ const stateText = {
   offline: "You're offline — order updates will resume when you reconnect.",
 }
 
-export default function LiveOrderNotifications({ role }) {
+export default function LiveOrderNotifications({ role, onNavigate }) {
   const [toasts, setToasts] = useState([])
   const [announcement, setAnnouncement] = useState({ polite: '', urgent: '' })
   const timers = useRef(new Map())
@@ -87,18 +166,26 @@ export default function LiveOrderNotifications({ role }) {
     setToasts((current) => current.filter((toast) => toast.id !== id))
   }
 
+  function openOrder(toast) {
+    dismiss(toast.id)
+    requestOrderFocus(toast.orderId)
+    onNavigate?.('orders')
+  }
+
+  const canOpenOrders = role === 'student' && Boolean(onNavigate)
+
   useOrderEvents((event) => {
     if (event.type === 'resync') return
 
     const toast = buildToast(event, role)
     if (!toast) return
 
-    const id = event.id || `${event.type}-${Date.now()}`
-    const next = { ...toast, id }
+    const id = event.id || fallbackToastId(event.type)
+    const next = { ...toast, id, orderId: event.data?.order_id }
 
     setToasts((current) => [next, ...current.filter((item) => item.id !== id)].slice(0, MAX_TOASTS))
     setAnnouncement((current) => (
-      toast.kind === 'ready'
+      toast.kind === 'ready' || toast.kind === 'alert'
         ? { ...current, urgent: `${toast.title} ${toast.body}` }
         : { ...current, polite: `${toast.title}. ${toast.body}` }
     ))
@@ -145,6 +232,16 @@ export default function LiveOrderNotifications({ role }) {
               <div className="live-order-toast__text">
                 <p className="live-order-toast__title">{toast.title}</p>
                 {toast.body && <p className="live-order-toast__body">{toast.body}</p>}
+                {canOpenOrders && toast.orderId && (
+                  <button
+                    type="button"
+                    className="live-order-toast__view"
+                    onClick={() => openOrder(toast)}
+                  >
+                    View order
+                    <ChevronRight size={14} aria-hidden="true" />
+                  </button>
+                )}
               </div>
               <button
                 type="button"

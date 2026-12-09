@@ -64,9 +64,47 @@
   color: var(--queu-info-ink, #1f4f99);
 }
 
+.live-order-toast--info .live-order-toast__icon {
+  color: var(--queu-info-ink, #1f4f99);
+}
+
+.live-order-toast--alert {
+  border-color: var(--queu-warning-border, #ecd28f);
+  background: var(--queu-warning-bg, #fff8e6);
+}
+
+.live-order-toast--alert .live-order-toast__icon {
+  color: var(--queu-warning-ink, #8a5a00);
+}
+
 .live-order-toast__icon {
   flex: none;
   margin-top: 1px;
+}
+
+.live-order-toast__view {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-top: 8px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--queu-crimson, #b3121f);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.live-order-toast__view:hover {
+  text-decoration: underline;
+}
+
+.live-order-toast__view:focus-visible {
+  outline: var(--queu-focus-ring, 2px solid currentColor);
+  outline-offset: 2px;
+  border-radius: 4px;
 }
 
 .live-order-toast__text {

@@ -5,11 +5,42 @@ import { Alert } from '../components/ui/Feedback'
 import { formatMoney } from '../utils/orders'
 import { getSubtotal, reconcileCartWithMenu } from '../utils/cart'
 import { createCheckoutSession } from '../checkoutApi'
+import { getOrders } from '../ordersApi'
 import { getNoShowPolicy } from '../noShowPolicyApi'
 import { canPlaceOrder } from '../utils/noShowPolicy'
 import NoShowNotice from '../components/checkout/NoShowNotice'
 import PickupReminder from '../components/checkout/PickupReminder'
 import PickupChoice from '../components/checkout/PickupChoice'
+
+// The HitPay link of the order being paid in this tab, so a customer who
+// presses Back on the HitPay page can return to the same payment.
+const RESUME_PAYMENT_KEY = 'queu:checkout-resume'
+
+function readResumePayment() {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(RESUME_PAYMENT_KEY) || 'null')
+    if (
+      saved &&
+      Number.isSafeInteger(saved.orderId) &&
+      saved.orderId > 0 &&
+      typeof saved.url === 'string' &&
+      saved.url
+    ) {
+      return saved
+    }
+  } catch {
+    return null
+  }
+  return null
+}
+
+function clearResumePayment() {
+  try {
+    sessionStorage.removeItem(RESUME_PAYMENT_KEY)
+  } catch {
+    return
+  }
+}
 
 function EmptyCheckoutIllustration() {
   return (
@@ -52,10 +83,55 @@ export default function Checkout({
   const [policy, setPolicy] = useState(null)
   const [policyLoading, setPolicyLoading] = useState(true)
   const [pickup, setPickup] = useState({ type: 'asap' })
+  const [resumeUrl, setResumeUrl] = useState('')
 
   useEffect(() => {
     latestCart.current = cart
   })
+
+  useEffect(() => {
+    let active = true
+
+    async function checkResumePayment() {
+      const saved = readResumePayment()
+      if (!saved) {
+        setResumeUrl('')
+        return
+      }
+
+      try {
+        const order = await getOrders(saved.orderId)
+        if (!active) return
+
+        if (order.paymentStatus === 'pending' && order.status !== 'cancelled') {
+          setResumeUrl(saved.url)
+        } else {
+          clearResumePayment()
+          setResumeUrl('')
+        }
+      } catch {
+        if (active) setResumeUrl('')
+      }
+    }
+
+    // Back from HitPay may restore this page from the browser cache with the
+    // button still showing "Redirecting to payment...": unlock it again.
+    function handlePageShow(event) {
+      if (event.persisted) {
+        submitting.current = false
+        setLoading(false)
+      }
+      checkResumePayment()
+    }
+
+    checkResumePayment()
+    window.addEventListener('pageshow', handlePageShow)
+
+    return () => {
+      active = false
+      window.removeEventListener('pageshow', handlePageShow)
+    }
+  }, [])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -123,6 +199,14 @@ export default function Checkout({
     try {
       const result = await createCheckoutSession(checkoutItems, acknowledged, pickup, total)
       onOrderCreated?.(result.order_id)
+      try {
+        sessionStorage.setItem(
+          RESUME_PAYMENT_KEY,
+          JSON.stringify({ orderId: result.order_id, url: result.checkout_url }),
+        )
+      } catch {
+        // Storage may be unavailable; resuming the payment is then not offered.
+      }
       window.location.href = result.checkout_url
     } catch (requestError) {
       setError(requestError.message || 'Unable to place your order.')
@@ -187,6 +271,15 @@ export default function Checkout({
               {unavailableItems.join(', ')}{' '}
               {unavailableItems.length === 1 ? 'is' : 'are'} no longer available. Remove{' '}
               {unavailableItems.length === 1 ? 'it' : 'them'} in your cart to continue.
+            </Alert>
+          )}
+
+          {resumeUrl && (
+            <Alert>
+              Your payment is not finished yet. Go back to HitPay to complete it.{' '}
+              <Button onClick={() => { window.location.href = resumeUrl }}>
+                Return to HitPay payment
+              </Button>
             </Alert>
           )}
 

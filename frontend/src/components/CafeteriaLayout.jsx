@@ -22,7 +22,7 @@ export default function CafeteriaLayout({
         />
       </div>
       {children}
-      {user?.role === 'student' && <LiveOrderNotifications role="student" />}
+      {user?.role === 'student' && <LiveOrderNotifications role="student" onNavigate={onNavigate} />}
     </div>
   )
 }

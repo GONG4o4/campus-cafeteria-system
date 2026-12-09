@@ -100,6 +100,163 @@ border-bottom: var(--queu-perforation);
 .order-confirmation > ul li:last-child {
 border-bottom: 0;
 }
+/* Receipt */
+.receipt-card {
+margin-top: 16px;
+padding: 22px 22px 18px;
+border: 1px solid var(--queu-hairline);
+border-radius: var(--queu-radius-panel);
+background: var(--queu-surface);
+box-shadow: var(--queu-shadow-soft);
+color: var(--queu-ink);
+}
+.receipt-header {
+position: relative;
+padding-bottom: 14px;
+margin-bottom: 14px;
+border-bottom: var(--queu-perforation);
+text-align: center;
+}
+.receipt-brand {
+margin: 0;
+font-family: var(--queu-font-display);
+font-size: var(--queu-text-xl);
+font-weight: 800;
+letter-spacing: var(--queu-track-display);
+}
+.receipt-brand span {
+color: var(--queu-crimson);
+}
+.receipt-header h2 {
+margin: 4px 0 0;
+color: var(--queu-muted);
+font-size: var(--queu-text-xs);
+font-weight: 700;
+letter-spacing: var(--queu-track-label);
+text-transform: uppercase;
+}
+.receipt-stamp {
+display: inline-block;
+margin-top: 10px;
+padding: 3px 10px;
+border: 2px solid currentColor;
+border-radius: 6px;
+font-size: var(--queu-text-xs);
+font-weight: 800;
+letter-spacing: var(--queu-track-label);
+text-transform: uppercase;
+}
+.receipt-stamp--refunded {
+color: var(--queu-crimson);
+}
+.receipt-stamp--review {
+color: var(--queu-warning-ink);
+}
+.receipt-details {
+display: grid;
+gap: 6px;
+margin: 0;
+}
+.receipt-details div {
+display: flex;
+justify-content: space-between;
+gap: 16px;
+font-size: var(--queu-text-sm);
+line-height: 1.45;
+}
+.receipt-details dt {
+color: var(--queu-muted);
+}
+.receipt-details dd {
+margin: 0;
+font-weight: 600;
+text-align: right;
+font-variant-numeric: tabular-nums;
+}
+.receipt-code {
+font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+font-size: 0.8rem;
+overflow-wrap: anywhere;
+}
+.receipt-items {
+width: 100%;
+margin: 16px 0;
+border-collapse: collapse;
+font-size: var(--queu-text-sm);
+font-variant-numeric: tabular-nums;
+}
+.receipt-items th,
+.receipt-items td {
+padding: 7px 4px;
+text-align: right;
+border-bottom: var(--queu-perforation);
+}
+.receipt-items th:first-child,
+.receipt-items td:first-child {
+text-align: left;
+}
+.receipt-items thead th {
+color: var(--queu-muted);
+font-size: var(--queu-text-xs);
+font-weight: 700;
+letter-spacing: var(--queu-track-label);
+text-transform: uppercase;
+}
+.receipt-items tfoot th,
+.receipt-items tfoot td {
+border-bottom: 0;
+font-size: var(--queu-text-base);
+font-weight: 800;
+}
+.receipt-items tfoot th {
+text-align: left;
+}
+.receipt-payment {
+padding-top: 12px;
+border-top: var(--queu-perforation);
+}
+.receipt-note {
+margin: 14px 0 0;
+color: var(--queu-muted);
+font-size: var(--queu-text-xs);
+line-height: 1.5;
+text-align: center;
+}
+.receipt-sr {
+position: absolute;
+width: 1px;
+height: 1px;
+overflow: hidden;
+clip: rect(0, 0, 0, 0);
+white-space: nowrap;
+}
+@media print {
+body * {
+visibility: hidden;
+}
+.receipt-card,
+.receipt-card * {
+visibility: visible;
+}
+.receipt-card {
+position: absolute;
+top: 0;
+left: 0;
+width: 100%;
+margin: 0;
+border: 0;
+box-shadow: none;
+background: #fff;
+color: #000;
+}
+/* Dark text on paper, even when the site is in dark mode. */
+.receipt-card * {
+color: #000 !important;
+}
+.receipt-no-print {
+display: none !important;
+}
+}
 .confirmation-actions {
 display: flex;
 flex-wrap: wrap;

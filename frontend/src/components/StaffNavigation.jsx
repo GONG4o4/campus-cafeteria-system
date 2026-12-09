@@ -11,7 +11,6 @@ import {
 import Button from './ui/Button'
 import ThemeToggle from './ui/ThemeToggle'
 import { getStaffResolutions } from '../requestApi'
-import LiveOrderNotifications from './LiveOrderNotifications'
 import { useLiveRefresh } from '../hooks/useOrderEvents'
 function useAttentionCount() {
   const [count, setCount] = useState(0)
@@ -129,7 +128,6 @@ export default function StaffNavigation({ page, onNavigate, children }) {
         </div>
       </aside>
       <div className="staff-content-shell">{children}</div>
-      <LiveOrderNotifications role="cafeteria_staff" />
     </div>
   )
 }

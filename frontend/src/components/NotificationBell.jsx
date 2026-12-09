@@ -15,6 +15,8 @@ import {
 } from 'lucide-react'
 import { apiRequest } from '../requestApi'
 import { getOrders } from '../ordersApi'
+import { useLiveRefresh } from '../hooks/useOrderEvents'
+import { requestOrderFocus } from '../utils/orderFocus'
 import './NotificationBell.css'
 
 const POLL_INTERVAL_MS = 25000
@@ -60,6 +62,7 @@ function buildOrderNotifications(orders) {
     if (order.resolutionStatus === 'open') {
       list.push({
         id: `order-res-${order.id}`,
+        orderId: order.id,
         priority: 1,
         tone: 'restricted',
         icon: 'alert',
@@ -73,6 +76,7 @@ function buildOrderNotifications(orders) {
     if (order.status === 'ready') {
       list.push({
         id: `order-ready-${order.id}`,
+        orderId: order.id,
         priority: 2,
         tone: 'ready',
         icon: 'ready',
@@ -86,6 +90,7 @@ function buildOrderNotifications(orders) {
     if (order.paymentStatus === 'manual_review') {
       list.push({
         id: `order-review-${order.id}`,
+        orderId: order.id,
         priority: 3,
         tone: 'warning',
         icon: 'payment',
@@ -99,6 +104,7 @@ function buildOrderNotifications(orders) {
     if (order.resolutionStatus === 'refund_requested') {
       list.push({
         id: `order-refund-${order.id}`,
+        orderId: order.id,
         priority: 4,
         tone: 'info',
         icon: 'payment',
@@ -112,6 +118,7 @@ function buildOrderNotifications(orders) {
     if (order.status === 'preparing') {
       list.push({
         id: `order-prep-${order.id}`,
+        orderId: order.id,
         priority: 5,
         tone: 'info',
         icon: 'preparing',
@@ -125,6 +132,7 @@ function buildOrderNotifications(orders) {
     if (order.status === 'pending' && order.paymentStatus === 'pending') {
       list.push({
         id: `order-unpaid-${order.id}`,
+        orderId: order.id,
         priority: 6,
         tone: 'warning',
         icon: 'payment',
@@ -154,8 +162,13 @@ export default function NotificationBell({ user, onNavigate }) {
   const wrapRef = useRef(null)
   const ringTimerRef = useRef(null)
   const prevCountRef = useRef(null)
+  const [liveKey, setLiveKey] = useState(0)
 
   const isStudent = Boolean(user && user.role === 'student')
+
+  // Reload the moment a live order update (or a reconnect) arrives, instead
+  // of waiting for the next poll.
+  useLiveRefresh(() => setLiveKey((key) => key + 1), { delay: 300 })
 
   const triggerRing = useCallback(() => {
     setRinging(false)
@@ -236,7 +249,7 @@ export default function NotificationBell({ user, onNavigate }) {
       window.removeEventListener('focus', loadNotifications)
       document.removeEventListener('visibilitychange', handleVisibility)
     }
-  }, [isStudent, user?.user_id, triggerRing])
+  }, [isStudent, user?.user_id, triggerRing, liveKey])
 
   useEffect(() => {
     if (!open) return
@@ -329,8 +342,9 @@ export default function NotificationBell({ user, onNavigate }) {
     setDetailOpen(true)
   }
 
-  function handleOpenOrders() {
+  function handleOpenOrder(orderId) {
     setOpen(false)
+    requestOrderFocus(orderId)
     onNavigate?.('orders')
   }
 
@@ -435,7 +449,7 @@ export default function NotificationBell({ user, onNavigate }) {
                       key={notif.id}
                       type="button"
                       className={`notif-item notif-item--${notif.tone}`}
-                      onClick={handleOpenOrders}
+                      onClick={() => handleOpenOrder(notif.orderId)}
                     >
                       <span className="notif-item-icon" aria-hidden="true">
                         <OrderNotifIcon kind={notif.icon} />
