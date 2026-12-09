@@ -83,7 +83,7 @@ const normalizedEmail = typeof email === "string" ? email.trim().toLowerCase() :
 
 if (!WMSU_STUDENT_EMAIL_PATTERN.test(normalizedEmail)) {
   return res.status(400).json({
-    message: "Please use a valid WMSU student email (e.g., ty202501342@wmsu.edu.ph).",
+    message: "Please use your WMSU student email: 2 letters and 9 digits, like xx000000000@wmsu.edu.ph.",
   });
 }
 

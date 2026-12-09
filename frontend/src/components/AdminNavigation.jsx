@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import {
   BarChart3,
   LayoutDashboard,
@@ -11,6 +12,7 @@ import {
 } from 'lucide-react'
 import Button from './ui/Button'
 import ThemeToggle from './ui/ThemeToggle'
+import MobileNavDrawer, { BurgerButton } from './ui/MobileNavDrawer'
 
 const navIcons = {
   'admin-overview': LayoutDashboard,
@@ -33,10 +35,62 @@ const adminLinks = [
 ]
 
 export default function AdminNavigation({ page, onNavigate, children }) {
+  const [openForPage, setOpenForPage] = useState(null)
+  const drawerOpen = openForPage === page
+
+  useEffect(() => {
+    const media = window.matchMedia('(min-width: 1101px)')
+    function handleChange(event) {
+      if (event.matches) setOpenForPage(null)
+    }
+    media.addEventListener('change', handleChange)
+    return () => media.removeEventListener('change', handleChange)
+  }, [])
+
   function handleLink(event, nextPage) {
     event.preventDefault()
+    setOpenForPage(null)
     onNavigate(nextPage)
   }
+
+  const drawerLinks = [
+    ...adminLinks.map((link) => ({
+      key: link.page,
+      page: link.page,
+      path: link.path,
+      label: link.label,
+      Icon: navIcons[link.page],
+      active: page === link.page,
+    })),
+    {
+      key: 'admin-account',
+      page: 'admin-account',
+      path: '/admin/account',
+      label: 'My account',
+      Icon: UserRound,
+      active: page === 'admin-account',
+    },
+  ]
+
+  const drawerFooter = (
+    <>
+      <div className="mobile-drawer-theme-row">
+        <span>Appearance</span>
+        <ThemeToggle />
+      </div>
+      <button
+        type="button"
+        className="mobile-drawer-cta mobile-drawer-cta--ghost"
+        onClick={() => {
+          setOpenForPage(null)
+          onNavigate('login')
+        }}
+      >
+        <LogOut size={16} strokeWidth={2.2} aria-hidden="true" />
+        <span>Log out</span>
+      </button>
+    </>
+  )
 
   return (
     <div className="cafeteria-layout staff-layout">
@@ -96,8 +150,26 @@ export default function AdminNavigation({ page, onNavigate, children }) {
             <span>Log out</span>
           </Button>
         </div>
+
+        <BurgerButton
+          open={drawerOpen}
+          onClick={() => setOpenForPage((prev) => (prev === page ? null : page))}
+          ariaControls="admin-mobile-drawer"
+          variant="dark"
+          className="staff-burger-trigger"
+        />
       </aside>
       <div className="staff-content-shell">{children}</div>
+      <MobileNavDrawer
+        id="admin-mobile-drawer"
+        open={drawerOpen}
+        onClose={() => setOpenForPage(null)}
+        roleBadge="Super admin"
+        links={drawerLinks}
+        onSelectLink={(link) => onNavigate(link.page)}
+        footer={drawerFooter}
+        variant="dark"
+      />
     </div>
   )
 }

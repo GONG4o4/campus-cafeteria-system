@@ -30,7 +30,7 @@ function Register({ onNavigate, onRegistered }) {
     }
 
     if (!isValidWmsuStudentEmail(email)) {
-      setError('Please use a valid WMSU student email (e.g., ty202501342@wmsu.edu.ph).')
+      setError('Please use your WMSU student email: 2 letters and 9 digits, like xx000000000@wmsu.edu.ph.')
       return
     }
 
@@ -109,7 +109,7 @@ function Register({ onNavigate, onRegistered }) {
             id="register-email"
             type="email"
             autoComplete="email"
-            placeholder="ty202501342@wmsu.edu.ph"
+            placeholder="xx000000000@wmsu.edu.ph"
             value={email}
             onChange={(event) => setEmail(event.target.value)}
             required

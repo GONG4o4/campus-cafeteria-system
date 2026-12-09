@@ -261,7 +261,7 @@ async function confirmCancelOrder() {
         </Alert>
       )}
 
-      {loading && <Loading>Loading your orders...</Loading>}
+      {loading && <Loading variant="rows" count={4}>Loading your orders...</Loading>}
       {lastUpdated && (
         <p className="orders-updated">
           Last updated: {updatedTime}. Refresh to check the latest status.

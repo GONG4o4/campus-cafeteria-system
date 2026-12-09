@@ -169,7 +169,7 @@ export default function AdminUsers({ currentUserId }) {
       )}
 
       {loading ? (
-        <Loading>Loading users...</Loading>
+        <Loading variant="rows" count={5}>Loading users...</Loading>
       ) : (
         <div className="staff-menu-table-wrap">
           <table className="staff-menu-table">

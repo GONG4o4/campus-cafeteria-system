@@ -1,0 +1,240 @@
+@keyframes queu-skel-sweep {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+.queu-skel-wrap {
+  width: 100%;
+}
+
+.queu-skel {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--skel-base, #e7e5e9);
+}
+
+.queu-skel::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    105deg,
+    transparent 20%,
+    var(--skel-sheen, rgba(255, 255, 255, 0.72)) 50%,
+    transparent 80%
+  );
+  transform: translateX(-100%);
+  animation: queu-skel-sweep 1.65s var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)) infinite;
+  animation-delay: calc(var(--skel-i, 0) * 85ms);
+  will-change: transform;
+}
+
+/* Variant: Cards (Menu / Meals Grid) */
+.queu-skel-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 18px;
+}
+
+.queu-skel-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px;
+  border: 1px solid var(--queu-border-soft);
+  border-radius: var(--queu-radius-panel, 20px);
+  background: var(--queu-surface);
+  box-shadow: var(--queu-shadow-soft);
+}
+
+.queu-skel-card-media {
+  width: 132px;
+  height: 132px;
+  margin: 4px auto 6px;
+  border-radius: 50%;
+}
+
+.queu-skel-card-badge {
+  width: 76px;
+  height: 20px;
+  border-radius: 999px;
+}
+
+.queu-skel-card-title {
+  width: 78%;
+  height: 20px;
+}
+
+.queu-skel-card-line {
+  width: 100%;
+  height: 13px;
+}
+
+.queu-skel-card-line--short {
+  width: 62%;
+}
+
+.queu-skel-card-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px dashed var(--queu-border-soft);
+}
+
+.queu-skel-card-price {
+  width: 64px;
+  height: 22px;
+}
+
+.queu-skel-card-cta {
+  width: 82px;
+  height: 38px;
+  border-radius: 999px;
+}
+
+/* Variant: Rows (Orders, Tables, Logs, Notifications) */
+.queu-skel-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.queu-skel-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 18px;
+  border: 1px solid var(--queu-border-soft);
+  border-radius: var(--queu-radius-pass, 16px);
+  background: var(--queu-surface);
+  box-shadow: var(--queu-shadow-soft);
+}
+
+.queu-skel-row-avatar {
+  flex: none;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+}
+
+.queu-skel-row-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+}
+
+.queu-skel-row-title {
+  width: 46%;
+  max-width: 240px;
+  height: 16px;
+}
+
+.queu-skel-row-sub {
+  width: 72%;
+  max-width: 360px;
+  height: 12px;
+}
+
+.queu-skel-row-pill {
+  flex: none;
+  width: 78px;
+  height: 26px;
+  border-radius: 999px;
+}
+
+/* Variant: Stats (Dashboard KPI Tiles) */
+.queu-skel-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+  gap: 14px;
+}
+
+.queu-skel-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px 20px;
+  border: 1px solid var(--queu-border-soft);
+  border-radius: var(--queu-radius-pass, 16px);
+  background: var(--queu-surface);
+  box-shadow: var(--queu-shadow-soft);
+}
+
+.queu-skel-stat-eyebrow {
+  width: 58%;
+  height: 12px;
+}
+
+.queu-skel-stat-value {
+  width: 44%;
+  height: 30px;
+  border-radius: 8px;
+}
+
+.queu-skel-stat-sub {
+  width: 74%;
+  height: 11px;
+}
+
+/* Variant: Lines (Text / Settings / Panels) */
+.queu-skel-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 18px;
+  border: 1px solid var(--queu-border-soft);
+  border-radius: var(--queu-radius-pass, 16px);
+  background: var(--queu-surface);
+}
+
+.queu-skel-line {
+  height: 14px;
+  width: 100%;
+}
+
+.queu-skel-line--wide {
+  width: 86%;
+}
+
+.queu-skel-line--mid {
+  width: 68%;
+}
+
+.queu-skel-line--short {
+  width: 44%;
+}
+
+@media (max-width: 600px) {
+  .queu-skel-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .queu-skel-card {
+    padding: 12px;
+  }
+  .queu-skel-card-media {
+    width: 96px;
+    height: 96px;
+  }
+  .queu-skel-row-pill {
+    width: 60px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .queu-skel::after {
+    display: none;
+    animation: none !important;
+  }
+}
