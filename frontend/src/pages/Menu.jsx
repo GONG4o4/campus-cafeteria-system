@@ -1,6 +1,6 @@
 import { API_ORIGIN } from '../apiConfig'
 import { useEffect, useState } from 'react'
-import { RefreshCw, Search } from 'lucide-react'
+import { Search } from 'lucide-react'
 import MenuCard, { MenuCardSkeleton } from '../components/menu/MenuCard'
 import Button from '../components/ui/Button'
 import ConfirmModal from '../components/ui/ConfirmModal'
@@ -151,12 +151,19 @@ export default function Menu({ onAdd, onNavigate, isLoggedIn = true, cart = [] }
       }
     }
 
+    const interval = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        refreshMenu()
+      }
+    }, 15000)
+
     window.addEventListener('focus', refreshMenu)
     window.addEventListener('menu-updated', refreshMenu)
     window.addEventListener('storage', handleStorage)
     document.addEventListener('visibilitychange', handleVisibility)
 
     return () => {
+      clearInterval(interval)
       window.removeEventListener('focus', refreshMenu)
       window.removeEventListener('menu-updated', refreshMenu)
       window.removeEventListener('storage', handleStorage)
@@ -280,10 +287,6 @@ export default function Menu({ onAdd, onNavigate, isLoggedIn = true, cart = [] }
           <h1>Menu</h1>
           <p>Choose your meals and add them to your cart.</p>
         </div>
-        <Button variant="secondary" disabled={loading} onClick={handleRetry}>
-          <RefreshCw size={15} strokeWidth={2} aria-hidden="true" />
-          Refresh menu
-        </Button>
       </div>
 
       <ConfirmModal
@@ -318,18 +321,6 @@ export default function Menu({ onAdd, onNavigate, isLoggedIn = true, cart = [] }
           drinks={availableDrinks}
           onConfirm={handleConfirmAdd}
           onClose={() => setPendingItem(null)}
-        />
-      )}
-
-      {!error && !search && (
-        <TopPicksCarousel
-          picks={firstLoad ? [] : topPicks}
-          loading={picksLoading || firstLoad}
-          error={picksError}
-          onRetry={handleRetry}
-          onAdd={handleAddPick}
-          onOpen={handleOpenPick}
-          isAvailable={isPickAvailable}
         />
       )}
 
@@ -390,6 +381,18 @@ export default function Menu({ onAdd, onNavigate, isLoggedIn = true, cart = [] }
         </div>
       )}
 
+      {!error && !search && (
+        <TopPicksCarousel
+          picks={firstLoad ? [] : topPicks}
+          loading={firstLoad || (picksLoading && topPicks.length === 0)}
+          error={picksError}
+          onRetry={handleRetry}
+          onAdd={handleAddPick}
+          onOpen={handleOpenPick}
+          isAvailable={isPickAvailable}
+        />
+      )}
+
       {firstLoad && (
         <>
           <Loading inline>Loading the menu...</Loading>
@@ -400,8 +403,6 @@ export default function Menu({ onAdd, onNavigate, isLoggedIn = true, cart = [] }
           </div>
         </>
       )}
-
-      {loading && !firstLoad && <Loading inline>Refreshing the menu...</Loading>}
 
       {!loading && error && (
         <Alert error>
