@@ -78,8 +78,8 @@ export default function AdminAuditLogs() {
 
         return (
           <>
-            <div className="staff-menu-table-wrap" ref={tableTopRef}>
-              <table className="staff-menu-table">
+            <div className="staff-menu-table-wrap admin-responsive-table-wrap" ref={tableTopRef}>
+              <table className="staff-menu-table admin-audit-table">
                 <thead>
                   <tr>
                     <th scope="col">When</th>
@@ -91,10 +91,10 @@ export default function AdminAuditLogs() {
                 <tbody>
                   {pagedLogs.map((log) => (
                     <tr key={log.audit_log_id}>
-                      <td>{log.created_at.replace('T', ' ')}</td>
-                      <td>{log.actor_email || 'Setup script'}</td>
-                      <td>{actionLabels[log.action] || log.action}</td>
-                      <td>{describe(log)}</td>
+                      <td data-label="When">{log.created_at.replace('T', ' ')}</td>
+                      <td data-label="Who">{log.actor_email || 'Setup script'}</td>
+                      <td data-label="Action">{actionLabels[log.action] || log.action}</td>
+                      <td data-label="Details">{describe(log) || '—'}</td>
                     </tr>
                   ))}
                 </tbody>

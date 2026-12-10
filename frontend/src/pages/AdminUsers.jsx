@@ -21,6 +21,13 @@ export default function AdminUsers({ currentUserId }) {
   const [pending, setPending] = useState(null)
   const [password, setPassword] = useState('')
   const [saving, setSaving] = useState(false)
+  const confirmPanelRef = useRef(null)
+
+  useEffect(() => {
+    if (pending && confirmPanelRef.current) {
+      confirmPanelRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    }
+  }, [pending])
 
   async function loadUsers(text) {
     setLoading(true)
@@ -147,7 +154,7 @@ export default function AdminUsers({ currentUserId }) {
       {message && <Alert>{message}</Alert>}
 
       {pending && (
-        <section className="meal-form-panel" aria-labelledby="confirm-heading">
+        <section className="meal-form-panel" ref={confirmPanelRef} aria-labelledby="confirm-heading">
           <h2 id="confirm-heading">Confirm change</h2>
           <p>{pending.text}</p>
           <form className="meal-form" onSubmit={confirmChange}>
@@ -186,8 +193,8 @@ export default function AdminUsers({ currentUserId }) {
 
         return (
           <>
-            <div className="staff-menu-table-wrap" ref={tableTopRef}>
-              <table className="staff-menu-table">
+            <div className="staff-menu-table-wrap admin-responsive-table-wrap" ref={tableTopRef}>
+              <table className="staff-menu-table admin-users-table">
                 <thead>
                   <tr>
                     <th scope="col">Name</th>
@@ -202,11 +209,11 @@ export default function AdminUsers({ currentUserId }) {
 
                 return (
                   <tr key={user.user_id}>
-                    <th scope="row">
+                    <th scope="row" className="admin-user-cell-name">
                       {user.fname} {user.lname} {isMe && '(you)'}
                       <p>{user.email}</p>
                     </th>
-                    <td>
+                    <td data-label="Role">
                       <select
                         aria-label={`Role for ${user.email}`}
                         value={newRoles[user.user_id] || user.role}
@@ -220,12 +227,12 @@ export default function AdminUsers({ currentUserId }) {
                         ))}
                       </select>
                     </td>
-                    <td>
+                    <td data-label="Status">
                       <span className={user.is_active ? 'admin-badge' : 'admin-badge admin-badge--off'}>
                         {user.is_active ? 'Active' : 'Inactive'}
                       </span>
                     </td>
-                    <td>
+                    <td data-label="Actions" className="admin-user-cell-actions">
                       {isMe ? (
                         <span className="staff-menu-note">You cannot change your own account.</span>
                       ) : (
