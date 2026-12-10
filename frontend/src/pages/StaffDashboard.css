@@ -114,16 +114,21 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
-  flex: 1;
+  flex: 1 1 auto;
   min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
 }
 .staff-layout .sidebar-link,
 .staff-nav-link {
   display: flex;
   align-items: center;
   gap: var(--queu-space-3);
-  min-height: 44px;
-  padding: 10px var(--queu-space-3);
+  flex-shrink: 0;
+  min-height: 40px;
+  padding: 8px var(--queu-space-3);
   border-radius: var(--queu-radius-control);
   text-decoration: none;
   font-size: var(--queu-text-sm);
@@ -190,6 +195,10 @@
   color: #ffffff;
 }
 .staff-sidebar-footer {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
   margin-top: auto;
   padding-top: var(--queu-space-3);
   border-top: 1px solid rgba(255, 255, 255, 0.1);
@@ -199,7 +208,8 @@
   box-sizing: border-box;
   margin: 0;
   width: 100%;
-  min-height: 44px;
+  min-height: 42px;
+  padding: 0 14px;
   border-radius: var(--queu-radius-control);
   border: 1px solid rgba(255, 255, 255, 0.16);
   background: rgba(255, 255, 255, 0.04);
@@ -1058,10 +1068,11 @@
 
 .staff-account-bubble {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   gap: 10px;
   width: 100%;
-  margin: 0 0 12px;
+  margin: 0 0 4px;
   padding: 7px 12px 7px 7px;
   border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 999px;
