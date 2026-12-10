@@ -126,10 +126,6 @@ async function checkScheduledPickup(client, time) {
         };
     }
 
-    if (!row.on_slot) {
-        return { error: "Choose a pickup time from the list." };
-    }
-
     if (!row.far_enough) {
         return {
             error: `That pickup time is too soon or has already passed. The kitchen needs at least ${settings.prep_lead_minutes + settings.booking_buffer_minutes} minutes. Please choose a later time or ASAP.`

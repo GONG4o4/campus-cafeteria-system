@@ -1,5 +1,21 @@
 const MIN_RATING = 1;
 const MAX_RATING = 5;
+const MAX_COMMENT_LENGTH = 400;
+
+let commentColumnReady = false;
+async function ensureCommentColumn(db) {
+    if (commentColumnReady) return;
+    await db.query("ALTER TABLE public.food_ratings ADD COLUMN IF NOT EXISTS comment text");
+    commentColumnReady = true;
+}
+
+function cleanComment(value) {
+    if (value === undefined || value === null) return null;
+    if (typeof value !== "string") return undefined;
+    const trimmed = value.trim();
+    if (trimmed.length > MAX_COMMENT_LENGTH) return undefined;
+    return trimmed === "" ? null : trimmed;
+}
 
 function isValidRating(value) {
     return Number.isInteger(value) && value >= MIN_RATING && value <= MAX_RATING;
@@ -19,6 +35,7 @@ function toRating(row) {
         order_id: row.order_id,
         menu_item_id: row.menu_item_id,
         rating: row.rating,
+        comment: row.comment || "",
         edited: row.edited_at !== null,
         created_at: row.created_at,
         updated_at: row.updated_at
@@ -29,9 +46,10 @@ const ratingColumns = `
     order_id,
     menu_item_id,
     rating,
+    comment,
     edited_at,
-    TO_CHAR(created_at, 'YYYY-MM-DD"T"HH24:MI:SS') AS created_at,
-    TO_CHAR(updated_at, 'YYYY-MM-DD"T"HH24:MI:SS') AS updated_at`;
+    TO_CHAR((created_at AT TIME ZONE current_setting('TimeZone')) AT TIME ZONE 'Asia/Manila', 'YYYY-MM-DD"T"HH24:MI:SS') AS created_at,
+    TO_CHAR((updated_at AT TIME ZONE current_setting('TimeZone')) AT TIME ZONE 'Asia/Manila', 'YYYY-MM-DD"T"HH24:MI:SS') AS updated_at`;
 
 async function checkEligibility(db, userId, orderId, menuItemId) {
     const order = await db.query(
@@ -60,16 +78,18 @@ async function checkEligibility(db, userId, orderId, menuItemId) {
     return null;
 }
 
-async function saveRating(db, userId, orderId, menuItemId, rating) {
+async function saveRating(db, userId, orderId, menuItemId, rating, comment = null) {
     const problem = await checkEligibility(db, userId, orderId, menuItemId);
 
     if (problem) {
         return { error: problem };
     }
 
+    await ensureCommentColumn(db);
+
     const result = await db.query(
-        `INSERT INTO food_ratings (user_id, order_id, menu_item_id, rating)
-         SELECT $1, $2, $3, $4
+        `INSERT INTO food_ratings (user_id, order_id, menu_item_id, rating, comment)
+         SELECT $1, $2, $3, $4, $5
          WHERE EXISTS (
              SELECT 1
              FROM orders o
@@ -78,13 +98,16 @@ async function saveRating(db, userId, orderId, menuItemId, rating) {
          )
          ON CONFLICT (user_id, order_id, menu_item_id) DO UPDATE
          SET rating = EXCLUDED.rating,
+             comment = EXCLUDED.comment,
              updated_at = CURRENT_TIMESTAMP,
              edited_at = CASE
-                 WHEN food_ratings.rating <> EXCLUDED.rating THEN CURRENT_TIMESTAMP
+                 WHEN food_ratings.rating <> EXCLUDED.rating
+                   OR COALESCE(food_ratings.comment, '') <> COALESCE(EXCLUDED.comment, '')
+                 THEN CURRENT_TIMESTAMP
                  ELSE food_ratings.edited_at
              END
          RETURNING ${ratingColumns}`,
-        [userId, orderId, menuItemId, rating]
+        [userId, orderId, menuItemId, rating, comment]
     );
 
     if (result.rows.length === 0) {
@@ -106,6 +129,7 @@ async function removeRating(db, userId, orderId, menuItemId) {
 }
 
 async function getMyRatings(db, userId) {
+    await ensureCommentColumn(db);
     const result = await db.query(
         `SELECT ${ratingColumns}
          FROM food_ratings
@@ -138,6 +162,7 @@ module.exports = {
     MIN_RATING,
     MAX_RATING,
     isValidRating,
+    cleanComment,
     parseId,
     checkEligibility,
     saveRating,

@@ -114,3 +114,36 @@ margin: 8px 0 0;
 color: var(--queu-error-ink);
 font-size: var(--queu-text-xs);
 }
+
+.order-rating-comment-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin: 10px 0 12px;
+}
+.order-rating-comment-field label {
+  font-size: var(--queu-text-xs);
+  font-weight: 600;
+  color: var(--queu-ink-soft);
+}
+.order-rating-comment-field label span {
+  font-weight: 500;
+  color: var(--queu-muted);
+}
+.order-rating-comment-field textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 9px 11px;
+  border: 1px solid var(--queu-border-input);
+  border-radius: var(--queu-radius-control);
+  background: var(--queu-surface);
+  color: var(--queu-ink);
+  font: inherit;
+  font-size: var(--queu-text-sm);
+  resize: none;
+}
+.order-rating-comment-field textarea:focus-visible {
+  outline: none;
+  border-color: var(--queu-crimson);
+  box-shadow: var(--queu-focus-ring);
+}

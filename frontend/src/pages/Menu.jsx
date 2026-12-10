@@ -1,10 +1,11 @@
 import { API_ORIGIN } from '../apiConfig'
-import { useEffect, useState } from 'react'
-import { RefreshCw, Search } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { Search } from 'lucide-react'
 import MenuCard, { MenuCardSkeleton } from '../components/menu/MenuCard'
 import Button from '../components/ui/Button'
 import ConfirmModal from '../components/ui/ConfirmModal'
 import { Alert, Loading } from '../components/ui/Feedback'
+import Pagination from '../components/ui/Pagination'
 import { getBestSellerIds, getRatingSummary, getTopPicks } from '../menuApi'
 import TopPicksCarousel from '../components/menu/TopPicksCarousel'
 import AddToCartModal from '../components/menu/AddToCartModal'
@@ -41,8 +42,12 @@ function EmptyMenuIllustration() {
   )
 }
 
+const MENU_PAGE_SIZE = 12
+
 export default function Menu({ onAdd, onNavigate, isLoggedIn = true, cart = [] }) {
   const [items, setItems] = useState([])
+  const [page, setPage] = useState(1)
+  const menuListRef = useRef(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [reload, setReload] = useState(0)
@@ -280,10 +285,6 @@ export default function Menu({ onAdd, onNavigate, isLoggedIn = true, cart = [] }
           <h1>Menu</h1>
           <p>Choose your meals and add them to your cart.</p>
         </div>
-        <Button variant="secondary" disabled={loading} onClick={handleRetry}>
-          <RefreshCw size={15} strokeWidth={2} aria-hidden="true" />
-          Refresh menu
-        </Button>
       </div>
 
       <ConfirmModal
@@ -334,59 +335,50 @@ export default function Menu({ onAdd, onNavigate, isLoggedIn = true, cart = [] }
       )}
 
       {!error && items.length > 0 && (
-        <div className="menu-search">
-          <label htmlFor="menu-search-input">Search meals</label>
-          <div className="menu-search-field">
-            <Search size={17} strokeWidth={2} className="menu-search-icon" aria-hidden="true" />
-            <input
-              id="menu-search-input"
-              type="search"
-              placeholder="Type a meal name"
-              value={searchTerm}
-              onChange={(event) => setSearchTerm(event.target.value)}
-            />
+        <div className="menu-controls-bar">
+          <div className="menu-search">
+            <label htmlFor="menu-search-input">Search meals</label>
+            <div className="menu-search-field">
+              <Search size={17} strokeWidth={2} className="menu-search-icon" aria-hidden="true" />
+              <input
+                id="menu-search-input"
+                type="search"
+                placeholder="Type a meal name"
+                value={searchTerm}
+                onChange={(event) => setSearchTerm(event.target.value)}
+              />
+            </div>
           </div>
-        </div>
-      )}
 
-      {!error && items.length > 0 && (
-        <div className="menu-filter" role="group" aria-label="Filter by availability">
-          <button
-            type="button"
-            aria-pressed={availabilityFilter === 'all'}
-            onClick={() => setAvailabilityFilter('all')}
-          >
-            All meals
-          </button>
-          <button
-            type="button"
-            aria-pressed={availabilityFilter === 'available'}
-            onClick={() => setAvailabilityFilter('available')}
-          >
-            Available only
-          </button>
-        </div>
-      )}
+          <div className="menu-dropdown-filters">
+            <div className="menu-select-field">
+              <label htmlFor="menu-availability-select">Availability</label>
+              <select
+                id="menu-availability-select"
+                value={availabilityFilter}
+                onChange={(event) => setAvailabilityFilter(event.target.value)}
+              >
+                <option value="all">All meals</option>
+                <option value="available">Available only</option>
+              </select>
+            </div>
 
-      {!error && items.length > 0 && (
-        <div className="menu-filter menu-filter--categories" role="group" aria-label="Filter by category">
-          <button
-            type="button"
-            aria-pressed={categoryFilter === 'all'}
-            onClick={() => setCategoryFilter('all')}
-          >
-            All categories
-          </button>
-          {categories.map((category) => (
-            <button
-              key={category.value}
-              type="button"
-              aria-pressed={categoryFilter === category.value}
-              onClick={() => setCategoryFilter(category.value)}
-            >
-              {category.label}
-            </button>
-          ))}
+            <div className="menu-select-field">
+              <label htmlFor="menu-category-select">Category</label>
+              <select
+                id="menu-category-select"
+                value={categoryFilter}
+                onChange={(event) => setCategoryFilter(event.target.value)}
+              >
+                <option value="all">All categories</option>
+                {categories.map((category) => (
+                  <option key={category.value} value={category.value}>
+                    {category.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
         </div>
       )}
 
@@ -450,28 +442,45 @@ export default function Menu({ onAdd, onNavigate, isLoggedIn = true, cart = [] }
         </div>
       )}
 
-      {!firstLoad && !error && filteredItems.length > 0 && (
-        <>
-          {ratingSummary && (
-            <p className="menu-ratings-note">
-              Star ratings come from customers who picked up their orders. They are customer
-              feedback, not a guarantee of quality.
-            </p>
-          )}
-          <div className="menu-grid">
-            {filteredItems.map((item) => (
-              <MenuCard
-                key={item.menu_item_id}
-                item={item}
-                onAdd={handleAddItem}
-                onOpen={setDetailsItem}
-                isBestSeller={bestSellerIds.includes(item.menu_item_id)}
-                rating={getRating(item)}
-              />
-            ))}
+      {!firstLoad && !error && filteredItems.length > 0 && (() => {
+        const totalPages = Math.max(1, Math.ceil(filteredItems.length / MENU_PAGE_SIZE))
+        const safePage = Math.min(page, totalPages)
+        const pagedItems = filteredItems.slice(
+          (safePage - 1) * MENU_PAGE_SIZE,
+          safePage * MENU_PAGE_SIZE,
+        )
+
+        return (
+          <div ref={menuListRef}>
+            {ratingSummary && (
+              <p className="menu-ratings-note">
+                Star ratings come from customers who picked up their orders. They are customer
+                feedback, not a guarantee of quality.
+              </p>
+            )}
+            <div className="menu-grid">
+              {pagedItems.map((item) => (
+                <MenuCard
+                  key={item.menu_item_id}
+                  item={item}
+                  onAdd={handleAddItem}
+                  onOpen={setDetailsItem}
+                  isBestSeller={bestSellerIds.includes(item.menu_item_id)}
+                  rating={getRating(item)}
+                />
+              ))}
+            </div>
+            <Pagination
+              currentPage={safePage}
+              totalItems={filteredItems.length}
+              pageSize={MENU_PAGE_SIZE}
+              onPageChange={setPage}
+              itemLabel="meals"
+              scrollTargetRef={menuListRef}
+            />
           </div>
-        </>
-      )}
+        )
+      })()}
     </main>
   )
 }

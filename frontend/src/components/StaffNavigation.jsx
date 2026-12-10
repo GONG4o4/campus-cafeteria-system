@@ -12,6 +12,7 @@ import Button from './ui/Button'
 import ThemeToggle from './ui/ThemeToggle'
 import MobileNavDrawer, { BurgerButton } from './ui/MobileNavDrawer'
 import { getStaffResolutions } from '../requestApi'
+import LiveOrderNotifications from './LiveOrderNotifications'
 import { useLiveRefresh } from '../hooks/useOrderEvents'
 
 function useAttentionCount() {
@@ -51,7 +52,19 @@ const navIcons = {
   'staff-feedback': MessageSquare,
 }
 
+function getSignedInUserName() {
+  try {
+    const raw = localStorage.getItem('user')
+    const saved = raw ? JSON.parse(raw) : null
+    const fullName = [saved?.fname, saved?.lname].filter(Boolean).join(' ').trim()
+    return fullName || saved?.email || ''
+  } catch {
+    return ''
+  }
+}
+
 export default function StaffNavigation({ page, onNavigate, children }) {
+  const staffName = getSignedInUserName()
   const [openForPage, setOpenForPage] = useState(null)
   const drawerOpen = openForPage === page
   const attentionCount = useAttentionCount()
@@ -133,6 +146,21 @@ export default function StaffNavigation({ page, onNavigate, children }) {
         </div>
         <div className="staff-rail-divider" aria-hidden="true" />
 
+        <a
+          className={`staff-account-bubble${page === 'staff-account' ? ' is-active' : ''}`}
+          href="/staff/account"
+          aria-current={page === 'staff-account' ? 'page' : undefined}
+          onClick={(event) => handleLink(event, 'staff-account')}
+        >
+          <span className="staff-account-bubble-avatar" aria-hidden="true">
+            <UserRound size={16} strokeWidth={2.2} />
+          </span>
+          <span className="staff-account-bubble-copy">
+            <span className="staff-account-bubble-text">My account</span>
+            {staffName && <span className="staff-account-bubble-name">{staffName}</span>}
+          </span>
+        </a>
+
         <nav className="staff-nav-list" aria-label="Staff navigation">
           {links.map((link) => {
             const Icon = navIcons[link.page]
@@ -163,17 +191,6 @@ export default function StaffNavigation({ page, onNavigate, children }) {
         </nav>
 
         <div className="staff-sidebar-footer">
-          <a
-            className={`sidebar-link staff-nav-link staff-account-link${page === 'staff-account' ? ' is-active' : ''}`}
-            href="/staff/account"
-            aria-current={page === 'staff-account' ? 'page' : undefined}
-            onClick={(event) => handleLink(event, 'staff-account')}
-          >
-            <span className="staff-nav-icon" aria-hidden="true">
-              <UserRound size={17} />
-            </span>
-            <span className="staff-nav-text">My account</span>
-          </a>
           <ThemeToggle variant="sidebar" />
           <Button
             className="cafeteria-logout staff-logout-btn"
@@ -195,7 +212,7 @@ export default function StaffNavigation({ page, onNavigate, children }) {
         />
       </aside>
       <div className="staff-content-shell">{children}</div>
-      <LiveOrderNotifications role="cafeteria_staff" />
+      <LiveOrderNotifications role="cafeteria_staff" onNavigate={onNavigate} />
       <MobileNavDrawer
         id="staff-mobile-drawer"
         open={drawerOpen}

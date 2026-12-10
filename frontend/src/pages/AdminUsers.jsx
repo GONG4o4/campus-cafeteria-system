@@ -1,13 +1,18 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Button from '../components/ui/Button'
 import { Alert, Loading } from '../components/ui/Feedback'
+import Pagination from '../components/ui/Pagination'
 import { getUsers, roleLabels, updateUserRole, updateUserStatus } from '../adminApi'
 import './StaffMenu.css'
 import './AdminDashboard.css'
 
+const USERS_PAGE_SIZE = 10
+
 export default function AdminUsers({ currentUserId }) {
   const [users, setUsers] = useState([])
   const [search, setSearch] = useState('')
+  const [page, setPage] = useState(1)
+  const tableTopRef = useRef(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
@@ -16,6 +21,13 @@ export default function AdminUsers({ currentUserId }) {
   const [pending, setPending] = useState(null)
   const [password, setPassword] = useState('')
   const [saving, setSaving] = useState(false)
+  const confirmPanelRef = useRef(null)
+
+  useEffect(() => {
+    if (pending && confirmPanelRef.current) {
+      confirmPanelRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    }
+  }, [pending])
 
   async function loadUsers(text) {
     setLoading(true)
@@ -52,6 +64,7 @@ export default function AdminUsers({ currentUserId }) {
 
   function handleSearch(event) {
     event.preventDefault()
+    setPage(1)
     loadUsers(search)
   }
 
@@ -141,7 +154,7 @@ export default function AdminUsers({ currentUserId }) {
       {message && <Alert>{message}</Alert>}
 
       {pending && (
-        <section className="meal-form-panel" aria-labelledby="confirm-heading">
+        <section className="meal-form-panel" ref={confirmPanelRef} aria-labelledby="confirm-heading">
           <h2 id="confirm-heading">Confirm change</h2>
           <p>{pending.text}</p>
           <form className="meal-form" onSubmit={confirmChange}>
@@ -170,28 +183,37 @@ export default function AdminUsers({ currentUserId }) {
 
       {loading ? (
         <Loading variant="rows" count={5}>Loading users...</Loading>
-      ) : (
-        <div className="staff-menu-table-wrap">
-          <table className="staff-menu-table">
-            <thead>
-              <tr>
-                <th scope="col">Name</th>
-                <th scope="col">Role</th>
-                <th scope="col">Status</th>
-                <th scope="col">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {users.map((user) => {
+      ) : (() => {
+        const totalPages = Math.max(1, Math.ceil(users.length / USERS_PAGE_SIZE))
+        const safePage = Math.min(page, totalPages)
+        const pagedUsers = users.slice(
+          (safePage - 1) * USERS_PAGE_SIZE,
+          safePage * USERS_PAGE_SIZE,
+        )
+
+        return (
+          <>
+            <div className="staff-menu-table-wrap admin-responsive-table-wrap" ref={tableTopRef}>
+              <table className="staff-menu-table admin-users-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Name</th>
+                    <th scope="col">Role</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {pagedUsers.map((user) => {
                 const isMe = user.user_id === currentUserId
 
                 return (
                   <tr key={user.user_id}>
-                    <th scope="row">
+                    <th scope="row" className="admin-user-cell-name">
                       {user.fname} {user.lname} {isMe && '(you)'}
                       <p>{user.email}</p>
                     </th>
-                    <td>
+                    <td data-label="Role">
                       <select
                         aria-label={`Role for ${user.email}`}
                         value={newRoles[user.user_id] || user.role}
@@ -205,12 +227,12 @@ export default function AdminUsers({ currentUserId }) {
                         ))}
                       </select>
                     </td>
-                    <td>
+                    <td data-label="Status">
                       <span className={user.is_active ? 'admin-badge' : 'admin-badge admin-badge--off'}>
                         {user.is_active ? 'Active' : 'Inactive'}
                       </span>
                     </td>
-                    <td>
+                    <td data-label="Actions" className="admin-user-cell-actions">
                       {isMe ? (
                         <span className="staff-menu-note">You cannot change your own account.</span>
                       ) : (
@@ -227,11 +249,21 @@ export default function AdminUsers({ currentUserId }) {
                   </tr>
                 )
               })}
-            </tbody>
-          </table>
-          {users.length === 0 && <p className="staff-menu-note admin-empty">No users found.</p>}
-        </div>
-      )}
+                </tbody>
+              </table>
+              {users.length === 0 && <p className="staff-menu-note admin-empty">No users found.</p>}
+            </div>
+            <Pagination
+              currentPage={safePage}
+              totalItems={users.length}
+              pageSize={USERS_PAGE_SIZE}
+              onPageChange={setPage}
+              itemLabel="users"
+              scrollTargetRef={tableTopRef}
+            />
+          </>
+        )
+      })()}
     </main>
   )
 }

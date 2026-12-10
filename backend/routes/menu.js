@@ -6,6 +6,7 @@ const pool = require("../db");
 const { authenticateToken, requireRole } = require("../middleware/authMiddleware");
 const { getBestSellers, BEST_SELLER_DAYS } = require("../services/bestSellers");
 const { getTopPicks, TOP_PICKS_LIMIT } = require("../services/topPicks");
+const { ensureMenuPhotosAndCleanNames } = require("../services/menuSeedPhotos");
 
 const IMAGE_ID_PATTERN = /^meal-\d+-[0-9a-f]{12}\.(jpg|png|webp)$/;
 const IMAGE_CONTENT_TYPES = {
@@ -103,6 +104,7 @@ const isValidGallery = (value) => {
 
 router.get("/", async (req, res) => {
     try {
+        await ensureMenuPhotosAndCleanNames(pool);
         const result = await pool.query(
             "SELECT * FROM menu_items ORDER BY menu_item_id ASC"
         );

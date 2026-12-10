@@ -1,4 +1,3 @@
-const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 
@@ -8,6 +7,13 @@ const MAX_PHOTOS_PER_REPORT = 3;
 const STAFF_ROLES = ["cafeteria_staff", "super_admin"];
 
 const MIME_TYPES = { jpg: "image/jpeg", png: "image/png", webp: "image/webp" };
+
+let photoDataColumnReady = false;
+async function ensurePhotoDataColumn(db) {
+    if (photoDataColumnReady) return;
+    await db.query("ALTER TABLE public.order_issue_photos ADD COLUMN IF NOT EXISTS data bytea");
+    photoDataColumnReady = true;
+}
 
 function getImageExtension(buffer) {
     if (buffer.length > 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) {
@@ -25,7 +31,7 @@ function getImageExtension(buffer) {
     return null;
 }
 
-async function savePhoto(client, userId, issueId, buffer, folder = PHOTO_FOLDER) {
+async function savePhoto(client, userId, issueId, buffer) {
     if (!Buffer.isBuffer(buffer) || buffer.length === 0) {
         return { error: { status: 400, message: "Choose a JPG, PNG or WebP photo." } };
     }
@@ -59,28 +65,21 @@ async function savePhoto(client, userId, issueId, buffer, folder = PHOTO_FOLDER)
         return { error: { status: 409, message: `You can add up to ${MAX_PHOTOS_PER_REPORT} photos to a report.` } };
     }
 
+    await ensurePhotoDataColumn(client);
     const fileName = `issue-${issueId}-${crypto.randomBytes(12).toString("hex")}.${extension}`;
-    const filePath = path.join(folder, fileName);
 
-    await fs.promises.mkdir(folder, { recursive: true });
-    await fs.promises.writeFile(filePath, buffer, { flag: "wx" });
-
-    try {
-        const inserted = await client.query(
-            `INSERT INTO order_issue_photos (issue_id, file_name, mime_type, size_bytes)
-             VALUES ($1, $2, $3, $4) RETURNING photo_id`,
-            [issueId, fileName, MIME_TYPES[extension], buffer.length]
-        );
-        return { photoId: inserted.rows[0].photo_id };
-    } catch (error) {
-        await fs.promises.unlink(filePath).catch(() => {});
-        throw error;
-    }
+    const inserted = await client.query(
+        `INSERT INTO order_issue_photos (issue_id, file_name, mime_type, size_bytes, data)
+         VALUES ($1, $2, $3, $4, $5) RETURNING photo_id`,
+        [issueId, fileName, MIME_TYPES[extension], buffer.length, buffer]
+    );
+    return { photoId: inserted.rows[0].photo_id };
 }
 
 async function findPhoto(db, viewer, issueId, photoId, folder = PHOTO_FOLDER) {
+    await ensurePhotoDataColumn(db);
     const result = await db.query(
-        `SELECT p.file_name, p.mime_type, i.user_id
+        `SELECT p.file_name, p.mime_type, p.data, i.user_id
          FROM order_issue_photos p
          JOIN order_issues i ON i.issue_id = p.issue_id
          WHERE p.photo_id = $1 AND p.issue_id = $2`,
@@ -94,7 +93,11 @@ async function findPhoto(db, viewer, issueId, photoId, folder = PHOTO_FOLDER) {
 
     if (!allowed) return null;
 
-    return { filePath: path.join(folder, path.basename(row.file_name)), mimeType: row.mime_type };
+    return {
+        data: row.data || null,
+        filePath: path.join(folder, path.basename(row.file_name)),
+        mimeType: row.mime_type
+    };
 }
 
 module.exports = {

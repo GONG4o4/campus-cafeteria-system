@@ -159,7 +159,7 @@ router.get(
             const photo = await photos.findPhoto(pool, { userId: req.user.user_id, role: req.user.role }, issueId, photoId);
             if (!photo) return res.status(404).json({ message: "Photo not found." });
 
-            const data = await fs.promises.readFile(photo.filePath);
+            const data = photo.data || await fs.promises.readFile(photo.filePath);
             res.set("Content-Type", photo.mimeType);
             res.set("Cache-Control", "private, no-store");
             res.set("X-Content-Type-Options", "nosniff");

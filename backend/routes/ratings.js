@@ -3,6 +3,7 @@ const pool = require("../db");
 const { authenticateToken, requireRole } = require("../middleware/authMiddleware");
 const {
     isValidRating,
+    cleanComment,
     parseId,
     saveRating,
     removeRating,
@@ -54,20 +55,24 @@ router.put(
 
         const body = req.body;
 
+        const allowedKeys = new Set(["rating", "comment"]);
+        const comment = body && typeof body === "object" ? cleanComment(body.comment) : null;
+
         if (
             !body ||
             typeof body !== "object" ||
             Array.isArray(body) ||
-            Object.keys(body).some((key) => key !== "rating") ||
-            !isValidRating(body.rating)
+            Object.keys(body).some((key) => !allowedKeys.has(key)) ||
+            !isValidRating(body.rating) ||
+            comment === undefined
         ) {
             return res.status(400).json({
-                message: "Send a rating from 1 to 5 whole stars, for example { \"rating\": 4 }."
+                message: "Send a rating from 1 to 5 stars and an optional comment (up to 400 characters)."
             });
         }
 
         try {
-            const result = await saveRating(pool, req.user.user_id, ids.orderId, ids.menuItemId, body.rating);
+            const result = await saveRating(pool, req.user.user_id, ids.orderId, ids.menuItemId, body.rating, comment);
 
             if (result.error) {
                 return res.status(result.error.status).json({ message: result.error.message });

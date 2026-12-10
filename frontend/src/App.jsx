@@ -474,6 +474,11 @@ function App() {
   }
 
   function handleRegistered(email) {
+    try {
+      sessionStorage.setItem('queu:just-registered', String(email || '').trim().toLowerCase())
+    } catch {
+      // ignore storage errors
+    }
     handleNavigate('login')
     setLoginEmail(email)
     setLoginNotice('Account created! Sign in with your new account.')

@@ -24,6 +24,7 @@ router.use(authenticateToken)
 
 router.get('/orders', requireRole('cafeteria_staff', 'super_admin'), async (req, res) => {
   try {
+    await pool.query('ALTER TABLE public.orders ADD COLUMN IF NOT EXISTS cancellation_reason TEXT')
     const result = await pool.query(`
       SELECT
         o.order_id,
@@ -31,6 +32,7 @@ router.get('/orders', requireRole('cafeteria_staff', 'super_admin'), async (req,
         TO_CHAR(o.order_date, 'YYYY-MM-DD') AS order_date,
         TO_CHAR((o.ordered_at AT TIME ZONE current_setting('TimeZone')) AT TIME ZONE 'Asia/Manila', 'YYYY-MM-DD"T"HH24:MI:SS.MS') AS ordered_at,
         o.status,
+        o.cancellation_reason,
         o.total_amount,
         'paid' AS payment_status,
         TO_CHAR((o.ready_at AT TIME ZONE current_setting('TimeZone')) AT TIME ZONE 'Asia/Manila', 'YYYY-MM-DD"T"HH24:MI:SS') AS ready_at,
@@ -53,11 +55,11 @@ router.get('/orders', requireRole('cafeteria_staff', 'super_admin'), async (req,
           o.status = 'ready' AND CURRENT_TIMESTAMP >= ${timerStart} + make_interval(mins => policy.pickup_window_minutes + policy.grace_period_minutes),
           false
         ) AS can_mark_no_show,
-        TO_CHAR(ns.recorded_at, 'YYYY-MM-DD"T"HH24:MI:SS') AS no_show_recorded_at,
+        TO_CHAR((ns.recorded_at AT TIME ZONE current_setting('TimeZone')) AT TIME ZONE 'Asia/Manila', 'YYYY-MM-DD"T"HH24:MI:SS') AS no_show_recorded_at,
         ns.offense_count AS no_show_offense_count,
         policy.offense_threshold AS no_show_offense_threshold,
         ns.policy_result AS no_show_policy_result,
-        TO_CHAR(cr.ends_at, 'YYYY-MM-DD"T"HH24:MI:SS') AS restriction_ends_at,
+        TO_CHAR((cr.ends_at AT TIME ZONE current_setting('TimeZone')) AT TIME ZONE 'Asia/Manila', 'YYYY-MM-DD"T"HH24:MI:SS') AS restriction_ends_at,
         COALESCE((
           SELECT json_agg(
             json_build_object(
@@ -84,7 +86,7 @@ router.get('/orders', requireRole('cafeteria_staff', 'super_admin'), async (req,
         WHERE p.order_id = o.order_id AND p.status = 'paid'
       )
       AND (o.resolution_status IS NULL OR o.resolution_status = 'resolved')
-      ORDER BY o.order_date DESC, o.queue_number ASC
+      ORDER BY o.ordered_at DESC, o.order_id DESC
     `)
 
     return res.json(result.rows)

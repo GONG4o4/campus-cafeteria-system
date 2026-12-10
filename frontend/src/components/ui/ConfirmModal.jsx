@@ -15,6 +15,8 @@ export default function ConfirmModal({
   tone = 'danger',
   icon = 'warning',
   busy = false,
+  confirmDisabled = false,
+  children = null,
   onConfirm,
   onCancel,
 }) {
@@ -94,6 +96,8 @@ export default function ConfirmModal({
           {message}
         </p>
 
+        {children}
+
         {note && <p className="confirm-modal-note">{note}</p>}
 
         <div className="confirm-modal-actions">
@@ -108,7 +112,7 @@ export default function ConfirmModal({
           <button
             type="button"
             className={`confirm-modal-btn confirm-modal-btn--${tone}`}
-            disabled={busy}
+            disabled={busy || confirmDisabled}
             onClick={() => onConfirm?.()}
           >
             {busy ? 'Processing...' : confirmLabel}

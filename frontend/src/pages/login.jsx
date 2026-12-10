@@ -53,6 +53,19 @@ function Login({ onNavigate, sessionError = '', notice = '', initialEmail = '' }
       localStorage.setItem('token', result.token)
       localStorage.setItem('user', JSON.stringify(result.user))
 
+      try {
+        const userEmail = String(result.user?.email || '').trim().toLowerCase()
+        const justRegistered = sessionStorage.getItem('queu:just-registered')
+        const greetingType = justRegistered && justRegistered === userEmail ? 'new' : 'back'
+        sessionStorage.removeItem('queu:just-registered')
+        sessionStorage.setItem(
+          'queu:pending-greeting',
+          JSON.stringify({ type: greetingType, email: userEmail }),
+        )
+      } catch {
+        // ignore storage errors
+      }
+
       setMessage('Login successful')
       onNavigate('home', result.user)
     } catch (requestError) {

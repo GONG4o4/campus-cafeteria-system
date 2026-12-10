@@ -122,6 +122,11 @@ export default function StaffResolutionPanel({ data, canAct, onChanged }) {
               {!order.requested_pickup_at && ' · ASAP order'}
               {order.order_status === 'cancelled' && ' · the customer had cancelled it'}
             </p>
+            {order.cancellation_reason && (
+              <p className="staff-resolution-customer-reason">
+                <strong>Customer reason:</strong> {order.cancellation_reason}
+              </p>
+            )}
             <p className="staff-resolution-small">
               {order.items.map((item) => `${item.quantity} × ${item.name}`).join(', ')}
             </p>

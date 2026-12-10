@@ -1,4 +1,3 @@
-import { BarChart3 } from 'lucide-react'
 import SalesStats from '../components/SalesStats'
 export default function StaffDailySummary() {
   return (
@@ -10,9 +9,6 @@ export default function StaffDailySummary() {
           </h1>
           <p>See daily, weekly, monthly and yearly sales, trends and top orders.</p>
         </div>
-        <span className="staff-count-icon" aria-hidden="true">
-          <BarChart3 size={18} />
-        </span>
       </div>
 
       <div className="staff-summary-shell">

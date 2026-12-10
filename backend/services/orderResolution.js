@@ -189,6 +189,7 @@ async function resolvePaymentReview(client, paymentId, staffUserId) {
 }
 
 async function listPendingResolutions(db) {
+    await db.query(`ALTER TABLE public.orders ADD COLUMN IF NOT EXISTS cancellation_reason TEXT`);
     const orders = await db.query(
         `SELECT o.order_id,
                 o.total_amount,
@@ -196,6 +197,7 @@ async function listPendingResolutions(db) {
                 o.pickup_type,
                 o.resolution_reason,
                 o.resolution_status,
+                o.cancellation_reason,
                 TO_CHAR(o.requested_pickup_at AT TIME ZONE 'Asia/Manila', ${ISO}) AS requested_pickup_at,
                 TO_CHAR(o.resolution_opened_at AT TIME ZONE 'Asia/Manila', ${ISO}) AS opened_at,
                 p.checkout_session_id,
@@ -230,7 +232,7 @@ async function listPendingResolutions(db) {
                 p.review_reason,
                 p.checkout_session_id,
                 p.reference_number,
-                TO_CHAR(p.updated_at, ${ISO}) AS opened_at
+                TO_CHAR((p.updated_at AT TIME ZONE current_setting('TimeZone')) AT TIME ZONE 'Asia/Manila', ${ISO}) AS opened_at
          FROM payments p
          WHERE p.status = 'manual_review'
          ORDER BY p.updated_at ASC`

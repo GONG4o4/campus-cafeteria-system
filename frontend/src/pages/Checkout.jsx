@@ -1,7 +1,7 @@
 import { API_ORIGIN } from '../apiConfig'
 import { useEffect, useRef, useState } from 'react'
 import Button from '../components/ui/Button'
-import { Alert } from '../components/ui/Feedback'
+import ConfirmModal from '../components/ui/ConfirmModal'
 import { formatMoney } from '../utils/orders'
 import { getSubtotal, reconcileCartWithMenu } from '../utils/cart'
 import { createCheckoutSession } from '../checkoutApi'
@@ -83,7 +83,8 @@ export default function Checkout({
   const [policy, setPolicy] = useState(null)
   const [policyLoading, setPolicyLoading] = useState(true)
   const [pickup, setPickup] = useState({ type: 'asap' })
-  const [resumeUrl, setResumeUrl] = useState('')
+  const [resumePayment, setResumePayment] = useState(null)
+  const [resumeDismissed, setResumeDismissed] = useState(false)
 
   useEffect(() => {
     latestCart.current = cart
@@ -95,7 +96,7 @@ export default function Checkout({
     async function checkResumePayment() {
       const saved = readResumePayment()
       if (!saved) {
-        setResumeUrl('')
+        setResumePayment(null)
         return
       }
 
@@ -104,13 +105,14 @@ export default function Checkout({
         if (!active) return
 
         if (order.paymentStatus === 'pending' && order.status !== 'cancelled') {
-          setResumeUrl(saved.url)
+          setResumePayment({ orderId: saved.orderId, url: saved.url })
+          setResumeDismissed(false)
         } else {
           clearResumePayment()
-          setResumeUrl('')
+          setResumePayment(null)
         }
       } catch {
-        if (active) setResumeUrl('')
+        if (active) setResumePayment(null)
       }
     }
 
@@ -180,7 +182,7 @@ export default function Checkout({
 
   const pickupReady = pickup.type === 'asap' || Boolean(pickup.time)
 
-  const orderAllowed = pickupReady && unavailableItems.length === 0 && canPlaceOrder({
+  const orderAllowed = !resumePayment && pickupReady && unavailableItems.length === 0 && canPlaceOrder({
     acknowledged,
     loading,
     orderStatusUnknown,
@@ -249,7 +251,7 @@ export default function Checkout({
 
                 return (
                   <li key={selection.menu_item_id}>
-                    <span className="checkout-item-name">{selection.quantity} × {item.name}</span>
+                    <span className="checkout-item-name">{selection.quantity} {'\u00d7'} {item.name}</span>
                     <span className="checkout-item-leader" aria-hidden="true" />
                     <strong>{formatMoney(getSubtotal(item))}</strong>
                   </li>
@@ -264,30 +266,78 @@ export default function Checkout({
             </div>
           </div>
 
-          {priceNotice && <Alert>{priceNotice}</Alert>}
+          <ConfirmModal
+            open={Boolean(resumePayment) && !resumeDismissed}
+            eyebrow="Unfinished payment"
+            title={resumePayment ? `Order #${resumePayment.orderId} is waiting for payment` : 'Unfinished payment'}
+            message={
+              resumePayment
+                ? `Payment for Order #${resumePayment.orderId} is not finished yet. Return to HitPay to complete it, or cancel it in My orders before placing a new order.`
+                : ''
+            }
+            confirmLabel="Return to HitPay payment"
+            cancelLabel="View My orders"
+            tone="warning"
+            icon="warning"
+            onConfirm={() => {
+              if (resumePayment?.url) {
+                window.location.href = resumePayment.url
+              }
+            }}
+            onCancel={() => {
+              setResumeDismissed(true)
+              onNavigate('orders')
+            }}
+          />
 
-          {unavailableItems.length > 0 && (
-            <Alert error>
-              {unavailableItems.join(', ')}{' '}
-              {unavailableItems.length === 1 ? 'is' : 'are'} no longer available. Remove{' '}
-              {unavailableItems.length === 1 ? 'it' : 'them'} in your cart to continue.
-            </Alert>
-          )}
+          <ConfirmModal
+            open={Boolean(error)}
+            eyebrow={/unpaid/i.test(error) ? 'Unpaid order limit' : 'Checkout warning'}
+            title={/unpaid/i.test(error) ? 'Finish or cancel an unpaid order first' : 'Unable to place order'}
+            message={error}
+            confirmLabel={/unpaid|order history/i.test(error) ? 'Go to My orders' : 'Got it'}
+            cancelLabel="Close"
+            tone="warning"
+            icon="warning"
+            onConfirm={() => {
+              const goOrders = /unpaid|order history/i.test(error)
+              setError('')
+              if (goOrders) onNavigate('orders')
+            }}
+            onCancel={() => setError('')}
+          />
 
-          {resumeUrl && (
-            <Alert>
-              Your payment is not finished yet. Go back to HitPay to complete it.{' '}
-              <Button onClick={() => { window.location.href = resumeUrl }}>
-                Return to HitPay payment
-              </Button>
-            </Alert>
-          )}
+          <ConfirmModal
+            open={!error && unavailableItems.length > 0}
+            eyebrow="Item unavailable"
+            title="Some meals are no longer available"
+            message={`${unavailableItems.join(', ')} ${unavailableItems.length === 1 ? 'is' : 'are'} no longer available. Remove ${unavailableItems.length === 1 ? 'it' : 'them'} in your cart to continue.`}
+            confirmLabel="Review cart"
+            cancelLabel="Close"
+            tone="warning"
+            icon="warning"
+            onConfirm={() => onNavigate('cart')}
+            onCancel={() => setUnavailableItems([])}
+          />
 
-          {error && <Alert error>{error}</Alert>}
+          <ConfirmModal
+            open={!error && unavailableItems.length === 0 && Boolean(priceNotice)}
+            eyebrow="Menu updated"
+            title="Prices were updated"
+            message={priceNotice}
+            confirmLabel="Got it"
+            cancelLabel="Close"
+            tone="warning"
+            icon="warning"
+            onConfirm={() => setPriceNotice('')}
+            onCancel={() => setPriceNotice('')}
+          />
 
           <p className="checkout-note">
-            You will be redirected to HitPay to complete your payment securely.
-            Your final total and queue number will be confirmed after the payment is verified.
+            You will be redirected to HitPay to pay securely by <strong>Card</strong> (on any laptop
+            or phone) or <strong>QR / e-wallet</strong>. Your final total and queue number will be
+            confirmed once payment is verified {'\u2014'} if you close the page early, you can finish later
+            from <strong>My orders {'\u2192'} Pay now</strong>.
           </p>
 
           <PickupChoice pickup={pickup} onChange={setPickup} disabled={loading} />

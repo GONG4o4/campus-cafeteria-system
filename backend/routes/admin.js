@@ -437,7 +437,7 @@ router.get("/audit-logs", async (req, res) => {
                 a.target_type,
                 a.target_id,
                 a.details,
-                TO_CHAR(a.created_at, 'YYYY-MM-DD"T"HH24:MI:SS') AS created_at,
+                TO_CHAR((a.created_at AT TIME ZONE current_setting('TimeZone')) AT TIME ZONE 'Asia/Manila', 'YYYY-MM-DD"T"HH24:MI:SS') AS created_at,
                 u.email AS actor_email
              FROM audit_logs a
              LEFT JOIN users u ON u.user_id = a.actor_user_id

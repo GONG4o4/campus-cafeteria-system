@@ -1,5 +1,8 @@
-import { Check, ChevronDown, ReceiptText } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { Check, ChevronDown, ReceiptText, X } from 'lucide-react'
 import Button from '../ui/Button'
+import { registerModal } from '../../utils/modalStack'
 import {
   formatMoney,
   formatOrderDate,
@@ -35,9 +38,11 @@ export default function OrderCard({
   onPay,
   paying = false,
 }) {
+  const [queueModalOpen, setQueueModalOpen] = useState(false)
   const waiting = needsDecision(order)
   const status = getOrderDisplayStatus(order)
   const awaitingPayment = order.status === 'pending' && !waiting && order.paymentStatus !== 'paid' && order.paymentStatus !== 'manual_review'
+  const hasQueueNumber = !waiting && order.queueNumber !== null && order.queueNumber !== undefined
   const itemCount = order.items.reduce(
     (count, item) => count + item.quantity,
     0,
@@ -66,10 +71,22 @@ export default function OrderCard({
         </span>
       </div>
       <div className="order-card-overview">
-        <div className="queue-number">
-          <span>Queue no.</span>
-          <strong>{waiting ? '—' : (order.queueNumber ?? '—')}</strong>
-        </div>
+        {hasQueueNumber ? (
+          <button
+            type="button"
+            className="queue-number queue-number--interactive"
+            aria-label={`Show Queue Number ${order.queueNumber} ticket`}
+            onClick={() => setQueueModalOpen(true)}
+          >
+            <span>Queue no.</span>
+            <strong>{order.queueNumber}</strong>
+          </button>
+        ) : (
+          <div className="queue-number">
+            <span>Queue no.</span>
+            <strong>—</strong>
+          </div>
+        )}
         <div className="order-summary">
           <p>{order.items.map((item) => item.name).join(', ')}</p>
           <span className={order.pickupType === 'scheduled' ? 'pickup-tag pickup-tag--scheduled' : 'pickup-tag'}>
@@ -170,23 +187,59 @@ export default function OrderCard({
         </div>
       )}
       {waiting && <PickupResolution order={order} onResolved={onResolved} />}
-      {order.status === 'picked_up' && onSaveRating && (
-        <OrderRatings
-          order={order}
-          ratings={ratings}
-          ratingsError={ratingsError}
-          onSave={onSaveRating}
-          onRemove={onRemoveRating}
-        />
-      )}
-      {order.status === 'picked_up' && onIssuesChanged && (
-        <OrderIssues
-          order={order}
-          deadline={issueDeadline}
-          issues={issues}
-          windowMinutes={issueWindowMinutes}
-          onChanged={onIssuesChanged}
-        />
+      {order.status === 'picked_up' && (onSaveRating || onIssuesChanged) && (
+        <div className="order-post-pickup-sections">
+          {onSaveRating && (
+            <details className="order-details order-details--compact">
+              <summary>
+                <span>Rate your meals</span>
+                <span aria-hidden="true" className="details-chevron">
+                  <ChevronDown size={16} strokeWidth={2} />
+                </span>
+              </summary>
+              <OrderRatings
+                order={order}
+                ratings={ratings}
+                ratingsError={ratingsError}
+                onSave={onSaveRating}
+                onRemove={onRemoveRating}
+              />
+            </details>
+          )}
+          {onIssuesChanged && (
+            <details
+              className="order-details order-details--compact"
+              open={issues.some((item) => item.status === 'awaiting_customer') || undefined}
+            >
+              <summary>
+                <span>
+                  Order issues
+                  {issues.length > 0 && (
+                    <span
+                      className={`order-issue-summary-pill${
+                        issues.some((item) => item.status === 'awaiting_customer') ? ' is-action' : ''
+                      }`}
+                    >
+                      {issues.some((item) => item.status === 'awaiting_customer')
+                        ? 'Action needed'
+                        : issues.length}
+                    </span>
+                  )}
+                </span>
+                <span aria-hidden="true" className="details-chevron">
+                  <ChevronDown size={16} strokeWidth={2} />
+                </span>
+              </summary>
+              <OrderIssues
+                order={order}
+                deadline={issueDeadline}
+                issues={issues}
+                windowMinutes={issueWindowMinutes}
+                onChanged={onIssuesChanged}
+              />
+            </details>
+          )}
+        </div>
       )}
       {order.status === 'pending' && !waiting && order.paymentStatus !== 'manual_review' && (
   <div className="order-cancel-actions">
@@ -209,6 +262,100 @@ export default function OrderCard({
     </Button>
   </div>
 )}
+      {queueModalOpen && hasQueueNumber && (
+        <QueueTicketModal
+          order={order}
+          status={status}
+          onClose={() => setQueueModalOpen(false)}
+        />
+      )}
     </article>
+  )
+}
+
+function QueueTicketModal({ order, status, onClose }) {
+  const dialogRef = useRef(null)
+
+  useEffect(() => {
+    const opener = document.activeElement
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    dialogRef.current?.focus()
+
+    const unregister = registerModal(`queue-ticket-${order.id}`, onClose)
+    return () => {
+      unregister()
+      document.body.style.overflow = previousOverflow
+      if (opener instanceof HTMLElement) {
+        opener.focus()
+      }
+    }
+  }, [order.id, onClose])
+
+  return createPortal(
+    <div
+      className="queue-modal-backdrop"
+      role="presentation"
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onClose()
+      }}
+    >
+      <div
+        ref={dialogRef}
+        tabIndex={-1}
+        className="queue-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="queue-modal-title"
+      >
+        <button
+          type="button"
+          className="queue-modal-close"
+          onClick={onClose}
+          aria-label="Close queue ticket"
+        >
+          <X size={18} strokeWidth={2.2} aria-hidden="true" />
+        </button>
+
+        <p className="queue-modal-eyebrow">Campus Cafeteria Pickup Pass</p>
+
+        <div className="queue-modal-badge">
+          <span className="queue-modal-badge-label">Queue No.</span>
+          <strong id="queue-modal-title" className="queue-modal-number">
+            #{order.queueNumber}
+          </strong>
+        </div>
+
+        <div className="queue-modal-meta">
+          <span className="queue-modal-ref">{order.reference}</span>
+          <span className={`order-status order-status--${status.badgeKey}`}>{status.label}</span>
+        </div>
+
+        <p className="queue-modal-hint">
+          Show this queue number at the cafeteria counter when claiming your order.
+        </p>
+
+        <ul className="queue-modal-items" aria-label="Items in this order">
+          {order.items.map((item) => (
+            <li key={item.id}>
+              <span>
+                <strong>{item.quantity}{'\u00d7'}</strong> {item.name}
+              </span>
+              <span>{formatMoney(item.subtotal)}</span>
+            </li>
+          ))}
+        </ul>
+
+        <div className="queue-modal-total">
+          <span>Total paid</span>
+          <strong>{formatMoney(order.total)}</strong>
+        </div>
+
+        <Button onClick={onClose} className="queue-modal-done">
+          Done
+        </Button>
+      </div>
+    </div>,
+    document.body,
   )
 }
