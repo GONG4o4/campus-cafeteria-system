@@ -324,10 +324,10 @@ async function ensureMenuPhotosAndCleanNames(db) {
                 if (extras.length > 0) {
                     await db.query(
                         `UPDATE menu_items
-                         SET gallery_urls = $1::jsonb,
+                         SET gallery_urls = $1::text[],
                              updated_at = CURRENT_TIMESTAMP
                          WHERE menu_item_id = $2`,
-                        [JSON.stringify(extras), row.menu_item_id]
+                        [extras, row.menu_item_id]
                     );
                 }
             }
