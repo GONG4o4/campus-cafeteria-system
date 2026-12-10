@@ -204,14 +204,6 @@ export default function StaffMenu() {
           <p>Add meals, update prices, and choose what students can order.</p>
         </div>
         <div className="staff-menu-actions">
-          <Button
-            variant="secondary"
-            disabled={loading || busy}
-            onClick={() => setReload(reload + 1)}
-          >
-            <RefreshCw size={15} aria-hidden="true" />
-            <span>Refresh menu</span>
-          </Button>
           <Button disabled={controlsDisabled || showForm} onClick={() => openForm()}>
             <Plus size={16} aria-hidden="true" />
             <span>Add a meal</span>

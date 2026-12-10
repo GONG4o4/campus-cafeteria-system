@@ -157,17 +157,6 @@ export default function PickupChoice({ pickup, onChange, disabled }) {
               </option>
             ))}
           </select>
-          <button
-            type="button"
-            className="pickup-choice-link"
-            disabled={disabled}
-            onClick={() => {
-              setNotice('')
-              setReload(reload + 1)
-            }}
-          >
-            Refresh times
-          </button>
         </div>
       )}
 

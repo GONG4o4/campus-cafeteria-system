@@ -1,6 +1,6 @@
 import { API_ORIGIN } from '../apiConfig'
 import { useEffect, useRef, useState } from 'react'
-import { RefreshCw, Search } from 'lucide-react'
+import { Search } from 'lucide-react'
 import MenuCard, { MenuCardSkeleton } from '../components/menu/MenuCard'
 import Button from '../components/ui/Button'
 import ConfirmModal from '../components/ui/ConfirmModal'
@@ -285,10 +285,6 @@ export default function Menu({ onAdd, onNavigate, isLoggedIn = true, cart = [] }
           <h1>Menu</h1>
           <p>Choose your meals and add them to your cart.</p>
         </div>
-        <Button variant="secondary" disabled={loading} onClick={handleRetry}>
-          <RefreshCw size={15} strokeWidth={2} aria-hidden="true" />
-          Refresh menu
-        </Button>
       </div>
 
       <ConfirmModal

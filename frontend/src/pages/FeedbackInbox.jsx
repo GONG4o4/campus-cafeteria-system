@@ -4,7 +4,6 @@ import {
   CheckCircle2,
   Clock,
   MessageSquare,
-  RefreshCw,
   RotateCcw,
 } from 'lucide-react'
 import Button from '../components/ui/Button'
@@ -98,10 +97,6 @@ export default function FeedbackInbox() {
           </h1>
           <p>Read what customers say and follow up on reported problems.</p>
         </div>
-        <Button variant="secondary" disabled={loading} onClick={() => setReload(reload + 1)}>
-          <RefreshCw size={15} aria-hidden="true" />
-          <span>Refresh</span>
-        </Button>
       </div>
 
       {data && (
