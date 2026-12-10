@@ -1,6 +1,68 @@
 const { createPendingDisposal } = require("./foodDisposal");
 
 const TIME_FORMAT = `'YYYY-MM-DD"T"HH24:MI:SS'`;
+let unpaidViolationsReady = false;
+
+async function ensureUnpaidViolationsTable(db) {
+    if (unpaidViolationsReady) return;
+    await db.query(`
+        CREATE TABLE IF NOT EXISTS public.unpaid_violations (
+            violation_id SERIAL PRIMARY KEY,
+            order_id INTEGER NOT NULL UNIQUE REFERENCES public.orders(order_id) ON DELETE CASCADE,
+            user_id INTEGER NOT NULL REFERENCES public.users(user_id) ON DELETE CASCADE,
+            reason TEXT NOT NULL DEFAULT 'Order left unpaid past the end of the day',
+            recorded_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+        )
+    `);
+    unpaidViolationsReady = true;
+}
+
+async function cancelExpiredUnpaidOrders(db, userId) {
+    await ensureUnpaidViolationsTable(db);
+
+    const expiredOrders = await db.query(
+        `UPDATE orders o
+         SET status = 'cancelled',
+             updated_at = CURRENT_TIMESTAMP
+         WHERE o.user_id = $1
+           AND o.status = 'pending'
+           AND o.order_date < (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Manila')::date
+           AND NOT EXISTS (
+               SELECT 1
+               FROM payments p
+               WHERE p.order_id = o.order_id
+                 AND p.status = 'paid'
+           )
+         RETURNING o.order_id, o.user_id`,
+        [userId]
+    );
+
+    if (expiredOrders.rows.length === 0) {
+        return [];
+    }
+
+    const orderIds = expiredOrders.rows.map((row) => row.order_id);
+
+    await db.query(
+        `UPDATE payments
+         SET status = 'expired',
+             updated_at = CURRENT_TIMESTAMP
+         WHERE order_id = ANY($1::int[])
+           AND status IN ('unpaid', 'pending')`,
+        [orderIds]
+    );
+
+    for (const row of expiredOrders.rows) {
+        await db.query(
+            `INSERT INTO unpaid_violations (order_id, user_id, reason)
+             VALUES ($1, $2, 'Order left unpaid past the end of the day')
+             ON CONFLICT (order_id) DO NOTHING`,
+            [row.order_id, row.user_id]
+        );
+    }
+
+    return expiredOrders.rows;
+}
 
 function timerStartSql(alias = "") {
     const p = alias ? `${alias}.` : "";
@@ -212,6 +274,7 @@ async function markOrderNoShow(client, orderId, staffUserId, options = {}) {
 }
 
 async function getPenaltySummary(db, userId) {
+    await cancelExpiredUnpaidOrders(db, userId);
     const policy = await getPolicy(db);
 
     const historyResult = await db.query(
@@ -227,6 +290,18 @@ async function getPenaltySummary(db, userId) {
         [userId, policy.offense_window_days]
     );
 
+    const unpaidResult = await db.query(
+        `SELECT v.violation_id, v.order_id, v.reason,
+                TO_CHAR(o.order_date, 'YYYY-MM-DD') AS order_date,
+                TO_CHAR((v.recorded_at AT TIME ZONE current_setting('TimeZone')) AT TIME ZONE 'Asia/Manila', ${TIME_FORMAT}) AS recorded_at,
+                v.recorded_at >= CURRENT_TIMESTAMP - make_interval(days => $2) AS counts_toward_policy
+         FROM unpaid_violations v
+         JOIN orders o ON o.order_id = v.order_id
+         WHERE v.user_id = $1
+         ORDER BY v.recorded_at DESC`,
+        [userId, policy.offense_window_days]
+    );
+
     let recentCount = 0;
 
     for (const row of historyResult.rows) {
@@ -235,15 +310,24 @@ async function getPenaltySummary(db, userId) {
         }
     }
 
+    let unpaidViolationCount = 0;
+    for (const row of unpaidResult.rows) {
+        if (row.counts_toward_policy) {
+            unpaidViolationCount++;
+        }
+    }
+
     const activeRestriction = await findActiveRestriction(db, userId);
 
     return {
         recent_no_show_count: recentCount,
+        unpaid_violation_count: unpaidViolationCount,
         offense_threshold: policy.offense_threshold,
         offense_window_days: policy.offense_window_days,
         restriction_days: policy.restriction_days,
         active_restriction: activeRestriction,
-        history: historyResult.rows
+        history: historyResult.rows,
+        unpaid_violations: unpaidResult.rows
     };
 }
 
@@ -253,6 +337,7 @@ module.exports = {
     decidePolicyResult,
     markOrderNoShow,
     getPenaltySummary,
+    cancelExpiredUnpaidOrders,
     timerStartSql,
     manilaTimeSql
 };

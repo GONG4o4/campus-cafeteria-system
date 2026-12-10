@@ -315,6 +315,20 @@ function buildPenaltyBubbleItem(penalty, penaltyId, eyebrow = 'Account alert') {
   }
 }
 
+function buildUnpaidViolationBubbleItem(unpaidCount, unpaidId, eyebrow = 'Violation warning') {
+  if (!unpaidCount || !unpaidId) return null
+  return {
+    notifId: unpaidId,
+    isPenalty: true,
+    eyebrow,
+    title: 'Unpaid order violation warning',
+    text: `You left ${unpaidCount} ${unpaidCount === 1 ? 'order' : 'orders'} unpaid past the end of the day. Unpaid orders are automatically cancelled.`,
+    cta: 'View violation details',
+    orderId: null,
+    targetPage: 'orders',
+  }
+}
+
 export default function NotificationBell({ user, onNavigate }) {
   const storageKey = getDismissedStorageKey(user)
   const [status, setStatus] = useState(null)
@@ -468,12 +482,15 @@ export default function NotificationBell({ user, onNavigate }) {
           ? `penalty:${nextPenalty.active_restriction ? nextPenalty.active_restriction.ends_at : 'warn'}:${nextPenalty.recent_no_show_count || 0}`
           : null
       const penaltyCount = nextPenaltyId && !dismissedSet.has(nextPenaltyId) ? 1 : 0
+      const nextUnpaidCount = nextPenalty?.unpaid_violation_count || 0
+      const nextUnpaidId = nextUnpaidCount > 0 ? `unpaid-violation:${nextUnpaidCount}` : null
+      const unpaidAlertCount = nextUnpaidId && !dismissedSet.has(nextUnpaidId) ? 1 : 0
       const orderNotifs = nextOrders ? buildOrderNotifications(nextOrders) : []
       const issueNotifs = nextIssues ? buildIssueNotifications(nextIssues) : []
       const allLiveNotifs = [...issueNotifs, ...orderNotifs]
         .filter((item) => !dismissedSet.has(item.id))
         .sort((a, b) => a.priority - b.priority)
-      const totalNow = penaltyCount + allLiveNotifs.length
+      const totalNow = penaltyCount + unpaidAlertCount + allLiveNotifs.length
       const nextIdSet = new Set(allLiveNotifs.map((item) => item.id))
 
       if (prevIdsRef.current === null) {
@@ -507,6 +524,10 @@ export default function NotificationBell({ user, onNavigate }) {
             if (penaltyCount > 0) {
               const penaltyBubble = buildPenaltyBubbleItem(nextPenalty, nextPenaltyId, greetEyebrow)
               if (penaltyBubble) queue.push(penaltyBubble)
+            }
+            if (unpaidAlertCount > 0) {
+              const unpaidBubble = buildUnpaidViolationBubbleItem(nextUnpaidCount, nextUnpaidId, greetEyebrow)
+              if (unpaidBubble) queue.push(unpaidBubble)
             }
             for (const item of allLiveNotifs) {
               queue.push(buildBubbleItemFromNotif(item, greetEyebrow))
@@ -546,10 +567,16 @@ export default function NotificationBell({ user, onNavigate }) {
           showBubbleQueue(queue)
         } else if (prevCountRef.current !== null && totalNow > prevCountRef.current) {
           triggerRing()
-          if (penaltyCount > 0) {
+          if (penaltyCount > 0 || unpaidAlertCount > 0) {
             const queue = []
-            const penaltyBubble = buildPenaltyBubbleItem(nextPenalty, nextPenaltyId, 'Account alert')
-            if (penaltyBubble) queue.push(penaltyBubble)
+            if (penaltyCount > 0) {
+              const penaltyBubble = buildPenaltyBubbleItem(nextPenalty, nextPenaltyId, 'Account alert')
+              if (penaltyBubble) queue.push(penaltyBubble)
+            }
+            if (unpaidAlertCount > 0) {
+              const unpaidBubble = buildUnpaidViolationBubbleItem(nextUnpaidCount, nextUnpaidId, 'Violation warning')
+              if (unpaidBubble) queue.push(unpaidBubble)
+            }
             for (const item of allLiveNotifs) {
               queue.push(buildBubbleItemFromNotif(item, 'Update'))
             }
@@ -642,17 +669,21 @@ export default function NotificationBell({ user, onNavigate }) {
 
   const restriction = status?.active_restriction || null
   const recentCount = status?.recent_no_show_count || 0
+  const unpaidViolationCount = status?.unpaid_violation_count || 0
   const threshold = status?.offense_threshold || 3
   const windowDays = status?.offense_window_days || 30
   const restrictionDays = status?.restriction_days || 7
   const history = Array.isArray(status?.history) ? status.history : []
+  const unpaidViolations = Array.isArray(status?.unpaid_violations) ? status.unpaid_violations : []
 
   const dismissedSet = new Set(dismissedIds)
   const penaltyNotifId =
     Boolean(restriction) || recentCount > 0
       ? `penalty:${restriction ? restriction.ends_at : 'warn'}:${recentCount}`
       : null
+  const unpaidNotifId = unpaidViolationCount > 0 ? `unpaid-violation:${unpaidViolationCount}` : null
   const hasPenaltyAlert = Boolean(penaltyNotifId) && !dismissedSet.has(penaltyNotifId)
+  const hasUnpaidAlert = Boolean(unpaidNotifId) && !dismissedSet.has(unpaidNotifId)
   const orderNotifications = [
     ...buildIssueNotifications(issues),
     ...buildOrderNotifications(orders),
@@ -660,7 +691,10 @@ export default function NotificationBell({ user, onNavigate }) {
     .filter((notif) => !dismissedSet.has(notif.id))
     .sort((a, b) => a.priority - b.priority)
   const totalCount =
-    (sessionExpired ? 1 : 0) + (hasPenaltyAlert ? 1 : 0) + orderNotifications.length
+    (sessionExpired ? 1 : 0) +
+    (hasPenaltyAlert ? 1 : 0) +
+    (hasUnpaidAlert ? 1 : 0) +
+    orderNotifications.length
   const hasReadyOrder = orderNotifications.some((n) => n.tone === 'ready')
   const hasUrgentOrder = sessionExpired || orderNotifications.some((n) => n.tone === 'restricted')
 
@@ -694,9 +728,12 @@ export default function NotificationBell({ user, onNavigate }) {
     setOpen((prev) => !prev)
   }
 
-  function handleOpenDetail(dismissPenalty = false) {
+  function handleOpenDetail(dismissPenalty = false, dismissNotifId = null) {
     if (dismissPenalty && penaltyNotifId) {
       dismissNotification(penaltyNotifId)
+    }
+    if (dismissNotifId) {
+      dismissNotification(dismissNotifId)
     }
     setOpen(false)
     setDetailOpen(true)
@@ -773,7 +810,7 @@ export default function NotificationBell({ user, onNavigate }) {
                 if (isExpiredBubble) {
                   handleSignInAgain()
                 } else if (isPenaltyBubble) {
-                  handleOpenDetail(true)
+                  handleOpenDetail(false, targetNotifId)
                 } else if (targetOrderId) {
                   handleOpenOrder(targetOrderId, targetNotifId)
                 } else {
@@ -891,6 +928,31 @@ export default function NotificationBell({ user, onNavigate }) {
                         </span>
                         <span className="notif-item-cta">
                           View violation details & penalties
+                          <ChevronRight size={14} strokeWidth={2.2} aria-hidden="true" />
+                        </span>
+                      </span>
+                    </button>
+                  )}
+
+                  {hasUnpaidAlert && (
+                    <button
+                      type="button"
+                      className="notif-item notif-item--warning"
+                      onClick={() => handleOpenDetail(false, unpaidNotifId)}
+                    >
+                      <span className="notif-item-icon" aria-hidden="true">
+                        <AlertTriangle size={19} strokeWidth={2} />
+                      </span>
+                      <span className="notif-item-content">
+                        <strong>Unpaid order violation warning</strong>
+                        <span className="notif-item-text">
+                          You left {unpaidViolationCount}{' '}
+                          {unpaidViolationCount === 1 ? 'order' : 'orders'} unpaid past the end of
+                          the day. Unpaid orders are automatically cancelled. Please complete
+                          payment promptly.
+                        </span>
+                        <span className="notif-item-cta">
+                          View violation details
                           <ChevronRight size={14} strokeWidth={2.2} aria-hidden="true" />
                         </span>
                       </span>
@@ -1099,16 +1161,42 @@ export default function NotificationBell({ user, onNavigate }) {
                   <div className="notif-history-heading">
                     <h3>Recorded Violations</h3>
                     <span>
-                      {history.length} {history.length === 1 ? 'record' : 'records'}
+                      {history.length + unpaidViolations.length}{' '}
+                      {history.length + unpaidViolations.length === 1 ? 'record' : 'records'}
                     </span>
                   </div>
 
-                  {history.length === 0 ? (
+                  {history.length === 0 && unpaidViolations.length === 0 ? (
                     <p className="notif-history-empty">
                       No violations have been recorded on your account.
                     </p>
                   ) : (
                     <ul className="notif-history-list">
+                      {unpaidViolations.map((item) => (
+                        <li key={`unpaid-${item.violation_id}`} className="notif-history-item">
+                          <div className="notif-history-top">
+                            <div>
+                              <strong>Order #{item.order_id}</strong>
+                              <span className="notif-violation-type">
+                                Unpaid order (Auto-cancelled at end of day)
+                              </span>
+                            </div>
+                            <span className="notif-penalty-tag notif-penalty-tag--warning">
+                              Warning issued
+                            </span>
+                          </div>
+                          <div className="notif-history-meta">
+                            <span>
+                              <Calendar size={13} aria-hidden="true" />
+                              Order date: {formatDate(item.order_date)}
+                            </span>
+                            <span>
+                              <Clock size={13} aria-hidden="true" />
+                              Recorded: {formatDateTime(item.recorded_at)}
+                            </span>
+                          </div>
+                        </li>
+                      ))}
                       {history.map((item) => {
                         const isRestrictedResult = item.policy_result === 'restricted'
                         return (

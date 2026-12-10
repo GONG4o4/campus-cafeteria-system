@@ -7,7 +7,7 @@ const { verifyLatestPayment } = require("../services/paymentVerify");
 const { resolveOrder } = require("../services/orderResolution");
 const { runInTransaction } = require("../utils/transaction");
 const { notifyOrderChanged } = require("../services/orderEvents");
-const { findActiveRestriction, getPenaltySummary, getPolicy } = require("../services/noShow");
+const { findActiveRestriction, getPenaltySummary, getPolicy, cancelExpiredUnpaidOrders } = require("../services/noShow");
 const { UNPAID_WINDOW_MINUTES, getTodaySlots, checkScheduledPickup } = require("../services/pickupSchedule");
 
 const router = express.Router();
@@ -65,6 +65,7 @@ const orderSelect = `
 
 router.get("/", authenticateToken, requireRole("student"), async (req, res) => {
     try {
+        await cancelExpiredUnpaidOrders(pool, req.user.user_id);
         const result = await pool.query(
             `${orderSelect} ORDER BY o.ordered_at DESC, o.order_id DESC`,
             [req.user.user_id]
