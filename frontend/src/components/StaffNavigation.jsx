@@ -52,7 +52,19 @@ const navIcons = {
   'staff-feedback': MessageSquare,
 }
 
+function getSignedInUserName() {
+  try {
+    const raw = localStorage.getItem('user')
+    const saved = raw ? JSON.parse(raw) : null
+    const fullName = [saved?.fname, saved?.lname].filter(Boolean).join(' ').trim()
+    return fullName || saved?.email || ''
+  } catch {
+    return ''
+  }
+}
+
 export default function StaffNavigation({ page, onNavigate, children }) {
+  const staffName = getSignedInUserName()
   const [openForPage, setOpenForPage] = useState(null)
   const drawerOpen = openForPage === page
   const attentionCount = useAttentionCount()
@@ -143,7 +155,10 @@ export default function StaffNavigation({ page, onNavigate, children }) {
           <span className="staff-account-bubble-avatar" aria-hidden="true">
             <UserRound size={16} strokeWidth={2.2} />
           </span>
-          <span className="staff-account-bubble-text">My account</span>
+          <span className="staff-account-bubble-copy">
+            <span className="staff-account-bubble-text">My account</span>
+            {staffName && <span className="staff-account-bubble-name">{staffName}</span>}
+          </span>
         </a>
 
         <nav className="staff-nav-list" aria-label="Staff navigation">

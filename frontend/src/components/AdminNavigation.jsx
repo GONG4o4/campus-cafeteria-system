@@ -34,7 +34,19 @@ const adminLinks = [
   { page: 'admin-settings', path: '/admin/settings', label: 'System settings' },
 ]
 
+function getSignedInUserName() {
+  try {
+    const raw = localStorage.getItem('user')
+    const saved = raw ? JSON.parse(raw) : null
+    const fullName = [saved?.fname, saved?.lname].filter(Boolean).join(' ').trim()
+    return fullName || saved?.email || ''
+  } catch {
+    return ''
+  }
+}
+
 export default function AdminNavigation({ page, onNavigate, children }) {
+  const adminName = getSignedInUserName()
   const [openForPage, setOpenForPage] = useState(null)
   const drawerOpen = openForPage === page
 
@@ -116,7 +128,10 @@ export default function AdminNavigation({ page, onNavigate, children }) {
           <span className="staff-account-bubble-avatar" aria-hidden="true">
             <UserRound size={16} strokeWidth={2.2} />
           </span>
-          <span className="staff-account-bubble-text">My account</span>
+          <span className="staff-account-bubble-copy">
+            <span className="staff-account-bubble-text">My account</span>
+            {adminName && <span className="staff-account-bubble-name">{adminName}</span>}
+          </span>
         </a>
 
         <nav className="staff-nav-list" aria-label="Super admin navigation">

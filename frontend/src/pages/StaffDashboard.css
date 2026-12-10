@@ -1101,11 +1101,32 @@
   background: rgba(255, 255, 255, 0.22);
   color: #ffffff;
 }
+.staff-account-bubble-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.2;
+}
 .staff-account-bubble-text {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+.staff-account-bubble-name {
+  min-width: 0;
+  margin-top: 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.72);
+}
+.staff-account-bubble.is-active .staff-account-bubble-name {
+  color: rgba(255, 255, 255, 0.9);
 }
 @media (max-width: 900px) {
   .staff-account-bubble {
