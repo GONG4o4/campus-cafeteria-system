@@ -13,6 +13,16 @@ const { UNPAID_WINDOW_MINUTES, getTodaySlots, checkScheduledPickup } = require("
 const router = express.Router();
 
 const MAX_UNPAID_ORDERS = 2;
+let cancellationReasonReady = false;
+
+async function ensureCancellationReasonColumn(db) {
+    if (cancellationReasonReady) return;
+    await db.query(`
+        ALTER TABLE public.orders
+        ADD COLUMN IF NOT EXISTS cancellation_reason TEXT
+    `);
+    cancellationReasonReady = true;
+}
 
 const orderSelect = `
     SELECT o.order_id, o.queue_number, o.status, o.total_amount, o.order_date,
@@ -705,6 +715,10 @@ router.patch("/:id/cancel", authenticateToken, requireRole("student"), async (re
         };
       }
 
+      await ensureCancellationReasonColumn(client);
+      const rawReason = typeof req.body?.reason === "string" ? req.body.reason.trim().slice(0, 400) : "";
+      const customerReason = rawReason || null;
+
       const paidPayment = paymentsResult.rows.find((row) => row.status === "paid");
 
       if (paidPayment) {
@@ -712,12 +726,13 @@ router.patch("/:id/cancel", authenticateToken, requireRole("student"), async (re
           `UPDATE orders
            SET resolution_reason = 'customer_cancelled',
                resolution_status = 'refund_requested',
+               cancellation_reason = $2,
                resolution_opened_at = CURRENT_TIMESTAMP,
                requested_pickup_at = CASE WHEN pickup_type = 'scheduled' THEN scheduled_pickup_at END,
                updated_at = CURRENT_TIMESTAMP
            WHERE order_id = $1
-           RETURNING order_id, status, resolution_status, resolution_reason`,
-          [id]
+           RETURNING order_id, status, resolution_status, resolution_reason, cancellation_reason`,
+          [id, customerReason]
         );
 
         await client.query(
@@ -726,7 +741,11 @@ router.patch("/:id/cancel", authenticateToken, requireRole("student"), async (re
           [
             req.user.user_id,
             id,
-            JSON.stringify({ payment_id: paidPayment.payment_id, pickup_type: order.pickup_type })
+            JSON.stringify({
+              payment_id: paidPayment.payment_id,
+              pickup_type: order.pickup_type,
+              customer_reason: customerReason
+            })
           ]
         );
 
@@ -743,10 +762,11 @@ router.patch("/:id/cancel", authenticateToken, requireRole("student"), async (re
       const updated = await client.query(
         `UPDATE orders
          SET status = 'cancelled',
+             cancellation_reason = $2,
              updated_at = CURRENT_TIMESTAMP
          WHERE order_id = $1
-         RETURNING order_id, status`,
-        [id]
+         RETURNING order_id, status, cancellation_reason`,
+        [id, customerReason]
       );
 
       await client.query(

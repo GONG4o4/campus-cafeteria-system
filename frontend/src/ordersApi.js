@@ -150,7 +150,7 @@ export async function verifyPayment(id) {
   return data
 }
 
-export async function cancelOrder(id) {
+export async function cancelOrder(id, reason = '') {
   const token = localStorage.getItem('token');
 
   const response = await fetch(
@@ -158,8 +158,10 @@ export async function cancelOrder(id) {
     {
       method: 'PATCH',
       headers: {
-        Authorization: `Bearer ${token}`
-      }
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ reason }),
     }
   );
 

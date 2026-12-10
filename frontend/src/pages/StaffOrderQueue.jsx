@@ -524,6 +524,16 @@ export default function StaffOrderQueue() {
                   </div>
                 )}
 
+                {order.status === 'cancelled' && order.cancellation_reason && (
+                  <div className="staff-penalty-info">
+                    <strong>
+                      <XCircle size={14} aria-hidden="true" />
+                      <span>Customer cancellation reason</span>
+                    </strong>
+                    <span>{order.cancellation_reason}</span>
+                  </div>
+                )}
+
                 <div className="staff-queue-items">
                   {order.items.map((item, index) => (
                     <div key={`${item.menu_item_id}-${index}`}>

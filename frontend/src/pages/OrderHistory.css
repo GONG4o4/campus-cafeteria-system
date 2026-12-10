@@ -784,3 +784,137 @@ animation: none;
 .queue-modal-done {
   width: 100%;
 }
+
+.cancel-reason-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.cancel-reason-checklist {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.cancel-reason-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--queu-border-input, rgba(24, 23, 28, 0.14));
+  background: var(--queu-surface-warm, #f8fafc);
+  color: var(--queu-ink, #18171c);
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+.cancel-reason-option input[type='checkbox'] {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--queu-crimson, #a51c30);
+  flex-shrink: 0;
+}
+
+.cancel-reason-option.is-checked {
+  border-color: var(--queu-crimson, #a51c30);
+  background: rgba(165, 28, 48, 0.08);
+}
+
+.cancel-reason-note-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--queu-muted, #64748b);
+  margin-top: 2px;
+}
+
+.cancel-reason-textarea {
+  width: 100%;
+  min-height: 76px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--queu-border-input, rgba(24, 23, 28, 0.16));
+  background: var(--queu-surface, #ffffff);
+  color: var(--queu-ink, #18171c);
+  font: inherit;
+  font-size: 0.85rem;
+  resize: none;
+}
+
+.cancel-reason-textarea:focus {
+  outline: none;
+  border-color: var(--queu-crimson, #a51c30);
+  box-shadow: 0 0 0 3px rgba(165, 28, 48, 0.14);
+}
+
+.cancel-confirm-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 0 14px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--queu-border-input, rgba(24, 23, 28, 0.14));
+  background: var(--queu-surface-warm, #f8fafc);
+}
+
+.cancel-confirm-summary > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  font-size: 0.84rem;
+}
+
+.cancel-confirm-summary dt {
+  color: var(--queu-muted, #64748b);
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.cancel-confirm-summary dd {
+  margin: 0;
+  color: var(--queu-ink, #18171c);
+  font-weight: 700;
+  text-align: right;
+}
+
+.cancel-confirm-summary-reason {
+  flex-direction: column;
+  align-items: flex-start !important;
+  gap: 4px !important;
+  padding-top: 8px;
+  border-top: 1px dashed var(--queu-border-input, rgba(24, 23, 28, 0.16));
+}
+
+.cancel-confirm-summary-reason dd {
+  text-align: left;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+[data-theme='dark'] .cancel-reason-option,
+[data-theme='dark'] .cancel-confirm-summary {
+  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(255, 255, 255, 0.12);
+  color: #f3f4f6;
+}
+
+[data-theme='dark'] .cancel-reason-option.is-checked {
+  background: rgba(225, 29, 72, 0.16);
+  border-color: rgba(244, 63, 94, 0.6);
+}
+
+[data-theme='dark'] .cancel-reason-textarea {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.14);
+  color: #f3f4f6;
+}
+
+[data-theme='dark'] .cancel-confirm-summary dd {
+  color: #f9fafb;
+}

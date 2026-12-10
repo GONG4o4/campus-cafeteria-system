@@ -34,6 +34,23 @@ function EmptyOrdersIllustration() {
 }
 
 const ORDERS_PAGE_SIZE = 6
+const CANCEL_REASON_OPTIONS = [
+  'Ordered by mistake',
+  'Changed my mind',
+  'Schedule changed / cannot pick up',
+  'Wrong item or quantity',
+  'Wait time is too long',
+  'Other',
+]
+
+function formatCancelReason(selected, note) {
+  const parts = [...selected]
+  const trimmed = note.trim()
+  if (trimmed) {
+    parts.push(trimmed)
+  }
+  return parts.join(' — ')
+}
 
 export default function OrderHistory({ onViewReceipt }) {
   const {
@@ -65,6 +82,9 @@ export default function OrderHistory({ onViewReceipt }) {
   }, [refreshOrders])
   const [cancelError, setCancelError] = useState('')
   const [pendingCancelOrder, setPendingCancelOrder] = useState(null)
+  const [cancelStep, setCancelStep] = useState('reason')
+  const [cancelReasons, setCancelReasons] = useState([])
+  const [cancelNote, setCancelNote] = useState('')
   const [ratings, setRatings] = useState({})
   const [ratingsError, setRatingsError] = useState('')
   const [focusOrderId, setFocusOrderId] = useState(() => peekOrderFocus())
@@ -230,7 +250,37 @@ export default function OrderHistory({ onViewReceipt }) {
 
 function handleCancel(order) {
   setCancelError('')
+  setCancelReasons([])
+  setCancelNote('')
+  setCancelStep('reason')
   setPendingCancelOrder(order)
+}
+
+function toggleCancelReason(reason) {
+  setCancelReasons((prev) =>
+    prev.includes(reason) ? prev.filter((item) => item !== reason) : [...prev, reason],
+  )
+}
+
+const composedCancelReason = formatCancelReason(cancelReasons, cancelNote)
+
+function handleCancelPrimaryAction() {
+  if (!pendingCancelOrder) return
+  if (cancelStep === 'reason') {
+    if (!composedCancelReason) return
+    setCancelStep('confirm')
+    return
+  }
+  confirmCancelOrder()
+}
+
+function handleCancelSecondaryAction() {
+  if (cancellingId) return
+  if (cancelStep === 'confirm') {
+    setCancelStep('reason')
+    return
+  }
+  setPendingCancelOrder(null)
 }
 
 async function confirmCancelOrder() {
@@ -241,11 +291,15 @@ async function confirmCancelOrder() {
   setCancelError('')
 
   try {
-    await cancelOrder(order.id)
+    await cancelOrder(order.id, composedCancelReason)
     setPendingCancelOrder(null)
+    setCancelStep('reason')
+    setCancelReasons([])
+    setCancelNote('')
     await refreshOrders()
   } catch (error) {
     setPendingCancelOrder(null)
+    setCancelStep('reason')
     setCancelError(error.message)
     await refreshOrders()
   } finally {
@@ -365,31 +419,110 @@ async function confirmCancelOrder() {
 
       <ConfirmModal
         open={Boolean(pendingCancelOrder)}
-        eyebrow={pendingCancelOrder?.paymentStatus === 'paid' ? 'Paid order refund request' : 'Cancel order'}
+        eyebrow={
+          cancelStep === 'confirm'
+            ? 'Confirm cancellation details'
+            : pendingCancelOrder?.paymentStatus === 'paid'
+              ? 'Paid order refund request'
+              : 'Cancel order'
+        }
         title={
-          pendingCancelOrder?.paymentStatus === 'paid'
-            ? `Request cancellation for ${pendingCancelOrder.reference}?`
-            : `Cancel ${pendingCancelOrder?.reference || 'this order'}?`
+          cancelStep === 'confirm'
+            ? `Confirm ${pendingCancelOrder?.paymentStatus === 'paid' ? 'refund request' : 'cancellation'} for ${pendingCancelOrder?.reference || 'this order'}?`
+            : pendingCancelOrder?.paymentStatus === 'paid'
+              ? `Why do you want to refund ${pendingCancelOrder.reference}?`
+              : `Why do you want to cancel ${pendingCancelOrder?.reference || 'this order'}?`
         }
         message={
-          pendingCancelOrder?.paymentStatus === 'paid'
-            ? 'Your order will be removed from the kitchen queue immediately and sent to cafeteria staff for a manual refund.'
-            : 'This unpaid order will be cancelled right away and will not enter the kitchen queue.'
+          cancelStep === 'confirm'
+            ? 'Please review your cancellation details below. Cafeteria staff will see your reason.'
+            : pendingCancelOrder?.paymentStatus === 'paid'
+              ? 'Select one or more reasons below (or write a note) so cafeteria staff can review your manual refund request.'
+              : 'Select a reason below (or write a short note) before cancelling this unpaid order.'
         }
         note={
-          pendingCancelOrder?.paymentStatus === 'paid'
-            ? 'Refunds are processed manually by cafeteria staff through HitPay. You can track the status in Order history.'
+          cancelStep === 'confirm' && pendingCancelOrder?.paymentStatus === 'paid'
+            ? 'Your order will be removed from the kitchen queue immediately. Refunds are processed manually by cafeteria staff through HitPay.'
             : ''
         }
         confirmLabel={
-          pendingCancelOrder?.paymentStatus === 'paid' ? 'Request cancellation' : 'Cancel order'
+          cancelStep === 'reason'
+            ? 'Review cancellation'
+            : pendingCancelOrder?.paymentStatus === 'paid'
+              ? 'Submit refund request'
+              : 'Confirm cancellation'
         }
-        cancelLabel="Keep order"
+        cancelLabel={cancelStep === 'confirm' ? 'Back' : 'Keep order'}
         tone={pendingCancelOrder?.paymentStatus === 'paid' ? 'warning' : 'danger'}
         busy={Boolean(cancellingId)}
-        onConfirm={confirmCancelOrder}
-        onCancel={() => setPendingCancelOrder(null)}
-      />
+        confirmDisabled={cancelStep === 'reason' && !composedCancelReason}
+        onConfirm={handleCancelPrimaryAction}
+        onCancel={handleCancelSecondaryAction}
+      >
+        {cancelStep === 'reason' ? (
+          <div className="cancel-reason-form">
+            <div className="cancel-reason-checklist" role="group" aria-label="Cancellation reasons">
+              {CANCEL_REASON_OPTIONS.map((option) => {
+                const checked = cancelReasons.includes(option)
+                return (
+                  <label
+                    key={option}
+                    className={`cancel-reason-option${checked ? ' is-checked' : ''}`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() => toggleCancelReason(option)}
+                    />
+                    <span>{option}</span>
+                  </label>
+                )
+              })}
+            </div>
+            <label className="cancel-reason-note-label" htmlFor="cancel-reason-note">
+              Additional details (optional)
+            </label>
+            <textarea
+              id="cancel-reason-note"
+              className="cancel-reason-textarea"
+              rows={3}
+              maxLength={300}
+              value={cancelNote}
+              onChange={(event) => setCancelNote(event.target.value)}
+              placeholder="Explain why you want to cancel or request a refund..."
+            />
+          </div>
+        ) : (
+          <dl className="cancel-confirm-summary">
+            <div>
+              <dt>Order</dt>
+              <dd>{pendingCancelOrder?.reference}</dd>
+            </div>
+            <div>
+              <dt>Amount</dt>
+              <dd>
+                ₱
+                {Number(pendingCancelOrder?.total || 0).toLocaleString('en-PH', {
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2,
+                })}
+              </dd>
+            </div>
+            <div>
+              <dt>Type</dt>
+              <dd>
+                {pendingCancelOrder?.paymentStatus === 'paid'
+                  ? 'Paid order — Manual refund request'
+                  : 'Unpaid order — Instant cancellation'}
+              </dd>
+            </div>
+            <div className="cancel-confirm-summary-reason">
+              <dt>Reason sent to staff</dt>
+              <dd>{composedCancelReason}</dd>
+            </div>
+          </dl>
+        )}
+      </ConfirmModal>
     </main>
   )
 }

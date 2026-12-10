@@ -192,3 +192,19 @@
   outline-offset: 1px;
   border-color: var(--queu-crimson);
 }
+
+.staff-resolution-customer-reason {
+  margin: 6px 0 8px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border-left: 3px solid var(--queu-crimson, #a51c30);
+  background: rgba(165, 28, 48, 0.06);
+  color: var(--queu-ink, #18171c);
+  font-size: 0.85rem;
+  line-height: 1.45;
+}
+
+[data-theme='dark'] .staff-resolution-customer-reason {
+  background: rgba(225, 29, 72, 0.14);
+  color: #f3f4f6;
+}
