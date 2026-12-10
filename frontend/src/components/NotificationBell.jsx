@@ -479,11 +479,30 @@ export default function NotificationBell({ user, onNavigate }) {
       if (prevIdsRef.current === null) {
         prevIdsRef.current = nextIdSet
         try {
-          const greetKey = `queu:bell-greeted:${user?.user_id || user?.email || 'student'}`
-          if (!sessionStorage.getItem(greetKey)) {
+          const userEmail = String(user?.email || '').trim().toLowerCase()
+          const greetKey = `queu:bell-greeted:${user?.user_id || userEmail || 'student'}`
+          let pendingGreeting = null
+          const rawPending = sessionStorage.getItem('queu:pending-greeting')
+          if (rawPending) {
+            try {
+              const parsed = JSON.parse(rawPending)
+              if (!parsed?.email || parsed.email === userEmail) {
+                pendingGreeting = parsed
+                sessionStorage.removeItem('queu:pending-greeting')
+              }
+            } catch {
+              sessionStorage.removeItem('queu:pending-greeting')
+            }
+          }
+
+          const shouldGreet = Boolean(pendingGreeting) || !sessionStorage.getItem(greetKey)
+          if (shouldGreet) {
             sessionStorage.setItem(greetKey, '1')
             const firstName = user?.fname || 'there'
-            const greetEyebrow = `Welcome back, ${firstName}!`
+            const isNewAccount = pendingGreeting?.type === 'new'
+            const greetEyebrow = isNewAccount
+              ? `Welcome, ${firstName}!`
+              : `Welcome back, ${firstName}!`
             const queue = []
             if (penaltyCount > 0) {
               const penaltyBubble = buildPenaltyBubbleItem(nextPenalty, nextPenaltyId, greetEyebrow)
@@ -496,8 +515,10 @@ export default function NotificationBell({ user, onNavigate }) {
               queue.push({
                 notifId: null,
                 eyebrow: greetEyebrow,
-                title: 'You are all caught up',
-                text: 'Order updates and cafeteria replies will pop up right here.',
+                title: isNewAccount ? 'Your account is ready' : 'You are all caught up',
+                text: isNewAccount
+                  ? 'Browse the cafeteria menu and place your first order anytime.'
+                  : 'Order updates and cafeteria replies will pop up right here.',
                 cta: 'Browse menu',
                 orderId: null,
                 targetPage: 'menu',
