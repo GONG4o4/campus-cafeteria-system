@@ -244,6 +244,41 @@ function writeDismissedIds(storageKey, ids) {
 
 const BUBBLE_ROTATE_MS = 5000
 
+function isSessionExpiredError(err) {
+  const message = String(err?.message || err || '')
+  return /session.*expired|please log in|unauthorized|invalid.*token|token.*expired/i.test(message)
+}
+
+function isTokenExpiredClientSide() {
+  try {
+    const token = localStorage.getItem('token')
+    if (!token) return true
+    const parts = token.split('.')
+    if (parts.length !== 3) return false
+    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/')
+    const payload = JSON.parse(atob(base64))
+    if (typeof payload?.exp === 'number' && payload.exp * 1000 <= Date.now()) {
+      return true
+    }
+    return false
+  } catch {
+    return false
+  }
+}
+
+function buildSessionExpiredBubble() {
+  return {
+    notifId: 'session-expired',
+    isSessionExpired: true,
+    eyebrow: 'Session expired',
+    title: 'Your session has expired',
+    text: 'Please sign in again to continue receiving live order updates.',
+    cta: 'Sign in again',
+    orderId: null,
+    targetPage: 'login',
+  }
+}
+
 function buildBubbleItemFromNotif(notif, eyebrow = 'New update') {
   return {
     notifId: notif.id,
@@ -294,11 +329,13 @@ export default function NotificationBell({ user, onNavigate }) {
   const [open, setOpen] = useState(false)
   const [ringing, setRinging] = useState(false)
   const [detailOpen, setDetailOpen] = useState(false)
+  const [sessionExpired, setSessionExpired] = useState(false)
   const [bubbleState, setBubbleState] = useState(null)
   const wrapRef = useRef(null)
   const ringTimerRef = useRef(null)
   const prevIdsRef = useRef(null)
   const prevCountRef = useRef(null)
+  const sessionNotifiedRef = useRef(false)
   const dismissedIdsRef = useRef(dismissedIds)
   const [liveKey, setLiveKey] = useState(0)
 
@@ -365,15 +402,27 @@ export default function NotificationBell({ user, onNavigate }) {
   }, [])
 
   useEffect(() => {
-    if (!isStudent || !localStorage.getItem('token')) {
+    if (!isStudent) {
       return
     }
 
     let active = true
     let controller = null
 
+    function markSessionExpired() {
+      setSessionExpired(true)
+      if (!sessionNotifiedRef.current) {
+        sessionNotifiedRef.current = true
+        triggerRing()
+        showBubbleQueue([buildSessionExpiredBubble()])
+      }
+    }
+
     async function loadNotifications() {
-      if (!localStorage.getItem('token')) return
+      if (isTokenExpiredClientSide()) {
+        markSessionExpired()
+        return
+      }
       if (controller) controller.abort()
       controller = new AbortController()
 
@@ -384,6 +433,20 @@ export default function NotificationBell({ user, onNavigate }) {
       ])
 
       if (!active) return
+
+      const expiredFromApi = [penaltyResult, ordersResult, issuesResult].some(
+        (result) => result.status === 'rejected' && isSessionExpiredError(result.reason),
+      )
+
+      if (expiredFromApi) {
+        markSessionExpired()
+        return
+      }
+
+      if (sessionNotifiedRef.current) {
+        sessionNotifiedRef.current = false
+      }
+      setSessionExpired(false)
 
       const nextPenalty = penaltyResult.status === 'fulfilled' ? penaltyResult.value : null
       const nextOrders =
@@ -564,9 +627,10 @@ export default function NotificationBell({ user, onNavigate }) {
   ]
     .filter((notif) => !dismissedSet.has(notif.id))
     .sort((a, b) => a.priority - b.priority)
-  const totalCount = (hasPenaltyAlert ? 1 : 0) + orderNotifications.length
+  const totalCount =
+    (sessionExpired ? 1 : 0) + (hasPenaltyAlert ? 1 : 0) + orderNotifications.length
   const hasReadyOrder = orderNotifications.some((n) => n.tone === 'ready')
-  const hasUrgentOrder = orderNotifications.some((n) => n.tone === 'restricted')
+  const hasUrgentOrder = sessionExpired || orderNotifications.some((n) => n.tone === 'restricted')
 
   const badgeText = totalCount > 9 ? '9+' : totalCount > 0 ? String(totalCount) : ''
   const progressPercent = Math.min(100, Math.round((recentCount / Math.max(1, threshold)) * 100))
@@ -604,6 +668,22 @@ export default function NotificationBell({ user, onNavigate }) {
     }
     setOpen(false)
     setDetailOpen(true)
+  }
+
+  function handleSignInAgain() {
+    setOpen(false)
+    setBubbleState(null)
+    try {
+      localStorage.removeItem('token')
+      localStorage.removeItem('user')
+    } catch {
+      // ignore storage errors
+    }
+    if (typeof window !== 'undefined') {
+      window.location.assign('/login')
+    } else {
+      onNavigate?.('login')
+    }
   }
 
   function handleOpenOrder(orderId, notifId = null) {
@@ -656,8 +736,11 @@ export default function NotificationBell({ user, onNavigate }) {
                 const targetNotifId = activeBubble.notifId
                 const targetPage = activeBubble.targetPage || 'orders'
                 const isPenaltyBubble = Boolean(activeBubble.isPenalty)
+                const isExpiredBubble = Boolean(activeBubble.isSessionExpired)
                 setBubbleState(null)
-                if (isPenaltyBubble) {
+                if (isExpiredBubble) {
+                  handleSignInAgain()
+                } else if (isPenaltyBubble) {
                   handleOpenDetail(true)
                 } else if (targetOrderId) {
                   handleOpenOrder(targetOrderId, targetNotifId)
@@ -706,21 +789,46 @@ export default function NotificationBell({ user, onNavigate }) {
                         : 'notif-status-pill notif-status-pill--clear'
                 }
               >
-                {restriction
-                  ? 'Restricted'
-                  : hasUrgentOrder
-                    ? 'Action needed'
-                    : hasReadyOrder
-                      ? 'Order ready'
-                      : totalCount > 0
-                        ? `${totalCount} ${totalCount === 1 ? 'update' : 'updates'}`
-                        : 'All clear'}
+                {sessionExpired
+                  ? 'Session expired'
+                  : restriction
+                    ? 'Restricted'
+                    : hasUrgentOrder
+                      ? 'Action needed'
+                      : hasReadyOrder
+                        ? 'Order ready'
+                        : totalCount > 0
+                          ? `${totalCount} ${totalCount === 1 ? 'update' : 'updates'}`
+                          : 'All clear'}
               </span>
             </div>
 
             <div className="notif-dropdown-body">
               {totalCount > 0 ? (
                 <div className="notif-list">
+                  {sessionExpired && (
+                    <button
+                      type="button"
+                      className="notif-item notif-item--restricted"
+                      onClick={handleSignInAgain}
+                    >
+                      <span className="notif-item-icon" aria-hidden="true">
+                        <ShieldAlert size={19} strokeWidth={2} />
+                      </span>
+                      <span className="notif-item-content">
+                        <strong>Your session has expired</strong>
+                        <span className="notif-item-text">
+                          Please sign in again to keep receiving live order updates and manage your
+                          orders.
+                        </span>
+                        <span className="notif-item-cta">
+                          Sign in again
+                          <ChevronRight size={14} strokeWidth={2.2} aria-hidden="true" />
+                        </span>
+                      </span>
+                    </button>
+                  )}
+
                   {hasPenaltyAlert && (
                     <button
                       type="button"
