@@ -604,8 +604,19 @@ export default function NotificationBell({ user, onNavigate }) {
     }
   }, [open])
 
+  const isSuspended = Boolean(status?.active_restriction)
+
   useEffect(() => {
-    if (!detailOpen) return
+    if (!isSuspended) return
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      document.body.style.overflow = previousOverflow
+    }
+  }, [isSuspended])
+
+  useEffect(() => {
+    if (!detailOpen || isSuspended) return
 
     const opener = document.activeElement
     const unregister = registerModal('notif-detail-modal', () => setDetailOpen(false))
@@ -615,7 +626,7 @@ export default function NotificationBell({ user, onNavigate }) {
         opener.focus()
       }
     }
-  }, [detailOpen])
+  }, [detailOpen, isSuspended])
 
   useEffect(() => {
     return () => {
@@ -939,36 +950,42 @@ export default function NotificationBell({ user, onNavigate }) {
         )}
       </div>
 
-      {detailOpen &&
+      {(detailOpen || isSuspended) &&
         createPortal(
           <div
-            className="notif-modal-backdrop"
+            className={`notif-modal-backdrop${isSuspended ? ' notif-modal-backdrop--lockout' : ''}`}
             role="presentation"
             onClick={(event) => {
-              if (event.target === event.currentTarget) {
+              if (!isSuspended && event.target === event.currentTarget) {
                 setDetailOpen(false)
               }
             }}
           >
             <div
               className="notif-modal"
-              role="dialog"
+              role="alertdialog"
               aria-modal="true"
               aria-labelledby="notif-modal-title"
             >
               <div className="notif-modal-header">
                 <div>
-                  <p className="notif-modal-eyebrow">Account Standing</p>
-                  <h2 id="notif-modal-title">Violations & Penalties</h2>
+                  <p className="notif-modal-eyebrow">
+                    {isSuspended ? 'Account Suspended' : 'Account Standing'}
+                  </p>
+                  <h2 id="notif-modal-title">
+                    {isSuspended ? 'Access Temporarily Suspended' : 'Violations & Penalties'}
+                  </h2>
                 </div>
-                <button
-                  type="button"
-                  className="notif-modal-close"
-                  aria-label="Close violations and penalties dialog"
-                  onClick={() => setDetailOpen(false)}
-                >
-                  <X size={18} strokeWidth={2.2} aria-hidden="true" />
-                </button>
+                {!isSuspended && (
+                  <button
+                    type="button"
+                    className="notif-modal-close"
+                    aria-label="Close violations and penalties dialog"
+                    onClick={() => setDetailOpen(false)}
+                  >
+                    <X size={18} strokeWidth={2.2} aria-hidden="true" />
+                  </button>
+                )}
               </div>
 
               <div className="notif-modal-body">
@@ -994,14 +1011,14 @@ export default function NotificationBell({ user, onNavigate }) {
                     <div>
                       <h3>
                         {restriction
-                          ? 'Ordering is currently paused'
+                          ? 'Your account is temporarily suspended'
                           : recentCount > 0
                             ? 'Pickup warning active'
                             : 'Account in good standing'}
                       </h3>
                       <p>
                         {restriction
-                          ? `Your account cannot place new orders until ${formatDateTime(restriction.ends_at)}. You can still browse the menu.`
+                          ? `You committed ${recentCount} of ${threshold} allowed no-show violations within ${windowDays} days. You cannot browse the site or place orders until ${formatDateTime(restriction.ends_at)}.`
                           : recentCount > 0
                             ? `You have ${recentCount} of ${threshold} allowed no-shows in the last ${windowDays} days.`
                             : `You have 0 no-shows in the last ${windowDays} days.`}
@@ -1148,14 +1165,29 @@ export default function NotificationBell({ user, onNavigate }) {
                 </section>
               </div>
 
-              <div className="notif-modal-footer">
-                <button
-                  type="button"
-                  className="notif-modal-done"
-                  onClick={() => setDetailOpen(false)}
-                >
-                  Close
-                </button>
+              <div className={`notif-modal-footer${isSuspended ? ' notif-modal-footer--lockout' : ''}`}>
+                {isSuspended ? (
+                  <>
+                    <p className="notif-lockout-note">
+                      Browsing and ordering are disabled until your suspension is lifted.
+                    </p>
+                    <button
+                      type="button"
+                      className="notif-modal-done"
+                      onClick={handleSignInAgain}
+                    >
+                      Log out
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    className="notif-modal-done"
+                    onClick={() => setDetailOpen(false)}
+                  >
+                    Close
+                  </button>
+                )}
               </div>
             </div>
           </div>,

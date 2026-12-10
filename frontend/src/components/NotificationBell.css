@@ -911,3 +911,26 @@
     right: 60px;
   }
 }
+
+.notif-modal-backdrop--lockout {
+  background: rgba(12, 12, 16, 0.86);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  z-index: 2000;
+}
+
+.notif-modal-footer--lockout {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.notif-lockout-note {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--queu-muted);
+  flex: 1;
+  min-width: 200px;
+}
