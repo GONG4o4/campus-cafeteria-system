@@ -1,4 +1,3 @@
-import { RefreshCw } from 'lucide-react'
 import OrderCard from '../components/orders/OrderCard'
 import OrderFilters from '../components/orders/OrderFilters'
 import { useOrderHistory } from '../hooks/useOrderHistory'
@@ -246,26 +245,23 @@ async function confirmCancelOrder() {
           <h1>Order history</h1>
           <p>View your orders and pickup status.</p>
         </div>
-        <Button variant="secondary" onClick={refreshOrders} disabled={loading}>
-          <RefreshCw size={15} strokeWidth={2} aria-hidden="true" />
-          {loading ? 'Refreshing...' : 'Refresh orders'}
-        </Button>
       </div>
       {error && (
         <Alert error>
-          {error} Use Refresh orders to retry.
+          {error}{' '}
+          <Button variant="secondary" onClick={refreshOrders} disabled={loading}>
+            Try again
+          </Button>
         </Alert>
       )}
       {!error && issuesError && (
-        <Alert error>
-          {issuesError} Use Refresh orders to retry.
-        </Alert>
+        <Alert error>{issuesError}</Alert>
       )}
 
       {loading && <Loading variant="rows" count={4}>Loading your orders...</Loading>}
       {lastUpdated && (
         <p className="orders-updated">
-          Last updated: {updatedTime}. Refresh to check the latest status.
+          Live updates active {'\u00b7'} Last synced {updatedTime}
         </p>
       )}
 
