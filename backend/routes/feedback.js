@@ -43,8 +43,8 @@ const FEEDBACK_COLUMNS = `
     f.rating,
     f.order_id,
     f.status,
-    TO_CHAR(f.created_at, 'YYYY-MM-DD"T"HH24:MI:SS') AS created_at,
-    TO_CHAR(f.resolved_at, 'YYYY-MM-DD"T"HH24:MI:SS') AS resolved_at`;
+    TO_CHAR((f.created_at AT TIME ZONE current_setting('TimeZone')) AT TIME ZONE 'Asia/Manila', 'YYYY-MM-DD"T"HH24:MI:SS') AS created_at,
+    TO_CHAR((f.resolved_at AT TIME ZONE current_setting('TimeZone')) AT TIME ZONE 'Asia/Manila', 'YYYY-MM-DD"T"HH24:MI:SS') AS resolved_at`;
 
 router.use(authenticateToken);
 

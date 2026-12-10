@@ -91,8 +91,8 @@ async function getPolicy(db) {
 async function findActiveRestriction(db, userId) {
     const result = await db.query(
         `SELECT restriction_id, reason,
-                TO_CHAR(starts_at, ${TIME_FORMAT}) AS starts_at,
-                TO_CHAR(ends_at, ${TIME_FORMAT}) AS ends_at
+                TO_CHAR((starts_at AT TIME ZONE current_setting('TimeZone')) AT TIME ZONE 'Asia/Manila', ${TIME_FORMAT}) AS starts_at,
+                TO_CHAR((ends_at AT TIME ZONE current_setting('TimeZone')) AT TIME ZONE 'Asia/Manila', ${TIME_FORMAT}) AS ends_at
          FROM customer_restrictions
          WHERE user_id = $1
            AND status = 'active'
@@ -208,7 +208,7 @@ async function markOrderNoShow(client, orderId, staffUserId, options = {}) {
         `INSERT INTO no_show_records (order_id, user_id, recorded_by, offense_count, policy_result)
          VALUES ($1, $2, $3, $4, $5)
          ON CONFLICT (order_id) DO NOTHING
-         RETURNING no_show_id, TO_CHAR(recorded_at, ${TIME_FORMAT}) AS recorded_at`,
+         RETURNING no_show_id, TO_CHAR((recorded_at AT TIME ZONE current_setting('TimeZone')) AT TIME ZONE 'Asia/Manila', ${TIME_FORMAT}) AS recorded_at`,
         [orderId, order.user_id, staffUserId, offenseCount, policyResult]
     );
 
@@ -237,8 +237,8 @@ async function markOrderNoShow(client, orderId, staffUserId, options = {}) {
             `INSERT INTO customer_restrictions (user_id, no_show_id, reason, starts_at, ends_at)
              VALUES ($1, $2, $3, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP + make_interval(days => $4))
              RETURNING restriction_id, reason,
-                       TO_CHAR(starts_at, ${TIME_FORMAT}) AS starts_at,
-                       TO_CHAR(ends_at, ${TIME_FORMAT}) AS ends_at`,
+                       TO_CHAR((starts_at AT TIME ZONE current_setting('TimeZone')) AT TIME ZONE 'Asia/Manila', ${TIME_FORMAT}) AS starts_at,
+                       TO_CHAR((ends_at AT TIME ZONE current_setting('TimeZone')) AT TIME ZONE 'Asia/Manila', ${TIME_FORMAT}) AS ends_at`,
             [order.user_id, noShow.no_show_id, reason, policy.restriction_days]
         );
 

@@ -188,7 +188,7 @@ async function createIssue(client, userId, orderId, report) {
 
     const order = await client.query(
         `SELECT o.order_id, o.status, o.picked_up_at,
-                TO_CHAR(o.picked_up_at + make_interval(mins => $3), ${TIME_FORMAT}) AS report_until,
+                ${toManila("o.picked_up_at + make_interval(mins => $3)")} AS report_until,
                 CURRENT_TIMESTAMP::timestamp <= o.picked_up_at + make_interval(mins => $3) AS in_window
          FROM orders o
          WHERE o.order_id = $1 AND o.user_id = $2

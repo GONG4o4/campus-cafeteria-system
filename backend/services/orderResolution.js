@@ -232,7 +232,7 @@ async function listPendingResolutions(db) {
                 p.review_reason,
                 p.checkout_session_id,
                 p.reference_number,
-                TO_CHAR(p.updated_at, ${ISO}) AS opened_at
+                TO_CHAR((p.updated_at AT TIME ZONE current_setting('TimeZone')) AT TIME ZONE 'Asia/Manila', ${ISO}) AS opened_at
          FROM payments p
          WHERE p.status = 'manual_review'
          ORDER BY p.updated_at ASC`

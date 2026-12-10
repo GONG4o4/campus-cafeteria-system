@@ -59,7 +59,7 @@ router.get('/orders', requireRole('cafeteria_staff', 'super_admin'), async (req,
         ns.offense_count AS no_show_offense_count,
         policy.offense_threshold AS no_show_offense_threshold,
         ns.policy_result AS no_show_policy_result,
-        TO_CHAR(cr.ends_at, 'YYYY-MM-DD"T"HH24:MI:SS') AS restriction_ends_at,
+        TO_CHAR((cr.ends_at AT TIME ZONE current_setting('TimeZone')) AT TIME ZONE 'Asia/Manila', 'YYYY-MM-DD"T"HH24:MI:SS') AS restriction_ends_at,
         COALESCE((
           SELECT json_agg(
             json_build_object(

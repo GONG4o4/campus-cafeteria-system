@@ -14,8 +14,8 @@ const listSelect = `
            d.status,
            o.queue_number,
            TO_CHAR(o.order_date, 'YYYY-MM-DD') AS order_date,
-           TO_CHAR(n.recorded_at, ${TIME_FORMAT}) AS no_show_recorded_at,
-           TO_CHAR(d.discarded_at, ${TIME_FORMAT}) AS discarded_at,
+           TO_CHAR((n.recorded_at AT TIME ZONE current_setting('TimeZone')) AT TIME ZONE 'Asia/Manila', ${TIME_FORMAT}) AS no_show_recorded_at,
+           TO_CHAR((d.discarded_at AT TIME ZONE current_setting('TimeZone')) AT TIME ZONE 'Asia/Manila', ${TIME_FORMAT}) AS discarded_at,
            d.discarded_by,
            NULLIF(TRIM(CONCAT(s.fname, ' ', s.lname)), '') AS discarded_by_name,
            COALESCE((
@@ -93,7 +93,7 @@ async function confirmDiscarded(client, orderId, staffUserId) {
              discarded_by = $2
          WHERE order_id = $1 AND status = 'pending'
          RETURNING order_id, status, discarded_by,
-                   TO_CHAR(discarded_at, ${TIME_FORMAT}) AS discarded_at`,
+                   TO_CHAR((discarded_at AT TIME ZONE current_setting('TimeZone')) AT TIME ZONE 'Asia/Manila', ${TIME_FORMAT}) AS discarded_at`,
         [orderId, staffUserId]
     );
 
