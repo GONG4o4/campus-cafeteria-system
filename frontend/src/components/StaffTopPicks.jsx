@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { RefreshCw, Sparkles } from 'lucide-react'
+import { RefreshCw } from 'lucide-react'
 import Button from './ui/Button'
 import { Alert, Loading } from './ui/Feedback'
 import MealImage from './menu/MealImage'
@@ -44,9 +44,6 @@ export default function StaffTopPicks({ refreshKey, onNavigate }) {
         <h2 id="staff-top-picks-heading">
           Top <span className="staff-heading-accent">Picks</span> on the customer menu
         </h2>
-        <span className="staff-count-icon" aria-hidden="true">
-          <Sparkles size={16} />
-        </span>
       </div>
       <p className="staff-top-picks-intro">
         Featured meals first, then this month's best sellers. Only available meals are shown. Change
