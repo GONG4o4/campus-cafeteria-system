@@ -242,6 +242,44 @@ function writeDismissedIds(storageKey, ids) {
   }
 }
 
+const BUBBLE_ROTATE_MS = 5000
+
+function buildBubbleItemFromNotif(notif, eyebrow = 'New update') {
+  return {
+    notifId: notif.id,
+    eyebrow,
+    title: notif.title,
+    text: notif.text,
+    cta: notif.cta || 'View in My orders',
+    orderId: notif.orderId || null,
+    targetPage: 'orders',
+  }
+}
+
+function buildPenaltyBubbleItem(penalty, penaltyId, eyebrow = 'Account alert') {
+  if (!penalty || !penaltyId) return null
+  const restriction = penalty.active_restriction || null
+  const recentCount = penalty.recent_no_show_count || 0
+  const threshold = penalty.offense_threshold || 3
+  const windowDays = penalty.offense_window_days || 30
+  const restrictionDays = penalty.restriction_days || 7
+
+  return {
+    notifId: penaltyId,
+    isPenalty: true,
+    eyebrow,
+    title: restriction
+      ? 'Ordering is paused on your account'
+      : 'Please pick up your orders on time',
+    text: restriction
+      ? `Paused until ${formatDateTime(restriction.ends_at)} (${recentCount} uncollected ${recentCount === 1 ? 'order' : 'orders'} in the last ${windowDays} days).`
+      : `You have ${recentCount} of ${threshold} allowed no-shows in the last ${windowDays} days. Reaching ${threshold} pauses ordering for ${restrictionDays} days.`,
+    cta: 'View violation details & penalties',
+    orderId: null,
+    targetPage: 'orders',
+  }
+}
+
 export default function NotificationBell({ user, onNavigate }) {
   const storageKey = getDismissedStorageKey(user)
   const [status, setStatus] = useState(null)
@@ -256,10 +294,9 @@ export default function NotificationBell({ user, onNavigate }) {
   const [open, setOpen] = useState(false)
   const [ringing, setRinging] = useState(false)
   const [detailOpen, setDetailOpen] = useState(false)
-  const [bubble, setBubble] = useState(null)
+  const [bubbleState, setBubbleState] = useState(null)
   const wrapRef = useRef(null)
   const ringTimerRef = useRef(null)
-  const bubbleTimerRef = useRef(null)
   const prevIdsRef = useRef(null)
   const prevCountRef = useRef(null)
   const dismissedIdsRef = useRef(dismissedIds)
@@ -284,13 +321,29 @@ export default function NotificationBell({ user, onNavigate }) {
     [storageKey],
   )
 
-  const showBubble = useCallback((nextBubble) => {
-    setBubble(nextBubble)
-    if (bubbleTimerRef.current) clearTimeout(bubbleTimerRef.current)
-    bubbleTimerRef.current = setTimeout(() => {
-      setBubble(null)
-    }, 7500)
+  const showBubbleQueue = useCallback((items) => {
+    if (!Array.isArray(items) || items.length === 0) {
+      setBubbleState(null)
+      return
+    }
+    setBubbleState({ items, index: 0 })
   }, [])
+
+  useEffect(() => {
+    if (!bubbleState || open) return
+
+    const timer = setTimeout(() => {
+      setBubbleState((current) => {
+        if (!current) return null
+        if (current.index + 1 < current.items.length) {
+          return { ...current, index: current.index + 1 }
+        }
+        return null
+      })
+    }, BUBBLE_ROTATE_MS)
+
+    return () => clearTimeout(timer)
+  }, [bubbleState, open])
 
   const isStudent = Boolean(user && user.role === 'student')
 
@@ -367,39 +420,57 @@ export default function NotificationBell({ user, onNavigate }) {
           if (!sessionStorage.getItem(greetKey)) {
             sessionStorage.setItem(greetKey, '1')
             const firstName = user?.fname || 'there'
-            const top = allLiveNotifs[0]
-            showBubble({
-              notifId: top?.id || null,
-              eyebrow: `Welcome back, ${firstName}!`,
-              title: top ? top.title : 'You are all caught up',
-              text: top
-                ? top.text
-                : 'Order updates and cafeteria replies will pop up right here.',
-              cta: top ? top.cta : 'Browse menu',
-              orderId: top?.orderId || null,
-              targetPage: top ? 'orders' : 'menu',
-            })
+            const greetEyebrow = `Welcome back, ${firstName}!`
+            const queue = []
+            if (penaltyCount > 0) {
+              const penaltyBubble = buildPenaltyBubbleItem(nextPenalty, nextPenaltyId, greetEyebrow)
+              if (penaltyBubble) queue.push(penaltyBubble)
+            }
+            for (const item of allLiveNotifs) {
+              queue.push(buildBubbleItemFromNotif(item, greetEyebrow))
+            }
+            if (queue.length === 0) {
+              queue.push({
+                notifId: null,
+                eyebrow: greetEyebrow,
+                title: 'You are all caught up',
+                text: 'Order updates and cafeteria replies will pop up right here.',
+                cta: 'Browse menu',
+                orderId: null,
+                targetPage: 'menu',
+              })
+            }
+            showBubbleQueue(queue)
             triggerRing()
           }
         } catch {
           // ignore storage errors
         }
       } else {
-        const brandNew = allLiveNotifs.find((item) => !prevIdsRef.current.has(item.id))
+        const brandNewItems = allLiveNotifs.filter((item) => !prevIdsRef.current.has(item.id))
         prevIdsRef.current = nextIdSet
-        if (brandNew) {
+        if (brandNewItems.length > 0) {
           triggerRing()
-          showBubble({
-            notifId: brandNew.id,
-            eyebrow: 'New update',
-            title: brandNew.title,
-            text: brandNew.text,
-            cta: brandNew.cta || 'View in My orders',
-            orderId: brandNew.orderId || null,
-            targetPage: 'orders',
-          })
+          const queue = []
+          if (penaltyCount > 0) {
+            const penaltyBubble = buildPenaltyBubbleItem(nextPenalty, nextPenaltyId, 'Account alert')
+            if (penaltyBubble) queue.push(penaltyBubble)
+          }
+          for (const item of allLiveNotifs) {
+            queue.push(buildBubbleItemFromNotif(item, 'New update'))
+          }
+          showBubbleQueue(queue)
         } else if (prevCountRef.current !== null && totalNow > prevCountRef.current) {
           triggerRing()
+          if (penaltyCount > 0) {
+            const queue = []
+            const penaltyBubble = buildPenaltyBubbleItem(nextPenalty, nextPenaltyId, 'Account alert')
+            if (penaltyBubble) queue.push(penaltyBubble)
+            for (const item of allLiveNotifs) {
+              queue.push(buildBubbleItemFromNotif(item, 'Update'))
+            }
+            showBubbleQueue(queue)
+          }
         }
       }
       prevCountRef.current = totalNow
@@ -429,7 +500,7 @@ export default function NotificationBell({ user, onNavigate }) {
       window.removeEventListener('focus', loadNotifications)
       document.removeEventListener('visibilitychange', handleVisibility)
     }
-  }, [isStudent, user?.user_id, user?.email, user?.fname, triggerRing, showBubble, liveKey])
+  }, [isStudent, user?.user_id, user?.email, user?.fname, triggerRing, showBubbleQueue, liveKey])
 
   useEffect(() => {
     if (!open) return
@@ -516,8 +587,13 @@ export default function NotificationBell({ user, onNavigate }) {
         ? 'notif-bell-badge notif-bell-badge--ready'
         : 'notif-bell-badge'
 
+  const activeBubble =
+    bubbleState && bubbleState.items[bubbleState.index]
+      ? bubbleState.items[bubbleState.index]
+      : null
+
   function handleToggle() {
-    setBubble(null)
+    setBubbleState(null)
     triggerRing()
     setOpen((prev) => !prev)
   }
@@ -569,17 +645,21 @@ export default function NotificationBell({ user, onNavigate }) {
           )}
         </button>
 
-        {bubble && !open && (
+        {activeBubble && !open && (
           <div className="notif-bell-popup" role="status" aria-live="polite">
             <button
+              key={activeBubble.notifId || bubbleState.index}
               type="button"
               className="notif-bell-popup-body"
               onClick={() => {
-                const targetOrderId = bubble.orderId
-                const targetNotifId = bubble.notifId
-                const targetPage = bubble.targetPage || 'orders'
-                setBubble(null)
-                if (targetOrderId) {
+                const targetOrderId = activeBubble.orderId
+                const targetNotifId = activeBubble.notifId
+                const targetPage = activeBubble.targetPage || 'orders'
+                const isPenaltyBubble = Boolean(activeBubble.isPenalty)
+                setBubbleState(null)
+                if (isPenaltyBubble) {
+                  handleOpenDetail(true)
+                } else if (targetOrderId) {
                   handleOpenOrder(targetOrderId, targetNotifId)
                 } else {
                   if (targetNotifId) dismissNotification(targetNotifId)
@@ -587,18 +667,23 @@ export default function NotificationBell({ user, onNavigate }) {
                 }
               }}
             >
-              <span className="notif-bell-popup-eyebrow">{bubble.eyebrow}</span>
-              <strong className="notif-bell-popup-title">{bubble.title}</strong>
-              <span className="notif-bell-popup-text">{bubble.text}</span>
+              <span className="notif-bell-popup-eyebrow">
+                {activeBubble.eyebrow}
+                {bubbleState.items.length > 1
+                  ? ` · ${bubbleState.index + 1} of ${bubbleState.items.length}`
+                  : ''}
+              </span>
+              <strong className="notif-bell-popup-title">{activeBubble.title}</strong>
+              <span className="notif-bell-popup-text">{activeBubble.text}</span>
               <span className="notif-bell-popup-cta">
-                {bubble.cta}
+                {activeBubble.cta}
                 <ChevronRight size={13} strokeWidth={2.4} aria-hidden="true" />
               </span>
             </button>
             <button
               type="button"
               className="notif-bell-popup-close"
-              onClick={() => setBubble(null)}
+              onClick={() => setBubbleState(null)}
               aria-label="Dismiss notification"
             >
               <X size={14} strokeWidth={2.2} aria-hidden="true" />

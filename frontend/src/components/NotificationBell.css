@@ -826,6 +826,17 @@
   transform: rotate(45deg);
 }
 
+@keyframes notifBubbleSwap {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 .notif-bell-popup-body {
   display: flex;
   flex-direction: column;
@@ -839,6 +850,7 @@
   font: inherit;
   text-align: left;
   cursor: pointer;
+  animation: notifBubbleSwap var(--motion-base, 260ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)) backwards;
 }
 
 .notif-bell-popup-eyebrow {
