@@ -790,3 +790,112 @@
     animation: none;
   }
 }
+
+/* Live Speech-Bubble Popup anchored directly below the Notification Bell */
+.notif-bell-popup {
+  position: absolute;
+  top: calc(100% + 12px);
+  right: -8px;
+  z-index: 120;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: min(310px, calc(100vw - 24px));
+  padding: 12px 14px;
+  border: 1px solid var(--queu-border);
+  border-top: 3px solid var(--queu-crimson);
+  border-radius: 16px;
+  background: var(--queu-surface);
+  color: var(--queu-ink);
+  box-shadow:
+    0 16px 38px rgba(18, 18, 26, 0.18),
+    0 4px 12px rgba(166, 27, 48, 0.12);
+  animation: queu-notif-pop 280ms var(--ease-spring, cubic-bezier(0.34, 1.56, 0.64, 1)) backwards;
+}
+
+.notif-bell-popup::before {
+  content: '';
+  position: absolute;
+  top: -8px;
+  right: 20px;
+  width: 14px;
+  height: 14px;
+  background: var(--queu-surface);
+  border-top: 2px solid var(--queu-crimson);
+  border-left: 2px solid var(--queu-crimson);
+  transform: rotate(45deg);
+}
+
+.notif-bell-popup-body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.notif-bell-popup-eyebrow {
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--queu-crimson);
+}
+
+.notif-bell-popup-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--queu-ink);
+}
+
+.notif-bell-popup-text {
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--queu-muted);
+}
+
+.notif-bell-popup-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-top: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--queu-crimson);
+}
+
+.notif-bell-popup-close {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: var(--queu-surface-muted);
+  color: var(--queu-muted);
+  cursor: pointer;
+}
+
+.notif-bell-popup-close:hover {
+  color: var(--queu-ink);
+}
+
+@media (max-width: 600px) {
+  .notif-bell-popup {
+    right: -48px;
+  }
+  .notif-bell-popup::before {
+    right: 60px;
+  }
+}

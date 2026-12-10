@@ -211,10 +211,21 @@ export default function NotificationBell({ user, onNavigate }) {
   const [open, setOpen] = useState(false)
   const [ringing, setRinging] = useState(false)
   const [detailOpen, setDetailOpen] = useState(false)
+  const [bubble, setBubble] = useState(null)
   const wrapRef = useRef(null)
   const ringTimerRef = useRef(null)
+  const bubbleTimerRef = useRef(null)
+  const prevIdsRef = useRef(null)
   const prevCountRef = useRef(null)
   const [liveKey, setLiveKey] = useState(0)
+
+  const showBubble = useCallback((nextBubble) => {
+    setBubble(nextBubble)
+    if (bubbleTimerRef.current) clearTimeout(bubbleTimerRef.current)
+    bubbleTimerRef.current = setTimeout(() => {
+      setBubble(null)
+    }, 7500)
+  }, [])
 
   const isStudent = Boolean(user && user.role === 'student')
 
@@ -274,12 +285,51 @@ export default function NotificationBell({ user, onNavigate }) {
         nextPenalty && (nextPenalty.active_restriction || nextPenalty.recent_no_show_count > 0)
           ? 1
           : 0
-      const orderCount = nextOrders ? buildOrderNotifications(nextOrders).length : 0
-      const issueCount = nextIssues ? buildIssueNotifications(nextIssues).length : 0
-      const totalNow = penaltyCount + orderCount + issueCount
+      const orderNotifs = nextOrders ? buildOrderNotifications(nextOrders) : []
+      const issueNotifs = nextIssues ? buildIssueNotifications(nextIssues) : []
+      const allLiveNotifs = [...issueNotifs, ...orderNotifs].sort((a, b) => a.priority - b.priority)
+      const totalNow = penaltyCount + allLiveNotifs.length
+      const nextIdSet = new Set(allLiveNotifs.map((item) => item.id))
 
-      if (prevCountRef.current !== null && totalNow > prevCountRef.current) {
-        triggerRing()
+      if (prevIdsRef.current === null) {
+        prevIdsRef.current = nextIdSet
+        try {
+          const greetKey = `queu:bell-greeted:${user?.user_id || user?.email || 'student'}`
+          if (!sessionStorage.getItem(greetKey)) {
+            sessionStorage.setItem(greetKey, '1')
+            const firstName = user?.fname || 'there'
+            const top = allLiveNotifs[0]
+            showBubble({
+              eyebrow: `Welcome back, ${firstName}!`,
+              title: top ? top.title : 'You are all caught up',
+              text: top
+                ? top.text
+                : 'Order updates and cafeteria replies will pop up right here.',
+              cta: top ? top.cta : 'Browse menu',
+              orderId: top?.orderId || null,
+              targetPage: top ? 'orders' : 'menu',
+            })
+            triggerRing()
+          }
+        } catch {
+          // ignore storage errors
+        }
+      } else {
+        const brandNew = allLiveNotifs.find((item) => !prevIdsRef.current.has(item.id))
+        prevIdsRef.current = nextIdSet
+        if (brandNew) {
+          triggerRing()
+          showBubble({
+            eyebrow: 'New update',
+            title: brandNew.title,
+            text: brandNew.text,
+            cta: brandNew.cta || 'View in My orders',
+            orderId: brandNew.orderId || null,
+            targetPage: 'orders',
+          })
+        } else if (prevCountRef.current !== null && totalNow > prevCountRef.current) {
+          triggerRing()
+        }
       }
       prevCountRef.current = totalNow
     }
@@ -308,7 +358,7 @@ export default function NotificationBell({ user, onNavigate }) {
       window.removeEventListener('focus', loadNotifications)
       document.removeEventListener('visibilitychange', handleVisibility)
     }
-  }, [isStudent, user?.user_id, triggerRing, liveKey])
+  }, [isStudent, user?.user_id, user?.email, user?.fname, triggerRing, showBubble, liveKey])
 
   useEffect(() => {
     if (!open) return
@@ -389,6 +439,7 @@ export default function NotificationBell({ user, onNavigate }) {
         : 'notif-bell-badge'
 
   function handleToggle() {
+    setBubble(null)
     triggerRing()
     setOpen((prev) => !prev)
   }
@@ -433,6 +484,41 @@ export default function NotificationBell({ user, onNavigate }) {
             </span>
           )}
         </button>
+
+        {bubble && !open && (
+          <div className="notif-bell-popup" role="status" aria-live="polite">
+            <button
+              type="button"
+              className="notif-bell-popup-body"
+              onClick={() => {
+                const targetOrderId = bubble.orderId
+                const targetPage = bubble.targetPage || 'orders'
+                setBubble(null)
+                if (targetOrderId) {
+                  handleOpenOrder(targetOrderId)
+                } else {
+                  onNavigate?.(targetPage)
+                }
+              }}
+            >
+              <span className="notif-bell-popup-eyebrow">{bubble.eyebrow}</span>
+              <strong className="notif-bell-popup-title">{bubble.title}</strong>
+              <span className="notif-bell-popup-text">{bubble.text}</span>
+              <span className="notif-bell-popup-cta">
+                {bubble.cta}
+                <ChevronRight size={13} strokeWidth={2.4} aria-hidden="true" />
+              </span>
+            </button>
+            <button
+              type="button"
+              className="notif-bell-popup-close"
+              onClick={() => setBubble(null)}
+              aria-label="Dismiss notification"
+            >
+              <X size={14} strokeWidth={2.2} aria-hidden="true" />
+            </button>
+          </div>
+        )}
 
         {open && (
           <div className="notif-dropdown" role="region" aria-label="Account notifications">
