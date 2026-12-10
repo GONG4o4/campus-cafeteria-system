@@ -334,59 +334,50 @@ export default function Menu({ onAdd, onNavigate, isLoggedIn = true, cart = [] }
       )}
 
       {!error && items.length > 0 && (
-        <div className="menu-search">
-          <label htmlFor="menu-search-input">Search meals</label>
-          <div className="menu-search-field">
-            <Search size={17} strokeWidth={2} className="menu-search-icon" aria-hidden="true" />
-            <input
-              id="menu-search-input"
-              type="search"
-              placeholder="Type a meal name"
-              value={searchTerm}
-              onChange={(event) => setSearchTerm(event.target.value)}
-            />
+        <div className="menu-controls-bar">
+          <div className="menu-search">
+            <label htmlFor="menu-search-input">Search meals</label>
+            <div className="menu-search-field">
+              <Search size={17} strokeWidth={2} className="menu-search-icon" aria-hidden="true" />
+              <input
+                id="menu-search-input"
+                type="search"
+                placeholder="Type a meal name"
+                value={searchTerm}
+                onChange={(event) => setSearchTerm(event.target.value)}
+              />
+            </div>
           </div>
-        </div>
-      )}
 
-      {!error && items.length > 0 && (
-        <div className="menu-filter" role="group" aria-label="Filter by availability">
-          <button
-            type="button"
-            aria-pressed={availabilityFilter === 'all'}
-            onClick={() => setAvailabilityFilter('all')}
-          >
-            All meals
-          </button>
-          <button
-            type="button"
-            aria-pressed={availabilityFilter === 'available'}
-            onClick={() => setAvailabilityFilter('available')}
-          >
-            Available only
-          </button>
-        </div>
-      )}
+          <div className="menu-dropdown-filters">
+            <div className="menu-select-field">
+              <label htmlFor="menu-availability-select">Availability</label>
+              <select
+                id="menu-availability-select"
+                value={availabilityFilter}
+                onChange={(event) => setAvailabilityFilter(event.target.value)}
+              >
+                <option value="all">All meals</option>
+                <option value="available">Available only</option>
+              </select>
+            </div>
 
-      {!error && items.length > 0 && (
-        <div className="menu-filter menu-filter--categories" role="group" aria-label="Filter by category">
-          <button
-            type="button"
-            aria-pressed={categoryFilter === 'all'}
-            onClick={() => setCategoryFilter('all')}
-          >
-            All categories
-          </button>
-          {categories.map((category) => (
-            <button
-              key={category.value}
-              type="button"
-              aria-pressed={categoryFilter === category.value}
-              onClick={() => setCategoryFilter(category.value)}
-            >
-              {category.label}
-            </button>
-          ))}
+            <div className="menu-select-field">
+              <label htmlFor="menu-category-select">Category</label>
+              <select
+                id="menu-category-select"
+                value={categoryFilter}
+                onChange={(event) => setCategoryFilter(event.target.value)}
+              >
+                <option value="all">All categories</option>
+                {categories.map((category) => (
+                  <option key={category.value} value={category.value}>
+                    {category.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
         </div>
       )}
 
