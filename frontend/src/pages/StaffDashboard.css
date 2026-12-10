@@ -239,12 +239,16 @@
   box-shadow: var(--queu-shadow-pass);
   padding: var(--queu-space-7);
 }
-.staff-page {
+.staff-page,
+.staff-layout .student-page.staff-page {
   flex: 1;
   min-width: 0;
+  max-width: none;
+  padding: 0;
   display: flex;
   flex-direction: column;
   gap: var(--queu-space-6);
+  text-align: left;
 }
 
 .staff-pass-divider {
@@ -278,8 +282,15 @@
   justify-content: space-between;
   flex-wrap: wrap;
   gap: var(--queu-space-4);
+  margin: 0;
   padding-bottom: var(--queu-space-5);
   border-bottom: 1.5px solid var(--queu-charcoal);
+  text-align: left;
+}
+.staff-page .page-intro > div,
+.staff-page-intro > div {
+  min-width: 0;
+  text-align: left;
 }
 .staff-page .page-intro h1 {
   margin: 0;
@@ -973,6 +984,17 @@
   }
 }
 @media (max-width: 760px) {
+  .staff-page .page-intro,
+  .staff-page-intro {
+    flex-direction: column;
+    align-items: flex-start;
+    text-align: left;
+  }
+  .staff-page .page-intro > div,
+  .staff-page-intro > div {
+    width: 100%;
+    text-align: left;
+  }
   .staff-counts,
   .staff-tasks,
   .analytics-cards {

@@ -266,6 +266,11 @@ padding: 36px 32px 56px;
 margin-bottom: 24px;
 padding-bottom: 20px;
 border-bottom: 1px solid var(--queu-hairline);
+text-align: left;
+}
+.customer-layout .page-intro > div {
+min-width: 0;
+text-align: left;
 }
 .customer-layout .page-intro h1 {
 margin: 0;
