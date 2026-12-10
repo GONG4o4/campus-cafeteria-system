@@ -1,23 +1,15 @@
 import { API_ORIGIN } from '../apiConfig'
 import { useLiveRefresh } from '../hooks/useOrderEvents'
 import { useCallback, useEffect, useState } from 'react'
-import {
-  BarChart3,
-  CheckCircle2,
-  ChefHat,
-  ClipboardList,
-  Clock,
-  UtensilsCrossed,
-} from 'lucide-react'
 import { Alert } from '../components/ui/Feedback'
 import AnimatedCounter from '../components/ui/AnimatedCounter'
 import StaffAnalytics from '../components/StaffAnalytics'
 import StaffTopPicks from '../components/StaffTopPicks'
 import './StaffDashboard.css'
 const statuses = [
-  { key: 'pending', label: 'Pending', Icon: Clock },
-  { key: 'preparing', label: 'Preparing', Icon: ChefHat },
-  { key: 'ready', label: 'Ready for pickup', Icon: CheckCircle2 },
+  { key: 'pending', label: 'Pending' },
+  { key: 'preparing', label: 'Preparing' },
+  { key: 'ready', label: 'Ready for pickup' },
 ]
 function getTodayInManila() {
   const parts = new Intl.DateTimeFormat('en-US', {
@@ -98,7 +90,6 @@ export default function StaffDashboard({ onNavigate, showTasks = true }) {
       page: 'staff-orders',
       path: '/staff/orders',
       label: 'Open order queue',
-      Icon: ClipboardList,
     },
     {
       title: 'Menu management',
@@ -106,7 +97,6 @@ export default function StaffDashboard({ onNavigate, showTasks = true }) {
       page: 'staff-menu',
       path: '/staff/menu',
       label: 'View menu',
-      Icon: UtensilsCrossed,
     },
     {
       title: 'Sales statistics',
@@ -114,7 +104,6 @@ export default function StaffDashboard({ onNavigate, showTasks = true }) {
       page: 'staff-summary',
       path: '/staff/summary',
       label: 'View sales statistics',
-      Icon: BarChart3,
     },
   ]
   return (
@@ -136,7 +125,6 @@ export default function StaffDashboard({ onNavigate, showTasks = true }) {
         <div className="staff-counts">
           {statuses.map((status) => {
             const count = todaysOrders.filter((order) => order.status === status.key).length
-            const StatusIcon = status.Icon
 
             return (
               <article
@@ -145,9 +133,6 @@ export default function StaffDashboard({ onNavigate, showTasks = true }) {
               >
                 <div className="staff-count-top">
                   <h3>{status.label}</h3>
-                  <span className="staff-count-icon" aria-hidden="true">
-                    <StatusIcon size={16} />
-                  </span>
                 </div>
 
                 <p className="staff-count-value">
@@ -186,31 +171,25 @@ export default function StaffDashboard({ onNavigate, showTasks = true }) {
             </h2>
 
             <div className="staff-tasks">
-              {tasks.map((task) => {
-                const TaskIcon = task.Icon
-                return (
-                  <article className="staff-task" key={task.page}>
-                    <div className="staff-count-top">
-                      <h3>{task.title}</h3>
-                      <span className="staff-count-icon" aria-hidden="true">
-                        <TaskIcon size={16} />
-                      </span>
-                    </div>
-                    <p>{task.description}</p>
+              {tasks.map((task) => (
+                <article className="staff-task" key={task.page}>
+                  <div className="staff-count-top">
+                    <h3>{task.title}</h3>
+                  </div>
+                  <p>{task.description}</p>
 
-                    <a
-                      className="app-button app-button--secondary"
-                      href={task.path}
-                      onClick={(event) => {
-                        event.preventDefault()
-                        onNavigate(task.page)
-                      }}
-                    >
-                      {task.label}
-                    </a>
-                  </article>
-                )
-              })}
+                  <a
+                    className="app-button app-button--secondary"
+                    href={task.path}
+                    onClick={(event) => {
+                      event.preventDefault()
+                      onNavigate(task.page)
+                    }}
+                  >
+                    {task.label}
+                  </a>
+                </article>
+              ))}
             </div>
           </section>
         </>

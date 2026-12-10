@@ -6,7 +6,6 @@ import {
   MessageSquare,
   RefreshCw,
   RotateCcw,
-  Star,
 } from 'lucide-react'
 import Button from '../components/ui/Button'
 import { Alert, Loading } from '../components/ui/Feedback'
@@ -110,27 +109,18 @@ export default function FeedbackInbox() {
           <article className="staff-count">
             <div className="staff-count-top">
               <h3>New messages</h3>
-              <span className="staff-count-icon" aria-hidden="true">
-                <MessageSquare size={16} />
-              </span>
             </div>
             <p className="staff-count-value">{data.summary.new_count}</p>
           </article>
           <article className="staff-count staff-count--preparing">
             <div className="staff-count-top">
               <h3>Open problem reports</h3>
-              <span className="staff-count-icon" aria-hidden="true">
-                <AlertTriangle size={16} />
-              </span>
             </div>
             <p className="staff-count-value">{data.summary.open_reports}</p>
           </article>
           <article className="staff-count">
             <div className="staff-count-top">
               <h3>Average rating</h3>
-              <span className="staff-count-icon" aria-hidden="true">
-                <Star size={16} />
-              </span>
             </div>
             <p className="staff-count-value">
               {data.summary.average_rating === null ? '-' : `${data.summary.average_rating} ★`}

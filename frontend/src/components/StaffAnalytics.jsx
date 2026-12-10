@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Calendar, Receipt, ShoppingBag, TrendingUp, XCircle } from 'lucide-react'
+import { Calendar } from 'lucide-react'
 import Button from './ui/Button'
 import { Alert, Loading } from './ui/Feedback'
 import { getStaffAnalytics } from '../analyticsApi'
@@ -147,9 +147,6 @@ export default function StaffAnalytics({ today, refreshKey }) {
             <article className="staff-count staff-count--hero">
               <div className="staff-count-top">
                 <h3>Order value</h3>
-                <span className="staff-count-icon" aria-hidden="true">
-                  <TrendingUp size={16} />
-                </span>
               </div>
               <p className="staff-count-value">{formatPeso(report.summary.orderValue)}</p>
               <p>Non-cancelled orders</p>
@@ -158,9 +155,6 @@ export default function StaffAnalytics({ today, refreshKey }) {
             <article className="staff-count">
               <div className="staff-count-top">
                 <h3>Total orders</h3>
-                <span className="staff-count-icon" aria-hidden="true">
-                  <ShoppingBag size={16} />
-                </span>
               </div>
               <p className="staff-count-value">{report.summary.totalOrders}</p>
               <p>All orders placed</p>
@@ -169,9 +163,6 @@ export default function StaffAnalytics({ today, refreshKey }) {
             <article className="staff-count">
               <div className="staff-count-top">
                 <h3>Cancelled orders</h3>
-                <span className="staff-count-icon" aria-hidden="true">
-                  <XCircle size={16} />
-                </span>
               </div>
               <p className="staff-count-value">{report.summary.cancelledOrders}</p>
               <p>Not counted in order value</p>
@@ -180,9 +171,6 @@ export default function StaffAnalytics({ today, refreshKey }) {
             <article className="staff-count">
               <div className="staff-count-top">
                 <h3>Average order value</h3>
-                <span className="staff-count-icon" aria-hidden="true">
-                  <Receipt size={16} />
-                </span>
               </div>
               <p className="staff-count-value">{formatPeso(report.summary.averageOrderValue)}</p>
               <p>Per non-cancelled order</p>
