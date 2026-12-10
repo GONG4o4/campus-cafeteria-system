@@ -9,7 +9,7 @@ const router = express.Router();
 
 router.post('/webhook', async (req, res) => {
     const signatureHeader = req.get('Hitpay-Signature');
-    const webhookSalt = process.env.HITPAY_WEBHOOK_SALT;
+    const webhookSalt = process.env.HITPAY_WEBHOOK_SALT || process.env.HITPAY_SALT;
 
     if (!webhookSalt) {
         console.error('Webhook salt is not configured.');

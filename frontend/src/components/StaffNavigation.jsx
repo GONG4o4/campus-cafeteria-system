@@ -12,6 +12,7 @@ import Button from './ui/Button'
 import ThemeToggle from './ui/ThemeToggle'
 import MobileNavDrawer, { BurgerButton } from './ui/MobileNavDrawer'
 import { getStaffResolutions } from '../requestApi'
+import LiveOrderNotifications from './LiveOrderNotifications'
 import { useLiveRefresh } from '../hooks/useOrderEvents'
 
 function useAttentionCount() {
@@ -195,7 +196,7 @@ export default function StaffNavigation({ page, onNavigate, children }) {
         />
       </aside>
       <div className="staff-content-shell">{children}</div>
-      <LiveOrderNotifications role="cafeteria_staff" />
+      <LiveOrderNotifications role="cafeteria_staff" onNavigate={onNavigate} />
       <MobileNavDrawer
         id="staff-mobile-drawer"
         open={drawerOpen}
