@@ -170,23 +170,59 @@ export default function OrderCard({
         </div>
       )}
       {waiting && <PickupResolution order={order} onResolved={onResolved} />}
-      {order.status === 'picked_up' && onSaveRating && (
-        <OrderRatings
-          order={order}
-          ratings={ratings}
-          ratingsError={ratingsError}
-          onSave={onSaveRating}
-          onRemove={onRemoveRating}
-        />
-      )}
-      {order.status === 'picked_up' && onIssuesChanged && (
-        <OrderIssues
-          order={order}
-          deadline={issueDeadline}
-          issues={issues}
-          windowMinutes={issueWindowMinutes}
-          onChanged={onIssuesChanged}
-        />
+      {order.status === 'picked_up' && (onSaveRating || onIssuesChanged) && (
+        <div className="order-post-pickup-sections">
+          {onSaveRating && (
+            <details className="order-details order-details--compact">
+              <summary>
+                <span>Rate your meals</span>
+                <span aria-hidden="true" className="details-chevron">
+                  <ChevronDown size={16} strokeWidth={2} />
+                </span>
+              </summary>
+              <OrderRatings
+                order={order}
+                ratings={ratings}
+                ratingsError={ratingsError}
+                onSave={onSaveRating}
+                onRemove={onRemoveRating}
+              />
+            </details>
+          )}
+          {onIssuesChanged && (
+            <details
+              className="order-details order-details--compact"
+              open={issues.some((item) => item.status === 'awaiting_customer') || undefined}
+            >
+              <summary>
+                <span>
+                  Order issues
+                  {issues.length > 0 && (
+                    <span
+                      className={`order-issue-summary-pill${
+                        issues.some((item) => item.status === 'awaiting_customer') ? ' is-action' : ''
+                      }`}
+                    >
+                      {issues.some((item) => item.status === 'awaiting_customer')
+                        ? 'Action needed'
+                        : issues.length}
+                    </span>
+                  )}
+                </span>
+                <span aria-hidden="true" className="details-chevron">
+                  <ChevronDown size={16} strokeWidth={2} />
+                </span>
+              </summary>
+              <OrderIssues
+                order={order}
+                deadline={issueDeadline}
+                issues={issues}
+                windowMinutes={issueWindowMinutes}
+                onChanged={onIssuesChanged}
+              />
+            </details>
+          )}
+        </div>
       )}
       {order.status === 'pending' && !waiting && order.paymentStatus !== 'manual_review' && (
   <div className="order-cancel-actions">

@@ -157,12 +157,13 @@ export default function OrderHistory({ onViewReceipt }) {
     }
   }, [lastUpdated, issuesKey])
 
-  async function handleSaveRating(orderId, menuItemId, stars) {
-    const data = await saveFoodRating(orderId, menuItemId, stars)
+  async function handleSaveRating(orderId, menuItemId, stars, comment = '') {
+    const data = await saveFoodRating(orderId, menuItemId, stars, comment)
     setRatings((current) => ({
       ...current,
       [ratingKey(orderId, menuItemId)]: {
         rating: data.rating.rating,
+        comment: data.rating.comment || '',
         edited: data.rating.edited === true,
       },
     }))

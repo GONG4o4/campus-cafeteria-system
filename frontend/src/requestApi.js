@@ -93,8 +93,11 @@ export function getMyRatings() {
   return apiRequest('/ratings/mine')
 }
 
-export function saveFoodRating(orderId, menuItemId, rating) {
-  return apiRequest(`/ratings/orders/${orderId}/items/${menuItemId}`, 'PUT', { rating })
+export function saveFoodRating(orderId, menuItemId, rating, comment = '') {
+  return apiRequest(`/ratings/orders/${orderId}/items/${menuItemId}`, 'PUT', {
+    rating,
+    comment: typeof comment === 'string' ? comment.trim() : '',
+  })
 }
 
 export function removeFoodRating(orderId, menuItemId) {

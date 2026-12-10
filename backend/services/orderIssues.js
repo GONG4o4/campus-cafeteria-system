@@ -1,4 +1,5 @@
 const TIME_FORMAT = `'YYYY-MM-DD"T"HH24:MI:SS'`;
+const toManila = (expr) => `TO_CHAR(((${expr}) AT TIME ZONE current_setting('TimeZone')) AT TIME ZONE 'Asia/Manila', ${TIME_FORMAT})`;
 const ACTIVE_STATUSES = ["open", "under_review", "awaiting_customer"];
 const CLOSED_STATUSES = ["resolved", "rejected"];
 const ISSUE_TYPES = ["missing", "incorrect"];
@@ -48,9 +49,9 @@ const issueSelect = `
            NULLIF(TRIM(CONCAT(h.fname, ' ', h.lname)), '') AS handled_by_name,
            i.user_id AS customer_id,
            NULLIF(TRIM(CONCAT(c.fname, ' ', c.lname)), '') AS customer_name,
-           TO_CHAR(i.created_at, ${TIME_FORMAT}) AS created_at,
-           TO_CHAR(i.updated_at, ${TIME_FORMAT}) AS updated_at,
-           TO_CHAR(i.closed_at, ${TIME_FORMAT}) AS closed_at,
+           ${toManila("i.created_at")} AS created_at,
+           ${toManila("i.updated_at")} AS updated_at,
+           ${toManila("i.closed_at")} AS closed_at,
            COALESCE((
                SELECT json_agg(p.photo_id ORDER BY p.photo_id)
                FROM order_issue_photos p WHERE p.issue_id = i.issue_id
@@ -71,7 +72,7 @@ function forCustomer(issue) {
 async function getEvents(db, issueId) {
     const result = await db.query(
         `SELECT event_type, from_status, to_status, actor_role, details,
-                TO_CHAR(created_at, ${TIME_FORMAT}) AS created_at
+                ${toManila("created_at")} AS created_at
          FROM order_issue_events
          WHERE issue_id = $1
          ORDER BY event_id ASC`,
@@ -119,7 +120,7 @@ async function getReportDeadlines(db, userId) {
     const minutes = await getReportWindowMinutes(db);
     const result = await db.query(
         `SELECT order_id,
-                TO_CHAR(picked_up_at + make_interval(mins => $2), ${TIME_FORMAT}) AS report_until,
+                ${toManila("picked_up_at + make_interval(mins => $2)")} AS report_until,
                 CURRENT_TIMESTAMP::timestamp <= picked_up_at + make_interval(mins => $2) AS can_report
          FROM orders
          WHERE user_id = $1 AND status = 'picked_up' AND picked_up_at IS NOT NULL`,

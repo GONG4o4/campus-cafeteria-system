@@ -572,3 +572,54 @@ transition: none;
 animation: none;
 }
 }
+
+.order-post-pickup-sections {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+}
+.order-details--compact {
+  margin-top: 0;
+  padding: 10px 14px;
+  border: 1px solid var(--queu-border-soft);
+  border-radius: 14px;
+  background: var(--queu-surface-muted);
+}
+.order-details--compact > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 0;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--queu-ink);
+  cursor: pointer;
+  list-style: none;
+}
+.order-details--compact > summary::-webkit-details-marker {
+  display: none;
+}
+.order-details--compact .order-ratings,
+.order-details--compact .order-issues {
+  margin-top: 10px;
+  padding-top: 10px;
+}
+.order-issue-summary-pill {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--queu-surface);
+  border: 1px solid var(--queu-border-input);
+  color: var(--queu-ink-soft);
+  font-size: 11px;
+  font-weight: 700;
+}
+.order-issue-summary-pill.is-action {
+  background: var(--queu-warning-bg);
+  border-color: var(--queu-warning-border);
+  color: var(--queu-warning-ink);
+}

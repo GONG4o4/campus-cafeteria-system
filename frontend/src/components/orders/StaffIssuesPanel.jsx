@@ -38,6 +38,29 @@ export default function StaffIssuesPanel({ canAct, refreshKey }) {
   const [message, setMessage] = useState('')
 
   useEffect(() => {
+    const intervalId = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        setReloadKey((k) => k + 1)
+      }
+    }, 8000)
+
+    function handleVisibility() {
+      if (document.visibilityState === 'visible') {
+        setReloadKey((k) => k + 1)
+      }
+    }
+
+    window.addEventListener('focus', handleVisibility)
+    document.addEventListener('visibilitychange', handleVisibility)
+
+    return () => {
+      clearInterval(intervalId)
+      window.removeEventListener('focus', handleVisibility)
+      document.removeEventListener('visibilitychange', handleVisibility)
+    }
+  }, [])
+
+  useEffect(() => {
     let active = true
 
     async function load() {

@@ -53,7 +53,26 @@ export function useOrderHistory() {
   useEffect(() => {
     refreshOrders()
     const pendingRequests = requests.current
+
+    const intervalId = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        refreshOrders({ silent: true })
+      }
+    }, 8000)
+
+    function handleVisibility() {
+      if (document.visibilityState === 'visible') {
+        refreshOrders({ silent: true })
+      }
+    }
+
+    window.addEventListener('focus', handleVisibility)
+    document.addEventListener('visibilitychange', handleVisibility)
+
     return () => {
+      clearInterval(intervalId)
+      window.removeEventListener('focus', handleVisibility)
+      document.removeEventListener('visibilitychange', handleVisibility)
       pendingRequests.forEach((request) => {
         request.abort()
       })

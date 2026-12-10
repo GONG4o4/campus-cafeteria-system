@@ -14,13 +14,13 @@ import {
   ShieldAlert,
   X,
 } from 'lucide-react'
-import { apiRequest } from '../requestApi'
+import { apiRequest, getMyIssues } from '../requestApi'
 import { getOrders } from '../ordersApi'
 import { useLiveRefresh } from '../hooks/useOrderEvents'
 import { requestOrderFocus } from '../utils/orderFocus'
 import './NotificationBell.css'
 
-const POLL_INTERVAL_MS = 25000
+const POLL_INTERVAL_MS = 8000
 
 function formatDateTime(value) {
   if (!value) return ''
@@ -49,6 +49,56 @@ function summarizeItems(items) {
   const first = items[0].name
   if (items.length === 1) return first
   return `${first} + ${items.length - 1} more`
+}
+
+function buildIssueNotifications(issues) {
+  if (!Array.isArray(issues)) return []
+
+  const list = []
+  for (const issue of issues) {
+    if (issue.status === 'awaiting_customer') {
+      list.push({
+        id: `issue-offer-${issue.issue_id}`,
+        orderId: issue.order_id,
+        priority: 1,
+        tone: 'restricted',
+        icon: 'alert',
+        title: `Cafeteria responded to Order #${issue.order_id} issue`,
+        text: `${issue.item_name}: Tap to review the cafeteria's offer and confirm.`,
+        cta: 'Review & confirm in My orders',
+      })
+    } else if (issue.status === 'under_review' && issue.refund_status === 'pending') {
+      list.push({
+        id: `issue-refund-${issue.issue_id}`,
+        orderId: issue.order_id,
+        priority: 3,
+        tone: 'warning',
+        icon: 'payment',
+        title: `Refund processing for Order #${issue.order_id}`,
+        text: `₱${Number(issue.refund_amount || 0).toFixed(2)} refund is being processed for ${issue.item_name}.`,
+        cta: 'View issue details',
+      })
+    } else if (issue.status === 'resolved' || issue.status === 'rejected') {
+      const updated = issue.updated_at ? new Date(issue.updated_at).getTime() : 0
+      const recent = Number.isFinite(updated) && Date.now() - updated < 24 * 60 * 60 * 1000
+      if (recent) {
+        list.push({
+          id: `issue-done-${issue.issue_id}-${issue.status}`,
+          orderId: issue.order_id,
+          priority: 5,
+          tone: issue.status === 'resolved' ? 'ready' : 'warning',
+          icon: issue.status === 'resolved' ? 'ready' : 'alert',
+          title:
+            issue.status === 'resolved'
+              ? `Order #${issue.order_id} issue resolved`
+              : `Order #${issue.order_id} issue updated`,
+          text: `${issue.item_name} — tap to view the outcome.`,
+          cta: 'View in My orders',
+        })
+      }
+    }
+  }
+  return list
 }
 
 function buildOrderNotifications(orders) {
@@ -157,6 +207,7 @@ function OrderNotifIcon({ kind }) {
 export default function NotificationBell({ user, onNavigate }) {
   const [status, setStatus] = useState(null)
   const [orders, setOrders] = useState([])
+  const [issues, setIssues] = useState([])
   const [open, setOpen] = useState(false)
   const [ringing, setRinging] = useState(false)
   const [detailOpen, setDetailOpen] = useState(false)
@@ -197,9 +248,10 @@ export default function NotificationBell({ user, onNavigate }) {
       if (controller) controller.abort()
       controller = new AbortController()
 
-      const [penaltyResult, ordersResult] = await Promise.allSettled([
+      const [penaltyResult, ordersResult, issuesResult] = await Promise.allSettled([
         apiRequest('/orders/penalty-status', { signal: controller.signal }),
         getOrders(undefined, controller.signal),
+        getMyIssues(),
       ])
 
       if (!active) return
@@ -209,16 +261,22 @@ export default function NotificationBell({ user, onNavigate }) {
         ordersResult.status === 'fulfilled' && Array.isArray(ordersResult.value)
           ? ordersResult.value
           : null
+      const nextIssues =
+        issuesResult.status === 'fulfilled' && Array.isArray(issuesResult.value?.issues)
+          ? issuesResult.value.issues
+          : null
 
       if (nextPenalty) setStatus(nextPenalty)
       if (nextOrders) setOrders(nextOrders)
+      if (nextIssues) setIssues(nextIssues)
 
       const penaltyCount =
         nextPenalty && (nextPenalty.active_restriction || nextPenalty.recent_no_show_count > 0)
           ? 1
           : 0
       const orderCount = nextOrders ? buildOrderNotifications(nextOrders).length : 0
-      const totalNow = penaltyCount + orderCount
+      const issueCount = nextIssues ? buildIssueNotifications(nextIssues).length : 0
+      const totalNow = penaltyCount + orderCount + issueCount
 
       if (prevCountRef.current !== null && totalNow > prevCountRef.current) {
         triggerRing()
@@ -303,7 +361,10 @@ export default function NotificationBell({ user, onNavigate }) {
   const history = Array.isArray(status?.history) ? status.history : []
 
   const hasPenaltyAlert = Boolean(restriction) || recentCount > 0
-  const orderNotifications = buildOrderNotifications(orders)
+  const orderNotifications = [
+    ...buildIssueNotifications(issues),
+    ...buildOrderNotifications(orders),
+  ].sort((a, b) => a.priority - b.priority)
   const totalCount = (hasPenaltyAlert ? 1 : 0) + orderNotifications.length
   const hasReadyOrder = orderNotifications.some((n) => n.tone === 'ready')
   const hasUrgentOrder = orderNotifications.some((n) => n.tone === 'restricted')

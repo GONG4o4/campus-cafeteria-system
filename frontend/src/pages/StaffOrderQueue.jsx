@@ -177,8 +177,26 @@ export default function StaffOrderQueue() {
       loadOrders(controller.signal)
     }, 0)
 
+    const intervalId = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        loadOrders(undefined, { silent: true })
+      }
+    }, 8000)
+
+    function handleVisibility() {
+      if (document.visibilityState === 'visible') {
+        loadOrders(undefined, { silent: true })
+      }
+    }
+
+    window.addEventListener('focus', handleVisibility)
+    document.addEventListener('visibilitychange', handleVisibility)
+
     return () => {
       clearTimeout(timeoutId)
+      clearInterval(intervalId)
+      window.removeEventListener('focus', handleVisibility)
+      document.removeEventListener('visibilitychange', handleVisibility)
       controller.abort()
     }
   }, [loadOrders])

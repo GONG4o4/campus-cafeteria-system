@@ -11,16 +11,26 @@ export default function AdminOverview({ onNavigate }) {
   useEffect(() => {
     let cancelled = false
 
-    getReports()
-      .then((data) => {
-        if (!cancelled) setReport(data)
-      })
-      .catch((err) => {
-        if (!cancelled) setError(err.message)
-      })
+    function load() {
+      getReports()
+        .then((data) => {
+          if (!cancelled) setReport(data)
+        })
+        .catch((err) => {
+          if (!cancelled) setError(err.message)
+        })
+    }
 
+    load()
+    const intervalId = setInterval(() => {
+      if (document.visibilityState === 'visible') load()
+    }, 15000)
+
+    window.addEventListener('focus', load)
     return () => {
       cancelled = true
+      clearInterval(intervalId)
+      window.removeEventListener('focus', load)
     }
   }, [])
 

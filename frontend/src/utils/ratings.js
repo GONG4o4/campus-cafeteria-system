@@ -24,6 +24,7 @@ export function indexMyRatings(data) {
   for (const item of data.ratings) {
     byKey[ratingKey(item.order_id, item.menu_item_id)] = {
       rating: item.rating,
+      comment: item.comment || '',
       edited: item.edited === true,
     }
   }
