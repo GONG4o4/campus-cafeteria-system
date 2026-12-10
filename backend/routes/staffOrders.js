@@ -84,7 +84,7 @@ router.get('/orders', requireRole('cafeteria_staff', 'super_admin'), async (req,
         WHERE p.order_id = o.order_id AND p.status = 'paid'
       )
       AND (o.resolution_status IS NULL OR o.resolution_status = 'resolved')
-      ORDER BY o.order_date DESC, o.queue_number ASC
+      ORDER BY o.ordered_at DESC, o.order_id DESC
     `)
 
     return res.json(result.rows)

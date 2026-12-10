@@ -295,9 +295,13 @@ export default function StaffOrderQueue() {
     }
   }
 
-  const visibleOrders = orders.filter(
-    (order) => matchesFilter(order, filter)
-  )
+  const visibleOrders = orders
+    .filter((order) => matchesFilter(order, filter))
+    .sort((a, b) => {
+      const timeDiff = new Date(b.ordered_at || 0).getTime() - new Date(a.ordered_at || 0).getTime()
+      if (timeDiff !== 0) return timeDiff
+      return Number(b.order_id || 0) - Number(a.order_id || 0)
+    })
 
   const prepareNowCount = orders.filter((order) => order.prep_status === 'prepare_now').length
   const lateCount = orders.filter((order) => order.prep_status === 'late').length
