@@ -7,10 +7,8 @@ import {
   ChefHat,
   ClipboardList,
   Clock,
-  RefreshCw,
   UtensilsCrossed,
 } from 'lucide-react'
-import Button from '../components/ui/Button'
 import { Alert } from '../components/ui/Feedback'
 import AnimatedCounter from '../components/ui/AnimatedCounter'
 import StaffAnalytics from '../components/StaffAnalytics'
@@ -35,7 +33,6 @@ export default function StaffDashboard({ onNavigate, showTasks = true }) {
   const [orders, setOrders] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const [refreshKey, setRefreshKey] = useState(0)
   const loadOrders = useCallback(async (signal) => {
     try {
       const token = localStorage.getItem('token')
@@ -129,16 +126,6 @@ export default function StaffDashboard({ onNavigate, showTasks = true }) {
           </h1>
           <p>Welcome back. Here is where you can check the cafeteria for the day.</p>
         </div>
-        <Button
-          variant="secondary"
-          onClick={() => {
-            loadOrders()
-            setRefreshKey((key) => key + 1)
-          }}
-        >
-          <RefreshCw size={15} aria-hidden="true" />
-          <span>Refresh dashboard</span>
-        </Button>
       </div>
 
       <section aria-labelledby="staff-orders-heading">
@@ -184,11 +171,11 @@ export default function StaffDashboard({ onNavigate, showTasks = true }) {
 
       <div className="staff-pass-divider" aria-hidden="true" />
 
-      <StaffAnalytics today={today} refreshKey={refreshKey} />
+      <StaffAnalytics today={today} refreshKey={0} />
 
       <div className="staff-pass-divider" aria-hidden="true" />
 
-      <StaffTopPicks refreshKey={refreshKey} onNavigate={onNavigate} />
+      <StaffTopPicks refreshKey={0} onNavigate={onNavigate} />
 
       {showTasks && (
         <>

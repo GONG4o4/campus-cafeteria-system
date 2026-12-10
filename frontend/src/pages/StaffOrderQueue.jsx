@@ -305,11 +305,6 @@ export default function StaffOrderQueue() {
           </h1>
           <p>Manage incoming student orders and food preparation.</p>
         </div>
-
-        <Button variant="secondary" onClick={() => loadOrders()} disabled={loading || updatingId !== null}>
-          <RefreshCw size={15} aria-hidden="true" />
-          <span>Refresh orders</span>
-        </Button>
       </div>
 
       {message && <Alert>{message}</Alert>}
