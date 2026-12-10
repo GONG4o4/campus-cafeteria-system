@@ -55,6 +55,8 @@ function buildIssueNotifications(issues) {
   if (!Array.isArray(issues)) return []
 
   const list = []
+  const closedByOrder = new Map()
+
   for (const issue of issues) {
     if (issue.status === 'awaiting_customer') {
       list.push({
@@ -82,22 +84,36 @@ function buildIssueNotifications(issues) {
       const updated = issue.updated_at ? new Date(issue.updated_at).getTime() : 0
       const recent = Number.isFinite(updated) && Date.now() - updated < 24 * 60 * 60 * 1000
       if (recent) {
-        list.push({
-          id: `issue-done-${issue.issue_id}-${issue.status}`,
+        const entry = closedByOrder.get(issue.order_id) || {
           orderId: issue.order_id,
-          priority: 5,
-          tone: issue.status === 'resolved' ? 'ready' : 'warning',
-          icon: issue.status === 'resolved' ? 'ready' : 'alert',
-          title:
-            issue.status === 'resolved'
-              ? `Order #${issue.order_id} issue resolved`
-              : `Order #${issue.order_id} issue updated`,
-          text: `${issue.item_name} — tap to view the outcome.`,
-          cta: 'View in My orders',
-        })
+          count: 0,
+          latestId: issue.issue_id,
+          itemName: issue.item_name,
+          allResolved: true,
+        }
+        entry.count += 1
+        if (issue.status !== 'resolved') entry.allResolved = false
+        closedByOrder.set(issue.order_id, entry)
       }
     }
   }
+
+  for (const entry of closedByOrder.values()) {
+    list.push({
+      id: `issue-done-order-${entry.orderId}-${entry.count}`,
+      orderId: entry.orderId,
+      priority: 5,
+      tone: 'warning',
+      icon: entry.allResolved ? 'ready' : 'alert',
+      title:
+        entry.count > 1
+          ? `Order #${entry.orderId}: ${entry.count} issues ${entry.allResolved ? 'resolved' : 'updated'}`
+          : `Order #${entry.orderId} issue ${entry.allResolved ? 'resolved' : 'updated'}`,
+      text: `${entry.itemName} — tap to view the outcome.`,
+      cta: 'View in My orders',
+    })
+  }
+
   return list
 }
 

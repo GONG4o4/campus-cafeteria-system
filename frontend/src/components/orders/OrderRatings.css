@@ -140,7 +140,7 @@ font-size: var(--queu-text-xs);
   color: var(--queu-ink);
   font: inherit;
   font-size: var(--queu-text-sm);
-  resize: vertical;
+  resize: none;
 }
 .order-rating-comment-field textarea:focus-visible {
   outline: none;
