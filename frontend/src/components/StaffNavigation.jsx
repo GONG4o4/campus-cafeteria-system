@@ -134,6 +134,18 @@ export default function StaffNavigation({ page, onNavigate, children }) {
         </div>
         <div className="staff-rail-divider" aria-hidden="true" />
 
+        <a
+          className={`staff-account-bubble${page === 'staff-account' ? ' is-active' : ''}`}
+          href="/staff/account"
+          aria-current={page === 'staff-account' ? 'page' : undefined}
+          onClick={(event) => handleLink(event, 'staff-account')}
+        >
+          <span className="staff-account-bubble-avatar" aria-hidden="true">
+            <UserRound size={16} strokeWidth={2.2} />
+          </span>
+          <span className="staff-account-bubble-text">My account</span>
+        </a>
+
         <nav className="staff-nav-list" aria-label="Staff navigation">
           {links.map((link) => {
             const Icon = navIcons[link.page]
@@ -164,17 +176,6 @@ export default function StaffNavigation({ page, onNavigate, children }) {
         </nav>
 
         <div className="staff-sidebar-footer">
-          <a
-            className={`sidebar-link staff-nav-link staff-account-link${page === 'staff-account' ? ' is-active' : ''}`}
-            href="/staff/account"
-            aria-current={page === 'staff-account' ? 'page' : undefined}
-            onClick={(event) => handleLink(event, 'staff-account')}
-          >
-            <span className="staff-nav-icon" aria-hidden="true">
-              <UserRound size={17} />
-            </span>
-            <span className="staff-nav-text">My account</span>
-          </a>
           <ThemeToggle variant="sidebar" />
           <Button
             className="cafeteria-logout staff-logout-btn"
