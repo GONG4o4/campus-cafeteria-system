@@ -220,10 +220,39 @@ function OrderNotifIcon({ kind }) {
   return <AlertTriangle size={19} strokeWidth={2} />
 }
 
+function getDismissedStorageKey(user) {
+  return `queu:dismissed-notifs:${user?.user_id || user?.email || 'student'}`
+}
+
+function readDismissedIds(storageKey) {
+  try {
+    const raw = localStorage.getItem(storageKey)
+    const parsed = raw ? JSON.parse(raw) : []
+    return Array.isArray(parsed) ? parsed : []
+  } catch {
+    return []
+  }
+}
+
+function writeDismissedIds(storageKey, ids) {
+  try {
+    localStorage.setItem(storageKey, JSON.stringify(ids.slice(-200)))
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
 export default function NotificationBell({ user, onNavigate }) {
+  const storageKey = getDismissedStorageKey(user)
   const [status, setStatus] = useState(null)
   const [orders, setOrders] = useState([])
   const [issues, setIssues] = useState([])
+  const [dismissedState, setDismissedState] = useState(() => ({
+    key: storageKey,
+    ids: readDismissedIds(storageKey),
+  }))
+  const dismissedIds =
+    dismissedState.key === storageKey ? dismissedState.ids : readDismissedIds(storageKey)
   const [open, setOpen] = useState(false)
   const [ringing, setRinging] = useState(false)
   const [detailOpen, setDetailOpen] = useState(false)
@@ -233,7 +262,27 @@ export default function NotificationBell({ user, onNavigate }) {
   const bubbleTimerRef = useRef(null)
   const prevIdsRef = useRef(null)
   const prevCountRef = useRef(null)
+  const dismissedIdsRef = useRef(dismissedIds)
   const [liveKey, setLiveKey] = useState(0)
+
+  useEffect(() => {
+    dismissedIdsRef.current = dismissedIds
+  }, [dismissedIds])
+
+  const dismissNotification = useCallback(
+    (notifId) => {
+      if (!notifId) return
+      setDismissedState((prev) => {
+        const base = prev.key === storageKey ? prev.ids : readDismissedIds(storageKey)
+        if (base.includes(notifId)) return { key: storageKey, ids: base }
+        const next = [...base, notifId].slice(-200)
+        dismissedIdsRef.current = next
+        writeDismissedIds(storageKey, next)
+        return { key: storageKey, ids: next }
+      })
+    },
+    [storageKey],
+  )
 
   const showBubble = useCallback((nextBubble) => {
     setBubble(nextBubble)
@@ -297,13 +346,17 @@ export default function NotificationBell({ user, onNavigate }) {
       if (nextOrders) setOrders(nextOrders)
       if (nextIssues) setIssues(nextIssues)
 
-      const penaltyCount =
+      const dismissedSet = new Set(dismissedIdsRef.current)
+      const nextPenaltyId =
         nextPenalty && (nextPenalty.active_restriction || nextPenalty.recent_no_show_count > 0)
-          ? 1
-          : 0
+          ? `penalty:${nextPenalty.active_restriction ? nextPenalty.active_restriction.ends_at : 'warn'}:${nextPenalty.recent_no_show_count || 0}`
+          : null
+      const penaltyCount = nextPenaltyId && !dismissedSet.has(nextPenaltyId) ? 1 : 0
       const orderNotifs = nextOrders ? buildOrderNotifications(nextOrders) : []
       const issueNotifs = nextIssues ? buildIssueNotifications(nextIssues) : []
-      const allLiveNotifs = [...issueNotifs, ...orderNotifs].sort((a, b) => a.priority - b.priority)
+      const allLiveNotifs = [...issueNotifs, ...orderNotifs]
+        .filter((item) => !dismissedSet.has(item.id))
+        .sort((a, b) => a.priority - b.priority)
       const totalNow = penaltyCount + allLiveNotifs.length
       const nextIdSet = new Set(allLiveNotifs.map((item) => item.id))
 
@@ -316,6 +369,7 @@ export default function NotificationBell({ user, onNavigate }) {
             const firstName = user?.fname || 'there'
             const top = allLiveNotifs[0]
             showBubble({
+              notifId: top?.id || null,
               eyebrow: `Welcome back, ${firstName}!`,
               title: top ? top.title : 'You are all caught up',
               text: top
@@ -336,6 +390,7 @@ export default function NotificationBell({ user, onNavigate }) {
         if (brandNew) {
           triggerRing()
           showBubble({
+            notifId: brandNew.id,
             eyebrow: 'New update',
             title: brandNew.title,
             text: brandNew.text,
@@ -426,11 +481,18 @@ export default function NotificationBell({ user, onNavigate }) {
   const restrictionDays = status?.restriction_days || 7
   const history = Array.isArray(status?.history) ? status.history : []
 
-  const hasPenaltyAlert = Boolean(restriction) || recentCount > 0
+  const dismissedSet = new Set(dismissedIds)
+  const penaltyNotifId =
+    Boolean(restriction) || recentCount > 0
+      ? `penalty:${restriction ? restriction.ends_at : 'warn'}:${recentCount}`
+      : null
+  const hasPenaltyAlert = Boolean(penaltyNotifId) && !dismissedSet.has(penaltyNotifId)
   const orderNotifications = [
     ...buildIssueNotifications(issues),
     ...buildOrderNotifications(orders),
-  ].sort((a, b) => a.priority - b.priority)
+  ]
+    .filter((notif) => !dismissedSet.has(notif.id))
+    .sort((a, b) => a.priority - b.priority)
   const totalCount = (hasPenaltyAlert ? 1 : 0) + orderNotifications.length
   const hasReadyOrder = orderNotifications.some((n) => n.tone === 'ready')
   const hasUrgentOrder = orderNotifications.some((n) => n.tone === 'restricted')
@@ -460,12 +522,18 @@ export default function NotificationBell({ user, onNavigate }) {
     setOpen((prev) => !prev)
   }
 
-  function handleOpenDetail() {
+  function handleOpenDetail(dismissPenalty = false) {
+    if (dismissPenalty && penaltyNotifId) {
+      dismissNotification(penaltyNotifId)
+    }
     setOpen(false)
     setDetailOpen(true)
   }
 
-  function handleOpenOrder(orderId) {
+  function handleOpenOrder(orderId, notifId = null) {
+    if (notifId) {
+      dismissNotification(notifId)
+    }
     setOpen(false)
     requestOrderFocus(orderId)
     onNavigate?.('orders')
@@ -508,11 +576,13 @@ export default function NotificationBell({ user, onNavigate }) {
               className="notif-bell-popup-body"
               onClick={() => {
                 const targetOrderId = bubble.orderId
+                const targetNotifId = bubble.notifId
                 const targetPage = bubble.targetPage || 'orders'
                 setBubble(null)
                 if (targetOrderId) {
-                  handleOpenOrder(targetOrderId)
+                  handleOpenOrder(targetOrderId, targetNotifId)
                 } else {
+                  if (targetNotifId) dismissNotification(targetNotifId)
                   onNavigate?.(targetPage)
                 }
               }}
@@ -574,7 +644,7 @@ export default function NotificationBell({ user, onNavigate }) {
                           ? 'notif-item notif-item--restricted'
                           : 'notif-item notif-item--warning'
                       }
-                      onClick={handleOpenDetail}
+                      onClick={() => handleOpenDetail(true)}
                     >
                       <span className="notif-item-icon" aria-hidden="true">
                         {restriction ? (
@@ -607,7 +677,7 @@ export default function NotificationBell({ user, onNavigate }) {
                       key={notif.id}
                       type="button"
                       className={`notif-item notif-item--${notif.tone}`}
-                      onClick={() => handleOpenOrder(notif.orderId)}
+                      onClick={() => handleOpenOrder(notif.orderId, notif.id)}
                     >
                       <span className="notif-item-icon" aria-hidden="true">
                         <OrderNotifIcon kind={notif.icon} />
@@ -641,10 +711,10 @@ export default function NotificationBell({ user, onNavigate }) {
                   <button
                     type="button"
                     className="notif-policy-link"
-                    onClick={handleOpenDetail}
+                    onClick={() => handleOpenDetail(false)}
                   >
-                    {history.length > 0
-                      ? 'View past violation history & policy'
+                    {recentCount > 0 || history.length > 0
+                      ? 'View violation details & policy'
                       : 'View pickup & penalty policy'}
                     <ChevronRight size={14} strokeWidth={2.2} aria-hidden="true" />
                   </button>
