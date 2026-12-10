@@ -1,10 +1,11 @@
 import { API_ORIGIN } from '../apiConfig'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { RefreshCw, Search } from 'lucide-react'
 import MenuCard, { MenuCardSkeleton } from '../components/menu/MenuCard'
 import Button from '../components/ui/Button'
 import ConfirmModal from '../components/ui/ConfirmModal'
 import { Alert, Loading } from '../components/ui/Feedback'
+import Pagination from '../components/ui/Pagination'
 import { getBestSellerIds, getRatingSummary, getTopPicks } from '../menuApi'
 import TopPicksCarousel from '../components/menu/TopPicksCarousel'
 import AddToCartModal from '../components/menu/AddToCartModal'
@@ -41,8 +42,12 @@ function EmptyMenuIllustration() {
   )
 }
 
+const MENU_PAGE_SIZE = 12
+
 export default function Menu({ onAdd, onNavigate, isLoggedIn = true, cart = [] }) {
   const [items, setItems] = useState([])
+  const [page, setPage] = useState(1)
+  const menuListRef = useRef(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [reload, setReload] = useState(0)
@@ -441,28 +446,45 @@ export default function Menu({ onAdd, onNavigate, isLoggedIn = true, cart = [] }
         </div>
       )}
 
-      {!firstLoad && !error && filteredItems.length > 0 && (
-        <>
-          {ratingSummary && (
-            <p className="menu-ratings-note">
-              Star ratings come from customers who picked up their orders. They are customer
-              feedback, not a guarantee of quality.
-            </p>
-          )}
-          <div className="menu-grid">
-            {filteredItems.map((item) => (
-              <MenuCard
-                key={item.menu_item_id}
-                item={item}
-                onAdd={handleAddItem}
-                onOpen={setDetailsItem}
-                isBestSeller={bestSellerIds.includes(item.menu_item_id)}
-                rating={getRating(item)}
-              />
-            ))}
+      {!firstLoad && !error && filteredItems.length > 0 && (() => {
+        const totalPages = Math.max(1, Math.ceil(filteredItems.length / MENU_PAGE_SIZE))
+        const safePage = Math.min(page, totalPages)
+        const pagedItems = filteredItems.slice(
+          (safePage - 1) * MENU_PAGE_SIZE,
+          safePage * MENU_PAGE_SIZE,
+        )
+
+        return (
+          <div ref={menuListRef}>
+            {ratingSummary && (
+              <p className="menu-ratings-note">
+                Star ratings come from customers who picked up their orders. They are customer
+                feedback, not a guarantee of quality.
+              </p>
+            )}
+            <div className="menu-grid">
+              {pagedItems.map((item) => (
+                <MenuCard
+                  key={item.menu_item_id}
+                  item={item}
+                  onAdd={handleAddItem}
+                  onOpen={setDetailsItem}
+                  isBestSeller={bestSellerIds.includes(item.menu_item_id)}
+                  rating={getRating(item)}
+                />
+              ))}
+            </div>
+            <Pagination
+              currentPage={safePage}
+              totalItems={filteredItems.length}
+              pageSize={MENU_PAGE_SIZE}
+              onPageChange={setPage}
+              itemLabel="meals"
+              scrollTargetRef={menuListRef}
+            />
           </div>
-        </>
-      )}
+        )
+      })()}
     </main>
   )
 }

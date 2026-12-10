@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Alert, Loading } from '../components/ui/Feedback'
+import Pagination from '../components/ui/Pagination'
 import { getAuditLogs } from '../adminApi'
 import './StaffMenu.css'
 import './AdminDashboard.css'
@@ -31,9 +32,13 @@ function describe(log) {
   return details.email || ''
 }
 
+const AUDIT_PAGE_SIZE = 12
+
 export default function AdminAuditLogs() {
   const [logs, setLogs] = useState(null)
   const [error, setError] = useState('')
+  const [page, setPage] = useState(1)
+  const tableTopRef = useRef(null)
 
   useEffect(() => {
     let cancelled = false
@@ -63,31 +68,50 @@ export default function AdminAuditLogs() {
       {error && <Alert error>{error}</Alert>}
       {!logs && !error && <Loading variant="rows" count={5}>Loading audit logs...</Loading>}
 
-      {logs && (
-        <div className="staff-menu-table-wrap">
-          <table className="staff-menu-table">
-            <thead>
-              <tr>
-                <th scope="col">When</th>
-                <th scope="col">Who</th>
-                <th scope="col">Action</th>
-                <th scope="col">Details</th>
-              </tr>
-            </thead>
-            <tbody>
-              {logs.map((log) => (
-                <tr key={log.audit_log_id}>
-                  <td>{log.created_at.replace('T', ' ')}</td>
-                  <td>{log.actor_email || 'Setup script'}</td>
-                  <td>{actionLabels[log.action] || log.action}</td>
-                  <td>{describe(log)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          {logs.length === 0 && <p className="staff-menu-note admin-empty">No actions recorded yet.</p>}
-        </div>
-      )}
+      {logs && (() => {
+        const totalPages = Math.max(1, Math.ceil(logs.length / AUDIT_PAGE_SIZE))
+        const safePage = Math.min(page, totalPages)
+        const pagedLogs = logs.slice(
+          (safePage - 1) * AUDIT_PAGE_SIZE,
+          safePage * AUDIT_PAGE_SIZE,
+        )
+
+        return (
+          <>
+            <div className="staff-menu-table-wrap" ref={tableTopRef}>
+              <table className="staff-menu-table">
+                <thead>
+                  <tr>
+                    <th scope="col">When</th>
+                    <th scope="col">Who</th>
+                    <th scope="col">Action</th>
+                    <th scope="col">Details</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {pagedLogs.map((log) => (
+                    <tr key={log.audit_log_id}>
+                      <td>{log.created_at.replace('T', ' ')}</td>
+                      <td>{log.actor_email || 'Setup script'}</td>
+                      <td>{actionLabels[log.action] || log.action}</td>
+                      <td>{describe(log)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {logs.length === 0 && <p className="staff-menu-note admin-empty">No actions recorded yet.</p>}
+            </div>
+            <Pagination
+              currentPage={safePage}
+              totalItems={logs.length}
+              pageSize={AUDIT_PAGE_SIZE}
+              onPageChange={setPage}
+              itemLabel="logs"
+              scrollTargetRef={tableTopRef}
+            />
+          </>
+        )
+      })()}
     </main>
   )
 }

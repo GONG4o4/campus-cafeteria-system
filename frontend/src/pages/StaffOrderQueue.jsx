@@ -15,6 +15,7 @@ import {
 } from 'lucide-react'
 import Button from '../components/ui/Button'
 import { Alert, Loading } from '../components/ui/Feedback'
+import Pagination from '../components/ui/Pagination'
 import StaffResolutionPanel from '../components/orders/StaffResolutionPanel'
 import FoodDisposalPanel from '../components/orders/FoodDisposalPanel'
 import StaffIssuesPanel from '../components/orders/StaffIssuesPanel'
@@ -97,6 +98,8 @@ function getUserRole() {
   }
 }
 
+const QUEUE_PAGE_SIZE = 6
+
 export default function StaffOrderQueue() {
   const [orders, setOrders] = useState([])
   const [filter, setFilter] = useState('all')
@@ -106,6 +109,8 @@ export default function StaffOrderQueue() {
   const [updatingId, setUpdatingId] = useState(null)
   const [confirmNoShowId, setConfirmNoShowId] = useState(null)
   const [disposalRefreshKey, setDisposalRefreshKey] = useState(0)
+  const [page, setPage] = useState(1)
+  const queueTopRef = useRef(null)
   const [resolutions, setResolutions] = useState(null)
   const [resolutionError, setResolutionError] = useState('')
   const updating = useRef(false)
@@ -295,6 +300,17 @@ export default function StaffOrderQueue() {
 
   const prepareNowCount = orders.filter((order) => order.prep_status === 'prepare_now').length
   const lateCount = orders.filter((order) => order.prep_status === 'late').length
+  const totalQueuePages = Math.max(1, Math.ceil(visibleOrders.length / QUEUE_PAGE_SIZE))
+  const safePage = Math.min(page, totalQueuePages)
+  const pagedOrders = visibleOrders.slice(
+    (safePage - 1) * QUEUE_PAGE_SIZE,
+    safePage * QUEUE_PAGE_SIZE,
+  )
+
+  function handleSelectFilter(nextFilter) {
+    setFilter(nextFilter)
+    setPage(1)
+  }
 
   return (
     <main className="student-page staff-page staff-queue-page">
@@ -333,14 +349,14 @@ export default function StaffOrderQueue() {
 
       <div className="staff-pass-divider" aria-hidden="true" />
 
-      <div className="staff-queue-filters">
+      <div className="staff-queue-filters" ref={queueTopRef}>
         {filters.map((item) => (
           <button
             key={item.value}
             type="button"
             className={`staff-queue-filter-chip${filter === item.value ? ' active' : ''}`}
             aria-pressed={filter === item.value}
-            onClick={() => setFilter(item.value)}
+            onClick={() => handleSelectFilter(item.value)}
           >
             <span>{item.label}</span>
             <span className="staff-queue-filter-count">
@@ -361,7 +377,7 @@ export default function StaffOrderQueue() {
             {lateCount > 0 && ` ${lateCount} late.`}
           </div>
           {filter !== 'scheduled' && (
-            <button type="button" onClick={() => setFilter('scheduled')}>
+            <button type="button" onClick={() => handleSelectFilter('scheduled')}>
               Show scheduled orders
             </button>
           )}
@@ -392,8 +408,9 @@ export default function StaffOrderQueue() {
       )}
 
       {!loading && !error && visibleOrders.length > 0 && (
-        <div className="staff-queue-list">
-          {visibleOrders.map((order) => {
+        <>
+          <div className="staff-queue-list">
+            {pagedOrders.map((order) => {
             const awaitingPickup = order.status === 'ready'
             const overdue = awaitingPickup && order.can_mark_no_show
             const confirming = confirmNoShowId === order.order_id
@@ -587,7 +604,16 @@ export default function StaffOrderQueue() {
               </article>
             )
           })}
-        </div>
+          </div>
+          <Pagination
+            currentPage={safePage}
+            totalItems={visibleOrders.length}
+            pageSize={QUEUE_PAGE_SIZE}
+            onPageChange={setPage}
+            itemLabel="orders"
+            scrollTargetRef={queueTopRef}
+          />
+        </>
       )}
     </main>
   )

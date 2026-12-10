@@ -4,8 +4,9 @@ import { useOrderHistory } from '../hooks/useOrderHistory'
 import Button from '../components/ui/Button'
 import ConfirmModal from '../components/ui/ConfirmModal'
 import { Alert, Loading } from '../components/ui/Feedback'
+import Pagination from '../components/ui/Pagination'
 import './OrderHistory.css'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { cancelOrder, resumePayment } from '../ordersApi'
 import { getIssueDeadlines, getMyIssues, getMyRatings, removeFoodRating, saveFoodRating } from '../requestApi'
 import { indexMyRatings, ratingKey } from '../utils/ratings'
@@ -31,6 +32,8 @@ function EmptyOrdersIllustration() {
     </svg>
   )
 }
+
+const ORDERS_PAGE_SIZE = 6
 
 export default function OrderHistory({ onViewReceipt }) {
   const {
@@ -65,6 +68,20 @@ export default function OrderHistory({ onViewReceipt }) {
   const [ratings, setRatings] = useState({})
   const [ratingsError, setRatingsError] = useState('')
   const [focusOrderId, setFocusOrderId] = useState(() => peekOrderFocus())
+  const [page, setPage] = useState(1)
+  const listHeadingRef = useRef(null)
+
+  const totalOrderPages = Math.max(1, Math.ceil(visibleOrders.length / ORDERS_PAGE_SIZE))
+  const safePage = Math.min(page, totalOrderPages)
+  const pagedOrders = visibleOrders.slice(
+    (safePage - 1) * ORDERS_PAGE_SIZE,
+    safePage * ORDERS_PAGE_SIZE,
+  )
+
+  function handleFilterChange(nextFilter) {
+    setActiveFilter(nextFilter)
+    setPage(1)
+  }
 
   // A notification was clicked while this page is already open.
   useEffect(() => onOrderFocusRequest((orderId) => setFocusOrderId(orderId)), [])
@@ -73,13 +90,23 @@ export default function OrderHistory({ onViewReceipt }) {
   useEffect(() => {
     if (!focusOrderId || loading || !lastUpdated) return
 
-    const shown = visibleOrders.some((order) => order.id === focusOrderId)
+    const orderIndex = visibleOrders.findIndex((order) => order.id === focusOrderId)
+    const shown = orderIndex !== -1
 
     const frame = requestAnimationFrame(() => {
       // Hidden by the current filter: show all orders, then try again.
       if (!shown && activeFilter !== 'all') {
         setActiveFilter('all')
+        setPage(1)
         return
+      }
+
+      if (shown) {
+        const targetPage = Math.floor(orderIndex / ORDERS_PAGE_SIZE) + 1
+        if (safePage !== targetPage) {
+          setPage(targetPage)
+          return
+        }
       }
 
       const card = shown
@@ -97,7 +124,7 @@ export default function OrderHistory({ onViewReceipt }) {
     })
 
     return () => cancelAnimationFrame(frame)
-  }, [focusOrderId, loading, lastUpdated, visibleOrders, activeFilter, setActiveFilter])
+  }, [focusOrderId, loading, lastUpdated, visibleOrders, activeFilter, setActiveFilter, safePage])
 
   useEffect(() => {
     if (!lastUpdated) return
@@ -270,9 +297,9 @@ async function confirmCancelOrder() {
           <OrderFilters
             filters={filters}
             activeFilter={activeFilter}
-            onFilterChange={setActiveFilter}
+            onFilterChange={handleFilterChange}
           />
-          <div className="orders-list-heading">
+          <div className="orders-list-heading" ref={listHeadingRef}>
             <h2>{selectedFilter.label}</h2>
             <p role="status" aria-live="polite">
               {visibleOrders.length}{' '}
@@ -280,30 +307,40 @@ async function confirmCancelOrder() {
             </p>
           </div>
           {visibleOrders.length > 0 ? (
-            <div className="orders-list">
-              {visibleOrders.map((order) => (
-                <OrderCard
-                  key={order.id}
-                  order={order}
-                  onLoadDetails={() => loadDetails(order.id)}
-                  detailState={detailStates[order.id]}
-                  onCancel={() => handleCancel(order)}
-                  onResolved={refreshOrders}
-                  cancelling={cancellingId === order.id}
-                  ratings={ratings}
-                  ratingsError={ratingsError}
-                  onSaveRating={handleSaveRating}
-                  onRemoveRating={handleRemoveRating}
-                  issueDeadline={issueDeadlines.byOrder[order.id]}
-                  issues={issuesByOrder[order.id] || []}
-                  issueWindowMinutes={issueDeadlines.minutes}
-                  onIssuesChanged={() => setIssuesKey((key) => key + 1)}
-                  onViewReceipt={onViewReceipt ? () => onViewReceipt(order.id) : undefined}
-                  onPay={() => handlePay(order)}
-                  paying={payingId === order.id}
-                />
-              ))}
-            </div>
+            <>
+              <div className="orders-list">
+                {pagedOrders.map((order) => (
+                  <OrderCard
+                    key={order.id}
+                    order={order}
+                    onLoadDetails={() => loadDetails(order.id)}
+                    detailState={detailStates[order.id]}
+                    onCancel={() => handleCancel(order)}
+                    onResolved={refreshOrders}
+                    cancelling={cancellingId === order.id}
+                    ratings={ratings}
+                    ratingsError={ratingsError}
+                    onSaveRating={handleSaveRating}
+                    onRemoveRating={handleRemoveRating}
+                    issueDeadline={issueDeadlines.byOrder[order.id]}
+                    issues={issuesByOrder[order.id] || []}
+                    issueWindowMinutes={issueDeadlines.minutes}
+                    onIssuesChanged={() => setIssuesKey((key) => key + 1)}
+                    onViewReceipt={onViewReceipt ? () => onViewReceipt(order.id) : undefined}
+                    onPay={() => handlePay(order)}
+                    paying={payingId === order.id}
+                  />
+                ))}
+              </div>
+              <Pagination
+                currentPage={safePage}
+                totalItems={visibleOrders.length}
+                pageSize={ORDERS_PAGE_SIZE}
+                onPageChange={setPage}
+                itemLabel="orders"
+                scrollTargetRef={listHeadingRef}
+              />
+            </>
           ) : (
             <div className="orders-empty">
               <EmptyOrdersIllustration />

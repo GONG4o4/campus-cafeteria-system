@@ -3,6 +3,7 @@ import { Ban, CheckCircle2, Heart, Pencil, Plus, RefreshCw, Star, Trash2 } from 
 import Button from '../components/ui/Button'
 import ConfirmModal from '../components/ui/ConfirmModal'
 import { Alert, Loading } from '../components/ui/Feedback'
+import Pagination from '../components/ui/Pagination'
 import MealForm from '../components/menu/MealForm'
 import MealImage from '../components/menu/MealImage'
 import { deleteMeal, getMenu, notifyMenuChanged, saveMeal } from '../menuApi'
@@ -10,8 +11,12 @@ import { setMealFeatured } from '../requestApi'
 import { formatMoney } from '../utils/orders'
 import { getCategoryLabel } from '../utils/menu'
 import './StaffMenu.css'
+const STAFF_MENU_PAGE_SIZE = 8
+
 export default function StaffMenu() {
   const [meals, setMeals] = useState([])
+  const [page, setPage] = useState(1)
+  const tableTopRef = useRef(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [reload, setReload] = useState(0)
@@ -173,7 +178,13 @@ export default function StaffMenu() {
   }
   const busy = saving || deletingId !== null || featuringId !== null
   const controlsDisabled = busy || loading || saveStatusUnknown
-  const groupedMeals = meals.reduce((groups, meal) => {
+  const totalMenuPages = Math.max(1, Math.ceil(meals.length / STAFF_MENU_PAGE_SIZE))
+  const safePage = Math.min(page, totalMenuPages)
+  const pagedMeals = meals.slice(
+    (safePage - 1) * STAFF_MENU_PAGE_SIZE,
+    safePage * STAFF_MENU_PAGE_SIZE,
+  )
+  const groupedMeals = pagedMeals.reduce((groups, meal) => {
     const categoryKey = meal.category || 'other'
     const existing = groups.find(([key]) => key === categoryKey)
     if (existing) {
@@ -262,7 +273,13 @@ export default function StaffMenu() {
             Mark a meal unavailable when it is sold out. Featured meals show first on the customer
             menu and home page.
           </p>
-          <div className="staff-menu-table-wrap" tabIndex={0} role="region" aria-label="Meal list">
+          <div
+            className="staff-menu-table-wrap"
+            ref={tableTopRef}
+            tabIndex={0}
+            role="region"
+            aria-label="Meal list"
+          >
             <table className="staff-menu-table">
               <caption className="sr-only">Current cafeteria meals</caption>
               <thead>
@@ -388,6 +405,14 @@ export default function StaffMenu() {
               ))}
             </table>
           </div>
+          <Pagination
+            currentPage={safePage}
+            totalItems={meals.length}
+            pageSize={STAFF_MENU_PAGE_SIZE}
+            onPageChange={setPage}
+            itemLabel="meals"
+            scrollTargetRef={tableTopRef}
+          />
         </>
       )}
 

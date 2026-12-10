@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   AlertTriangle,
   CheckCircle2,
@@ -10,6 +10,7 @@ import {
 } from 'lucide-react'
 import Button from '../components/ui/Button'
 import { Alert, Loading } from '../components/ui/Feedback'
+import Pagination from '../components/ui/Pagination'
 import { getAllFeedback, setFeedbackStatus } from '../requestApi'
 import './Feedback.css'
 import '../components/SalesStats.css'
@@ -38,6 +39,8 @@ function formatDate(value) {
   })
 }
 
+const FEEDBACK_PAGE_SIZE = 6
+
 export default function FeedbackInbox() {
   const [type, setType] = useState('')
   const [status, setStatus] = useState('new')
@@ -46,6 +49,8 @@ export default function FeedbackInbox() {
   const [error, setError] = useState('')
   const [updatingId, setUpdatingId] = useState(null)
   const [reload, setReload] = useState(0)
+  const [page, setPage] = useState(1)
+  const inboxTopRef = useRef(null)
 
   useEffect(() => {
     let cancelled = false
@@ -134,14 +139,17 @@ export default function FeedbackInbox() {
         </div>
       )}
 
-      <div className="feedback-filters">
+      <div className="feedback-filters" ref={inboxTopRef}>
         <div className="stats-tabs staff-inbox-tabs" role="group" aria-label="Filter by type">
           {typeFilters.map((item) => (
             <button
               key={item.key || 'all'}
               type="button"
               aria-pressed={type === item.key}
-              onClick={() => setType(item.key)}
+              onClick={() => {
+                setType(item.key)
+                setPage(1)
+              }}
             >
               {item.label}
             </button>
@@ -150,7 +158,13 @@ export default function FeedbackInbox() {
 
         <label className="feedback-status-filter">
           Status
-          <select value={status} onChange={(event) => setStatus(event.target.value)}>
+          <select
+            value={status}
+            onChange={(event) => {
+              setStatus(event.target.value)
+              setPage(1)
+            }}
+          >
             {statusFilters.map((item) => (
               <option key={item.key || 'any'} value={item.key}>{item.label}</option>
             ))}
@@ -181,9 +195,18 @@ export default function FeedbackInbox() {
         </div>
       )}
 
-      {data && data.items.length > 0 && (
-        <ul className="feedback-list feedback-list--inbox">
-          {data.items.map((item) => (
+      {data && data.items.length > 0 && (() => {
+        const totalPages = Math.max(1, Math.ceil(data.items.length / FEEDBACK_PAGE_SIZE))
+        const safePage = Math.min(page, totalPages)
+        const pagedItems = data.items.slice(
+          (safePage - 1) * FEEDBACK_PAGE_SIZE,
+          safePage * FEEDBACK_PAGE_SIZE,
+        )
+
+        return (
+          <>
+            <ul className="feedback-list feedback-list--inbox">
+              {pagedItems.map((item) => (
             <li
               key={item.feedback_id}
               className={`feedback-item feedback-item--${item.type}${item.status === 'resolved' ? ' feedback-item--resolved' : ''}`}
@@ -238,9 +261,19 @@ export default function FeedbackInbox() {
                 )}
               </div>
             </li>
-          ))}
-        </ul>
-      )}
+              ))}
+            </ul>
+            <Pagination
+              currentPage={safePage}
+              totalItems={data.items.length}
+              pageSize={FEEDBACK_PAGE_SIZE}
+              onPageChange={setPage}
+              itemLabel="entries"
+              scrollTargetRef={inboxTopRef}
+            />
+          </>
+        )
+      })()}
     </main>
   )
 }
