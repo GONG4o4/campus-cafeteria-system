@@ -217,7 +217,7 @@ async function getPenaltySummary(db, userId) {
     const historyResult = await db.query(
         `SELECT n.no_show_id, n.order_id, o.queue_number,
                 TO_CHAR(o.order_date, 'YYYY-MM-DD') AS order_date,
-                TO_CHAR(n.recorded_at, ${TIME_FORMAT}) AS recorded_at,
+                TO_CHAR((n.recorded_at AT TIME ZONE current_setting('TimeZone')) AT TIME ZONE 'Asia/Manila', ${TIME_FORMAT}) AS recorded_at,
                 n.offense_count, n.policy_result,
                 n.recorded_at >= CURRENT_TIMESTAMP - make_interval(days => $2) AS counts_toward_policy
          FROM no_show_records n

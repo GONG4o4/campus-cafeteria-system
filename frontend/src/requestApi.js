@@ -8,9 +8,19 @@ export async function apiRequest(path, method = 'GET', body) {
     throw new Error('Please log in first.')
   }
 
+  let resolvedMethod = 'GET'
+  let resolvedSignal
+  if (method && typeof method === 'object') {
+    resolvedMethod = method.method || 'GET'
+    resolvedSignal = method.signal
+  } else if (typeof method === 'string') {
+    resolvedMethod = method
+  }
+
   const options = {
-    method,
+    method: resolvedMethod,
     headers: { Authorization: `Bearer ${token}` },
+    ...(resolvedSignal ? { signal: resolvedSignal } : {}),
   }
 
   if (body !== undefined) {

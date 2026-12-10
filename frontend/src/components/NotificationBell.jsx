@@ -276,7 +276,7 @@ export default function NotificationBell({ user, onNavigate }) {
       controller = new AbortController()
 
       const [penaltyResult, ordersResult, issuesResult] = await Promise.allSettled([
-        apiRequest('/orders/penalty-status', { signal: controller.signal }),
+        apiRequest('/orders/penalty-status', { method: 'GET', signal: controller.signal }),
         getOrders(undefined, controller.signal),
         getMyIssues(),
       ])
