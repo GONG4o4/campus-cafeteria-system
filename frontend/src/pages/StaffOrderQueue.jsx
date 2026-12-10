@@ -14,6 +14,7 @@ import {
   Zap,
 } from 'lucide-react'
 import Button from '../components/ui/Button'
+import ConfirmModal from '../components/ui/ConfirmModal'
 import { Alert, Loading } from '../components/ui/Feedback'
 import Pagination from '../components/ui/Pagination'
 import StaffResolutionPanel from '../components/orders/StaffResolutionPanel'
@@ -306,6 +307,7 @@ export default function StaffOrderQueue() {
     (safePage - 1) * QUEUE_PAGE_SIZE,
     safePage * QUEUE_PAGE_SIZE,
   )
+  const pendingNoShowOrder = orders.find((order) => order.order_id === confirmNoShowId) || null
 
   function handleSelectFilter(nextFilter) {
     setFilter(nextFilter)
@@ -413,7 +415,6 @@ export default function StaffOrderQueue() {
             {pagedOrders.map((order) => {
             const awaitingPickup = order.status === 'ready'
             const overdue = awaitingPickup && order.can_mark_no_show
-            const confirming = confirmNoShowId === order.order_id
             const StatusIcon = statusIcons[order.status] || Clock
             const PrepIcon = prepIcons[order.prep_status] || Clock
 
@@ -529,78 +530,45 @@ export default function StaffOrderQueue() {
                   ))}
                 </div>
 
-                {confirming ? (
-                  <div className="staff-no-show-confirm" role="alertdialog" aria-labelledby={`no-show-title-${order.order_id}`}>
-                    <strong id={`no-show-title-${order.order_id}`}>
-                      Mark Queue #{order.queue_number} as a no-show?
-                    </strong>
-                    <p>
-                      This records a missed pickup for the customer and may restrict their
-                      ordering. It cannot be undone from this page.
-                    </p>
-                    <p className="staff-no-show-disposal">
-                      The food will be listed under <strong>Food to discard</strong>. Confirm it
-                      there after you throw it away. Do not resell or give away no-show meals.
-                    </p>
-                    <div className="staff-no-show-actions">
+                <div className="staff-queue-card-footer">
+                  <div className="staff-queue-total">
+                    <span>Order total</span>
+                    <strong>{formatMoney(order.total_amount)}</strong>
+                  </div>
+
+                  <div className="staff-queue-actions">
+                    {isStaff && overdue && (
                       <Button
-                        className="staff-queue-primary-btn"
-                        onClick={() => handleMarkNoShow(order)}
+                        className="staff-queue-noshow-btn"
+                        variant="secondary"
+                        onClick={() => setConfirmNoShowId(order.order_id)}
                         disabled={updatingId !== null}
                       >
                         <UserX size={16} aria-hidden="true" />
-                        <span>{updatingId === order.order_id ? 'Recording...' : 'Yes, mark as no-show'}</span>
+                        <span>Mark as No-Show</span>
                       </Button>
+                    )}
+
+                    {nextStatus[order.status] ? (
                       <Button
-                        variant="secondary"
-                        onClick={() => setConfirmNoShowId(null)}
+                        className="staff-queue-primary-btn"
+                        onClick={() => handleStatusUpdate(order)}
                         disabled={updatingId !== null}
                       >
-                        Cancel
-                      </Button>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="staff-queue-card-footer">
-                    <div className="staff-queue-total">
-                      <span>Order total</span>
-                      <strong>{formatMoney(order.total_amount)}</strong>
-                    </div>
-
-                    <div className="staff-queue-actions">
-                      {isStaff && overdue && (
-                        <Button
-                          className="staff-queue-noshow-btn"
-                          variant="secondary"
-                          onClick={() => setConfirmNoShowId(order.order_id)}
-                          disabled={updatingId !== null}
-                        >
-                          <UserX size={16} aria-hidden="true" />
-                          <span>Mark as No-Show</span>
-                        </Button>
-                      )}
-
-                      {nextStatus[order.status] ? (
-                        <Button
-                          className="staff-queue-primary-btn"
-                          onClick={() => handleStatusUpdate(order)}
-                          disabled={updatingId !== null}
-                        >
-                          <span>
-                            {updatingId === order.order_id
-                              ? 'Updating...'
-                              : `Mark as ${statusLabels[nextStatus[order.status]]}`}
-                          </span>
-                          <ArrowRight size={16} aria-hidden="true" />
-                        </Button>
-                      ) : (
-                        <span className="staff-queue-finished">
-                          No further action
+                        <span>
+                          {updatingId === order.order_id
+                            ? 'Updating...'
+                            : `Mark as ${statusLabels[nextStatus[order.status]]}`}
                         </span>
-                      )}
-                    </div>
+                        <ArrowRight size={16} aria-hidden="true" />
+                      </Button>
+                    ) : (
+                      <span className="staff-queue-finished">
+                        No further action
+                      </span>
+                    )}
                   </div>
-                )}
+                </div>
               </article>
             )
           })}
@@ -615,6 +583,28 @@ export default function StaffOrderQueue() {
           />
         </>
       )}
+
+      <ConfirmModal
+        open={Boolean(pendingNoShowOrder)}
+        eyebrow="Missed pickup"
+        title={
+          pendingNoShowOrder
+            ? `Mark Queue #${pendingNoShowOrder.queue_number} as a no-show?`
+            : 'Mark order as a no-show?'
+        }
+        message="This records a missed pickup for the customer and may restrict their ordering. It cannot be undone from this page. The food will be listed under Food to discard — confirm it there after throwing it away. Do not resell or give away no-show meals."
+        confirmLabel={
+          updatingId === pendingNoShowOrder?.order_id ? 'Recording...' : 'Yes, mark as no-show'
+        }
+        cancelLabel="Cancel"
+        tone="danger"
+        icon="warning"
+        busy={updatingId !== null}
+        onConfirm={() => pendingNoShowOrder && handleMarkNoShow(pendingNoShowOrder)}
+        onCancel={() => {
+          if (updatingId === null) setConfirmNoShowId(null)
+        }}
+      />
     </main>
   )
 }
