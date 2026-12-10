@@ -294,7 +294,7 @@ async function ensureMenuPhotosAndCleanNames(db) {
         );
 
         const rows = await db.query(
-            `SELECT menu_item_id, name, image_url, gallery FROM menu_items`
+            `SELECT menu_item_id, name, image_url, gallery_urls FROM menu_items`
         );
 
         for (const row of rows.rows) {
@@ -316,7 +316,7 @@ async function ensureMenuPhotosAndCleanNames(db) {
                 );
             }
 
-            const existingGallery = Array.isArray(row.gallery) ? row.gallery : [];
+            const existingGallery = Array.isArray(row.gallery_urls) ? row.gallery_urls : [];
             const candidateGallery = GALLERY_BY_NAME[key] || [];
             if (existingGallery.length === 0 && candidateGallery.length > 0) {
                 const effectiveMain = needsPhoto && photoUrl ? photoUrl : currentUrl;
@@ -324,7 +324,7 @@ async function ensureMenuPhotosAndCleanNames(db) {
                 if (extras.length > 0) {
                     await db.query(
                         `UPDATE menu_items
-                         SET gallery = $1::jsonb,
+                         SET gallery_urls = $1::jsonb,
                              updated_at = CURRENT_TIMESTAMP
                          WHERE menu_item_id = $2`,
                         [JSON.stringify(extras), row.menu_item_id]
